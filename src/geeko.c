@@ -5,6 +5,7 @@
 #include "progress.h"
 #include "sfx.h"
 #include "sprites.h"
+#include "tuning.h"
 
 unsigned char geeko_jump(struct Geeko *g, unsigned char pad_new) {
     if (g->grounded && (pad_new & (PAD_A | PAD_UP))) {
@@ -61,7 +62,11 @@ unsigned char geeko_hidden(void) {
     return invuln && ((invuln >> 2) & 1);
 }
 
-void geeko_draw(const struct Geeko *g, unsigned char crouched, unsigned char y_offset) {
+unsigned char geeko_bob(unsigned char tick) {
+    return tri_wave((unsigned char)(tick << 2), GEEKO_BOB_PX + 1);
+}
+
+void geeko_draw(const struct Geeko *g, unsigned char crouched, unsigned char lift) {
     const unsigned char *spr;
 
     if (crouched) {
@@ -69,5 +74,5 @@ void geeko_draw(const struct Geeko *g, unsigned char crouched, unsigned char y_o
     } else {
         spr = g->facing_left ? GeekoRideL : GeekoRide;
     }
-    oam_meta_spr(g->x >> 8, (g->y >> 8) + y_offset, spr);
+    oam_meta_spr(g->x >> 8, (g->y >> 8) - lift, spr);
 }

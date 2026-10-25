@@ -80,6 +80,11 @@ unsigned char player_y(void) {
     return player.y >> 8;
 }
 
+// How far the hoverboard floats above the road now: the bob while Geeko stands, none in the air or crouched.
+unsigned char player_lift(void) {
+    return player.grounded && !is_crouched() ? geeko_bob(player_bob_timer) : 0;
+}
+
 void player_get_box(struct Box *box) {
     geeko_box(&player, is_crouched(), box);
 }
@@ -94,8 +99,7 @@ void player_draw(unsigned char crashed) {
     } else if (is_crouched()) {
         geeko_draw(&player, 1, 0);
     } else {
-        // Add subtle hoverboard floating bob
-        geeko_draw(&player, 0, player.grounded ? ((player_bob_timer >> 3) & 1) : 0);
+        geeko_draw(&player, 0, player_lift());
     }
 }
 

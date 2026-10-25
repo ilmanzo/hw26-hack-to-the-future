@@ -35,6 +35,15 @@ local function body()
   check(hx() == 80 and hy() == 192, "Geeko starts on the floor at column 10 (x " .. hx() .. ", y " .. hy() .. ")")
   T.shot("room")
 
+  -- The hoverboard floats: standing still, Geeko is drawn up to GEEKO_BOB_PX px above where he stands, never below.
+  local blo, bhi = 255, 0
+  for _ = 1, 70 do
+    wait(1)
+    local y = emu.read(T.oam_index(0x00) * 4, T.OAM)
+    blo, bhi = math.min(blo, y), math.max(bhi, y)
+  end
+  check(bhi == 192 and bhi - blo == tuning("GEEKO_BOB_PX"), "Geeko bobs on the hoverboard (drawn at y " .. blo .. ".." .. bhi .. ", he stands at 192)")
+
   -- The drone bobs up from its patrol row and back (ROOM_DRONE_BOB_PX); OAM slot 0 is the drone.
   local lo, hi = 255, 0
   for _ = 1, 130 do
@@ -111,7 +120,14 @@ local function body()
   check(term_prog(1) == 0 and hacked() == "0", "releasing B resets the hack")
   t0 = u16("time_left")
   frames = 0
-  check(hold_b_until(function() frames = frames + 1; return hacked() == "1" end, HACK_FRAMES + 10), "holding B for " .. HACK_FRAMES .. " frames hacks the terminal")
+  local ylo, yhi = 255, 0                     -- crouched while hacking: no bob
+  check(hold_b_until(function()
+    frames = frames + 1
+    local i = T.oam_index(0x04)
+    if i then local y = emu.read(i * 4, T.OAM); ylo, yhi = math.min(ylo, y), math.max(yhi, y) end
+    return hacked() == "1"
+  end, HACK_FRAMES + 10), "holding B for " .. HACK_FRAMES .. " frames hacks the terminal")
+  check(yhi == ylo and yhi == 160, "Geeko does not bob while he hacks (drawn at y " .. ylo .. ".." .. yhi .. ")")
   check(frames >= HACK_FRAMES and frames <= HACK_FRAMES + 6, "the hack takes about " .. HACK_FRAMES .. " frames (" .. frames .. ")")
   check(u16("time_left") >= t0 - frames - 2 + BONUS, "a hacked terminal gives " .. tuning("HACK_TIME_BONUS_S") .. " s")
   check(u16("score") - score0 >= tuning("TERMINAL_POINTS"), "a hacked terminal gives " .. tuning("TERMINAL_POINTS") .. " points")

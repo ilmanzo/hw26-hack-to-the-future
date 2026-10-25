@@ -39,6 +39,10 @@
 #define BUG_HOP_PX           24     // race bug: hops this high, in the second half of every 64 frames
 #define ROOM_DRONE_BOB_PX    8      // room drone: rises this far above its patrol row and back
 
+// The hoverboard floats: while Geeko stands (race and rooms) he is drawn lifted by 0..GEEKO_BOB_PX px and back
+// down over 64 frames. Only the drawing moves; the hitbox and the ground stay where they are.
+#define GEEKO_BOB_PX         3
+
 // Foes in the rooms (plan.md 8a.4). Speeds are 8.8 fixed point px per frame (128 = half a pixel). The laser, the
 // sparks and the falling CRTs run a cycle of ROOM_FOE_CYCLE frames and start staggered.
 #define ROOM_SLOW_SPEED      128    // drone, padlock

@@ -25,7 +25,7 @@ python3 tools/check_rooms.py [-v]   # read assets/rooms.txt, check every platfor
 
 ## Numbers that depend on Geeko's art (re-check when redrawing)
 
-Hitbox in `geeko.h` (x+2, w 12; standing y+1, h 15; crouched y+6, h 10). The board is in rows 10-15 of both poses: `GROUND_Y` 155 (`game.h`), `LANE_*` (`tuning.h`), shadow at lane+12 (`player.c`), fire trail y+7 / y+8 and crash star x+4, y+2 (`render.c`). The race drone flies 8 px above its lane (`obstacles.c` `place()`): its box must overlap the standing hitbox but not the crouched one. `hero.c` and `room.c` hardcode 16 px of height; `check_rooms.py` assumes 2 tiles.
+Hitbox in `geeko.h` (x+2, w 12; standing y+1, h 15; crouched y+6, h 10). The board is in rows 10-15 of both poses: `GROUND_Y` 155 (`game.h`), `LANE_*` (`tuning.h`), shadow at lane+12 (`player.c`), fire trail y+7 / y+8 (it follows the hover bob, `player_lift()`) and crash star x+4, y+2 (`render.c`). The race drone flies 8 px above its lane (`obstacles.c` `place()`): its box must overlap the standing hitbox but not the crouched one. `hero.c` and `room.c` hardcode 16 px of height; `check_rooms.py` assumes 2 tiles.
 
 ## Gotchas
 

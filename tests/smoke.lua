@@ -78,6 +78,15 @@ local function body()
 
   local ground = player.y()
   local lane0 = math.floor(ground / 256)       -- the start lane
+  -- The hoverboard floats: standing in his lane, Geeko is drawn up to GEEKO_BOB_PX px above it and never below.
+  local blo, bhi = 255, 0
+  for _ = 1, 70 do
+    poke(sym.spawn_timer, 255)
+    wait(1)
+    local i = T.oam_index(0x00)
+    if i then local y = emu.read(i * 4, T.OAM); blo, bhi = math.min(blo, y), math.max(bhi, y) end
+  end
+  check(bhi == lane0 and bhi - blo == tuning("GEEKO_BOB_PX"), "Geeko bobs on the hoverboard (drawn at y " .. blo .. ".." .. bhi .. ", his lane is " .. lane0 .. ")")
   press({a = true}, 1)
   wait(5)
   check(player.grounded() == 0 and player.y() < ground, "A jumps")

@@ -14,6 +14,7 @@
 
 static struct Geeko hero;
 static unsigned char hurt_timer;   // knocked back: D-pad ignored
+static unsigned char bob_timer;    // frames, for the hover bob
 
 static unsigned char solid_column(unsigned char px, unsigned char top, unsigned char bottom) {
     unsigned char ty;
@@ -86,6 +87,8 @@ void hero_update(unsigned char pad, unsigned char pad_new, unsigned char hacking
     signed char dir = 0;
     unsigned char left, right;
 
+    ++bob_timer;
+
     if (hurt_timer) {
         --hurt_timer;
     } else if (!hacking) {
@@ -127,5 +130,5 @@ void hero_draw(unsigned char hacking) {
     if (geeko_hidden()) {
         return;     // blink while invulnerable
     }
-    geeko_draw(&hero, hacking, 0);
+    geeko_draw(&hero, hacking, !hacking && hero.grounded ? geeko_bob(bob_timer) : 0);
 }

@@ -20,6 +20,9 @@ void player_draw(unsigned char crashed);
 // Screen Y of the sprite's top edge (the hoverboard bob is not included).
 unsigned char player_y(void);
 
+// How far the board floats above the lane in the drawing (the hover bob), px.
+unsigned char player_lift(void);
+
 // The lane: the sprite's top y when standing on the road at this depth (also while jumping).
 unsigned char player_lane(void);
 
