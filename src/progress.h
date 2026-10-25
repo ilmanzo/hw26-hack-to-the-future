@@ -24,8 +24,8 @@ extern unsigned int  race_frames; // frames of the current race (for the result 
 void progress_reset(void);        // new game: score 0, full clock, first race
 void race_start(void);            // new race: 20 MPH, scroll 0; score and clock carry over
 
-// One race frame: scroll, speed, score ticks, invulnerability countdown.
-void progress_update(void);
+// One race frame: scroll, speed, score ticks. boost (Right held): the MPH climb BOOST_MULT times faster.
+void progress_update(unsigned char boost);
 
 void progress_hit(void);          // any hit: lose time, start the invulnerability
 void progress_crash(void);        // race crash: a hit, plus lose speed, multiplier back to 1

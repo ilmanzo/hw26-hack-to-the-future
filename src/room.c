@@ -39,12 +39,18 @@ static unsigned char gate_open;
 static unsigned char finished;
 static unsigned char hit_taken;
 
-// Foes (drones): position 8.8, patrol limits in pixels, direction.
+// Foes (drones): position 8.8, patrol limits in pixels, direction. foe_y is the patrol row; a drone
+// bobs up from it (ROOM_DRONE_BOB_PX), each one a third of a cycle after the one before.
 static unsigned int foe_x[MAX_FOES];
 static unsigned char foe_y[MAX_FOES];
+static unsigned char foe_tick;
 static unsigned int foe_min[MAX_FOES], foe_max[MAX_FOES];
 static signed char foe_dir[MAX_FOES];
 #define DRONE_SPEED      0x80      // 0.5 px/frame
+
+static unsigned char foe_top(unsigned char i) {
+    return foe_y[i] - tri_wave((unsigned char)((foe_tick << 1) + i * 85), ROOM_DRONE_BOB_PX);
+}
 
 unsigned char room_solid(unsigned char x, unsigned char y) {
     unsigned char r = y >> 3, c = x >> 3, i;
@@ -64,6 +70,7 @@ void room_load(unsigned char id) {
     hack_frames = hack_frames_by_epoch[id < 4 ? id : 3];
     n_hacked = hacking = gate_open = finished = 0;
     hit_taken = 0;
+    foe_tick = 0;
     progress_room_start();
 
     gfx_screen_off();
@@ -178,12 +185,13 @@ void room_update(unsigned char pad) {
 
     // Foes: patrol, and a touch costs time (once per invulnerability).
     hero_get_box(&hb);
+    ++foe_tick;
     for (i = 0; i < room->n_foes; ++i) {
         foe_x[i] += (int)foe_dir[i] * DRONE_SPEED;
         if (foe_x[i] >= foe_max[i]) { foe_x[i] = foe_max[i]; foe_dir[i] = -1; }
         if (foe_x[i] <= foe_min[i]) { foe_x[i] = foe_min[i]; foe_dir[i] = 1; }
         fb.x = (foe_x[i] >> 8) + 2;
-        fb.y = foe_y[i] + 2;
+        fb.y = foe_top(i) + 2;
         fb.width = 12;
         fb.height = 12;
         if (invuln == 0 && check_collision(&hb, &fb)) {
@@ -207,7 +215,7 @@ void room_update(unsigned char pad) {
 void room_draw_foes(void) {
     unsigned char i;
     for (i = 0; i < room->n_foes; ++i) {
-        oam_meta_spr(foe_x[i] >> 8, foe_y[i], SprDrone);
+        oam_meta_spr(foe_x[i] >> 8, foe_top(i), SprDrone);
     }
 }
 

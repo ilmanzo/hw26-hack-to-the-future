@@ -55,8 +55,11 @@ void title_screen_draw(void) {
     vram_adr(NTADR_A(8, 16));
     vram_write("PRESS START OR A", 16);
 
-    vram_adr(NTADR_A(6, 18));
-    vram_write("A: JUMP   DOWN: DUCK", 20);
+    vram_adr(NTADR_A(7, 18));
+    vram_write("A: JUMP    B: DUCK", 18);
+
+    vram_adr(NTADR_A(8, 19));
+    vram_write("UP/DOWN: MOVE", 13);
 
     ppu_on_all();
 }

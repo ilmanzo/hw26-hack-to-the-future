@@ -28,11 +28,14 @@ static void fire_trail_draw(void) {
 void render_all_sprites(unsigned char crashed) {
     oam_clear();
 
-    // OAM order = priority. The PPU drops sprites past 8 per scanline, lowest priority first.
-    // Geeko is 2 tiles wide, so 2 obstacles (2 tiles each) + Geeko + fire trail stay near 8:
-    // draw the trail last so the cosmetic sprite is the one that gets dropped.
-    obstacles_draw();
+    // OAM order = priority, and also depth: obstacles nearer than Geeko (lower on the road) cover him,
+    // Geeko covers the farther ones. The PPU drops sprites past 8 per scanline, lowest priority first.
+    // Geeko is 2 tiles wide, so 2 obstacles (2 tiles each) + Geeko + shadow + fire trail can pass 8:
+    // draw the cosmetic sprites last so they are the ones that get dropped.
+    obstacles_draw(1);
     player_draw(crashed);
+    obstacles_draw(0);
+    player_draw_shadow();
     if (mph >= MPH_WARP) {
         fire_trail_draw();
     }

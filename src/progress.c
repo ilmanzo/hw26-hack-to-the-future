@@ -15,7 +15,7 @@ unsigned char epoch = 0;
 unsigned char year_idx = 0;
 unsigned int  race_frames = 0;
 
-static unsigned char mph_sub = 0;     // frames since the last +1 MPH
+static unsigned char mph_sub = 0;     // frames (boosted ones count BOOST_MULT) since the last +1 MPH
 static unsigned char score_sub = 0;   // frames since the last speed points
 static unsigned char streak = 0;      // obstacles passed in a row
 
@@ -52,14 +52,17 @@ void race_start(void) {
     speed_update();
 }
 
-void progress_update(void) {
+void progress_update(unsigned char boost) {
     scroll_x += speed_px;
     ++race_frames;
 
-    if (mph < MPH_WARP && ++mph_sub >= RACE_FRAMES_PER_MPH) {
-        mph_sub = 0;
-        ++mph;
-        speed_update();
+    if (mph < MPH_WARP) {
+        mph_sub += boost ? BOOST_MULT : 1;
+        if (mph_sub >= RACE_FRAMES_PER_MPH) {
+            mph_sub -= RACE_FRAMES_PER_MPH;
+            ++mph;
+            speed_update();
+        }
     }
 
     if (++score_sub >= SCORE_TICK_FRAMES) {

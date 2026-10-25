@@ -18,9 +18,9 @@ end, emu.callbackType.write, 0x2005, 0x2005)
 -- Second HUD text row as the PPU shows it (nametable A row 2, columns 1..29).
 local function hud_row() return T.nt_text(1, 2, 29) end
 
--- Let the game spawn a drone itself (the type is random) and drop it onto the player, keeping the
--- y the game chose. Other types are discarded.
-local function plant_spawned_drone()
+-- Let the game spawn a drone itself (the type is random) and drop it onto the player's lane, keeping
+-- the height the game gives a drone above its lane. Other types are discarded.
+local function plant_spawned_drone(lane)
   for _ = 1, 600 do
     poke(sym.spawn_timer, 0)
     wait(1)
@@ -29,7 +29,9 @@ local function plant_spawned_drone()
       if emu.read(o + 5, T.RAM) == 1 then
         if emu.read(o + 4, T.RAM) == OBS_DRONE then
           poke(sym.spawn_timer, 255)
-          poke(o, 46)
+          poke(o, 46)                -- on Geeko: x, his lane, the lowest point of the bob
+          poke(o + 8, lane)
+          poke(o + 9, 0)
           wait(2)
           return true
         end
@@ -69,12 +71,13 @@ local function body()
   for line in pairs(split_lines) do lines[#lines + 1] = line end
   check(#lines == 1 and lines[1] == 23, "scroll split lands on scanline 23 (found: " .. table.concat(lines, ",") .. ")")
 
-  press({down = true}, 5)
-  check(u8("player_ducking") == 1, "Down ducks")
+  press({b = true}, 5)
+  check(u8("player_ducking") == 1, "B ducks")
   wait(2)
-  check(u8("player_ducking") == 0, "releasing Down stands up")
+  check(u8("player_ducking") == 0, "releasing B stands up")
 
   local ground = player.y()
+  local lane0 = math.floor(ground / 256)       -- the start lane
   press({a = true}, 1)
   wait(5)
   check(player.grounded() == 0 and player.y() < ground, "A jumps")
@@ -101,18 +104,108 @@ local function body()
   check(wait_until(function() return T.sounding():find("square1") ~= nil end, 120), "music plays while playing (Pulse 1 sounds)")
   T.shot("playing")
 
+  -- Lanes: Up and Down move Geeko across the road (LANE_SPEED px a frame, between LANE_TOP_Y and
+  -- LANE_BOTTOM_Y); A still jumps and Up does not; a jump lands in its lane; obstacles hit by box
+  -- overlap, so one on a far lane misses, one a few px off still hits; nearer ones are drawn over Geeko.
+  local TOP, BOTTOM, SPEED = tuning("LANE_TOP_Y"), tuning("LANE_BOTTOM_Y"), tuning("LANE_SPEED")
+  local function lane() return math.floor(player.y() / 256) end
+  local function quiet(n) poke(sym.spawn_timer, 255); wait(n) end   -- no random spawns meanwhile
+  T.hold({down = true}); quiet(10); T.hold({})
+  check(lane() - lane0 >= 9 * SPEED and lane() - lane0 <= 11 * SPEED, "Down moves Geeko down the road " .. SPEED .. " px a frame (lane " .. lane() .. ")")
+  T.hold({up = true}); quiet(3)
+  check(player.grounded() == 1, "Up alone does not jump")
+  quiet(100); T.hold({})
+  check(lane() == TOP, "the farthest lane stops at " .. TOP .. " (lane " .. lane() .. ")")
+  T.hold({down = true}); quiet(120); T.hold({})
+  check(lane() == BOTTOM, "the nearest lane stops at " .. BOTTOM .. " (lane " .. lane() .. ")")
+  wait(3)
+  press({a = true}, 1)
+  wait(8)
+  check(player.grounded() == 0 and T.oam_index(0x22) ~= nil, "a jump shows the shadow on the lane")
+  check(wait_until(function() return player.grounded() == 1 end, 120) and lane() == BOTTOM, "a jump lands in the lane it started from")
+  wait(2)
+  check(T.oam_index(0x22) == nil, "no shadow on the ground")
+  local t0 = u16("time_left")
+  plant(OBS_BUG, BOTTOM - 40 - 1, 14)
+  check(u8("invuln") == 0 and t0 - u16("time_left") <= 4, "an obstacle on a lane 40 px away misses Geeko")
+  plant(OBS_BUG, BOTTOM - 8 - 1, 14)
+  check(u8("invuln") > 0, "an obstacle 8 px off Geeko's lane still hits him")
+  wait_vulnerable()
+  T.set_lane(180)
+  poke(sym.obstacles + T.OBS_SIZE + 5, 0)               -- slot 1 empty: the first bug in OAM is slot 0's
+  T.set_obstacle(0, 100, 200 - 1, 14, OBS_BUG)          -- a lane nearer than Geeko's: drawn first
+  wait(3)
+  check(T.oam_index(0x10) < T.oam_index(0x00), "an obstacle nearer than Geeko is drawn over him")
+  T.set_obstacle(0, 100, 160 - 1, 14, OBS_BUG)          -- a lane farther: drawn after him
+  wait(3)
+  check(T.oam_index(0x10) > T.oam_index(0x00), "an obstacle farther than Geeko is drawn behind him")
+  T.set_obstacle(0, 0, 0, 14, OBS_BUG); poke(sym.obstacles + 5, 0)
+  T.set_lane(lane0)
+  wait(3)
+
+  -- Right is the throttle: holding it makes the MPH climb BOOST_MULT times faster.
+  local MULT = tuning("BOOST_MULT")
+  local m0, f0 = u8("mph"), 4 * tuning("RACE_FRAMES_PER_MPH")
+  T.hold({right = true}); quiet(f0); T.hold({})
+  local gained = u8("mph") - m0
+  check(gained >= 4 * MULT - 1 and gained <= 4 * MULT + 1, "holding Right climbs " .. MULT .. "x faster: " .. gained .. " MPH in " .. f0 .. " frames, " .. 4 .. " without")
+  m0 = u8("mph")
+  quiet(f0)
+  check(u8("mph") - m0 >= 3 and u8("mph") - m0 <= 5, "without Right the climb is the normal one (" .. (u8("mph") - m0) .. " MPH in " .. f0 .. " frames)")
+
+  -- The game aims its obstacles at Geeko's lane: every spawn is within LANE_AIM of it.
+  local AIM = tuning("LANE_AIM")
+  for slot = 0, 1 do poke(sym.obstacles + slot * T.OBS_SIZE + 5, 0) end      -- clear stale ones
+  local aimed, spawns = true, 0
+  for _ = 1, 4 do
+    poke(sym.spawn_timer, 0)
+    wait(2)
+    for slot = 0, 1 do
+      local o = sym.obstacles + slot * T.OBS_SIZE
+      if emu.read(o + 5, T.RAM) == 1 then
+        spawns = spawns + 1
+        if math.abs(emu.read(o + 8, T.RAM) - lane0) > AIM then aimed = false end
+        poke(o + 5, 0)
+      end
+    end
+  end
+  check(spawns >= 2 and aimed, "obstacles spawn within " .. AIM .. " px of Geeko's lane (" .. spawns .. " spawns)")
+  poke(sym.spawn_timer, 255)
+
+  -- Foes move up and down. The drone only rises above its flying line (never into a ducking Geeko); the
+  -- bug sits on the ground for half of its 64-frame cycle, then hops up by BUG_HOP_PX.
+  local function sample_y(typ, y, h, n)
+    T.set_obstacle(0, 200, y, h, typ)
+    local lo, hi = 255, 0
+    for _ = 1, n do
+      wait(1)
+      local v = emu.read(sym.obstacles + 1, T.RAM)
+      lo, hi = math.min(lo, v), math.max(hi, v)
+    end
+    poke(sym.obstacles + 5, 0)
+    return lo, hi
+  end
+  local far = lane0 + 60                                 -- a lane Geeko is not on
+  local lo, hi = sample_y(T.OBS_DRONE, far - 8, 10, 90)
+  check(hi == far - 8 and lo <= far - 8 - (tuning("DRONE_BOB_PX") - 2), "a drone bobs up from its flying line and never below it (y " .. lo .. ".." .. hi .. ")")
+  lo, hi = sample_y(OBS_BUG, far - 1, 14, 90)
+  check(hi == far - 1 and lo <= far - 1 - (tuning("BUG_HOP_PX") - 4), "a bug hops up from the ground and lands again (y " .. lo .. ".." .. hi .. ")")
+
   -- One main-loop iteration per video frame: scroll advances exactly speed_px every frame.
   -- (A frame that overruns vblank would skip an NMI and the HUD/scroll would stutter.)
   poke(sym.spawn_timer, 255)
+  local m0 = u8("mph")                       -- start just after an mph step: speed_px cannot change in the window
+  wait_until(function() return u8("mph") ~= m0 end, 120)
+  wait(3)
   local scroll0, speed = u16("scroll_x"), u8("speed_px")
   wait(30)
-  check(u16("scroll_x") - scroll0 == speed * 30, "main loop keeps up with 60 fps (no dropped frames)")
+  check(u16("scroll_x") - scroll0 == speed * 30, "main loop keeps up with 60 fps (no dropped frames; scrolled " .. (u16("scroll_x") - scroll0) .. ", speed " .. speed .. " x 30, mph " .. u8("mph") .. ")")
 
   -- jumping clears a ground obstacle: no hit, no time lost beyond the frames that passed
   T.hold({a = true})                         -- hold A: a full jump
   wait_until(function() return player.y() < ground - 30 * 256 end, 30)
   local t0 = u16("time_left")
-  plant(OBS_BUG, 154, 14)
+  plant(OBS_BUG, lane0 - 1, 14)
   T.hold({})
   check(u8("game_state") == STATE.PLAYING and t0 - u16("time_left") <= 4, "jumping clears a ground obstacle")
   wait_until(function() return player.grounded() == 1 end, 120)
@@ -120,17 +213,17 @@ local function body()
   -- A hit slows Geeko, costs time, starts the invulnerability; it does not end the game.
   poke(sym.mph, 50)
   t0 = u16("time_left")
-  plant(OBS_BUG, 154, 14)
+  plant(OBS_BUG, lane0 - 1, 14)
   check(u8("game_state") == STATE.PLAYING, "a crash does not end the game")
   check(u8("mph") == 50 - tuning("CRASH_MPH_LOSS"), "a crash costs " .. tuning("CRASH_MPH_LOSS") .. " MPH (now " .. u8("mph") .. ")")
   local lost = t0 - u16("time_left")
   check(lost >= PENALTY and lost <= PENALTY + 4, "a crash costs " .. tuning("HIT_TIME_PENALTY_S") .. " s of clock (lost " .. lost .. " frames)")
   check(u8("invuln") > 0, "a crash starts the invulnerability")
   t0 = u16("time_left")
-  plant(OBS_BUG, 154, 14)
+  plant(OBS_BUG, lane0 - 1, 14)
   check(u8("mph") == 50 - tuning("CRASH_MPH_LOSS") and t0 - u16("time_left") <= 4, "no second hit while invulnerable")
   wait_vulnerable()
-  plant(OBS_BUG, 154, 14)
+  plant(OBS_BUG, lane0 - 1, 14)
   check(u8("mph") <= 50 - 2 * tuning("CRASH_MPH_LOSS") + 2, "hit again once the invulnerability is over (mph " .. u8("mph") .. ")")
   T.shot("crash")
 
@@ -139,7 +232,7 @@ local function body()
   local DODGE = tuning("DODGE_POINTS")
   local function dodge()
     local s0, d0 = u16("score"), u16("dodges")
-    set_obstacle(0, 21, 154, 14, OBS_BUG)     -- just left of Geeko, already past
+    set_obstacle(0, 21, lane0 - 1, 14, OBS_BUG)     -- just left of Geeko, already past
     wait(2)
     return u16("score") - s0, u16("dodges") - d0
   end
@@ -149,23 +242,23 @@ local function body()
   check(u8("mult") == 2, "three dodges in a row raise the multiplier to 2 (mult " .. u8("mult") .. ")")
   gain = dodge()
   check(gain >= 2 * DODGE and gain <= 2 * DODGE + 8, "the next dodge scores x2 (gained " .. gain .. ")")
-  plant(OBS_BUG, 154, 14)
+  plant(OBS_BUG, lane0 - 1, 14)
   check(u8("mult") == 1, "a hit puts the multiplier back to 1")
 
   -- Drones fly at head height: a standing player is hit, a ducking one passes under.
   wait_vulnerable()
   poke(sym.mph, 60)
   t0 = u16("time_left")
-  check(plant_spawned_drone(), "the game spawns a drone")
+  check(plant_spawned_drone(lane0), "the game spawns a drone")
   lost = t0 - u16("time_left")
   check(u8("mph") == 60 - tuning("CRASH_MPH_LOSS") and lost >= PENALTY, "standing player is hit by a drone")
   T.shot("drone-hit")
   wait_vulnerable()
-  T.hold({down = true})
+  T.hold({b = true})
   wait(3)
   poke(sym.mph, 60)
   t0 = u16("time_left")
-  check(plant_spawned_drone(), "the game spawns another drone")
+  check(plant_spawned_drone(lane0), "the game spawns another drone")
   check(u8("mph") == 60 and t0 - u16("time_left") <= 70, "ducking player passes under a drone")
   T.hold({})
 
@@ -220,7 +313,7 @@ local function body()
 
   -- Worst case for the 8-sprites-per-scanline limit: both obstacle slots at Geeko's height plus
   -- the 88 MPH fire trail (frozen in the warp's first frames).
-  for slot = 0, 1 do set_obstacle(slot, 130 + 40 * slot, 154, 14, OBS_BUG) end
+  for slot = 0, 1 do set_obstacle(slot, 130 + 40 * slot, lane0 - 1, 14, OBS_BUG) end
   local function worst(n)   -- the trail's second flame flickers, so look at several frames
     local m = 0
     for _ = 1, n do m = math.max(m, T.max_sprites_per_scanline()); wait(1) end

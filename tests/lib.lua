@@ -163,11 +163,26 @@ function T.start_game(button)
   return T.wait_until(function() return T.u8("game_state") == T.STATE.PLAYING end, 10)
 end
 
--- Obstacles (struct Obstacle in obstacles.c: x, y, width, height, type, active, hit, scored; 8 bytes).
-T.OBS_SIZE, T.OBS_BUG, T.OBS_DRONE = 8, 0, 2
+-- Obstacles (struct Obstacle in obstacles.c: x, y, width, height, type, active, hit, scored, lane, phase;
+-- 10 bytes). y is the sprite's top; the lane is what the game places it by (ground things 1 px above it, the
+-- drone 8 px), and phase 0 is the bug on the ground and the drone at its lowest.
+T.OBS_SIZE, T.OBS_BUG, T.OBS_CONE, T.OBS_DRONE = 10, 0, 1, 2
 function T.set_obstacle(slot, x, y, h, typ)
   T.poke(sym.spawn_timer, 255)  -- no random spawns while the test is in control
-  for i, v in ipairs({x, y, 12, h, typ, 1, 0, 0}) do T.poke(sym.obstacles + slot * T.OBS_SIZE + i - 1, v) end
+  local lane = y + (typ == T.OBS_DRONE and 8 or 1)
+  for i, v in ipairs({x, y, 12, h, typ, 1, 0, 0, lane, 0}) do T.poke(sym.obstacles + slot * T.OBS_SIZE + i - 1, v) end
+end
+-- The first OAM slot (0..63) that holds this tile, or nil.
+function T.oam_index(tile)
+  for i = 0, 63 do
+    if emu.read(i * 4, T.OAM) < 240 and emu.read(i * 4 + 1, T.OAM) == tile then return i end
+  end
+end
+-- The race's lane (see player.c): the sprite's top y while standing. Sets it directly (movement is tested
+-- with the pad); Geeko lands in it.
+function T.set_lane(l)
+  T.poke(sym.player_ground, l)
+  T.poke16("player.1", l * 256)
 end
 -- Plant obstacle 0 right on top of the race's Geeko.
 function T.plant(typ, y, h)

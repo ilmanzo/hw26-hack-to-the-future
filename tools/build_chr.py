@@ -384,6 +384,18 @@ def make_spr_table():
         "        "
     ])
 
+    # --- GEEKO'S SHADOW (16x8 = 2 tiles: 0x22..0x23, sprite palette 1: 1 dark brown) ---
+    put_sprite(tiles, 0x22, [
+        "................",
+        "..111111111111..",
+        ".11111111111111.",
+        ".11111111111111.",
+        "..111111111111..",
+        "................",
+        "................",
+        "................"
+    ])
+
     # --- FX: FIRE TRAILS & WARP PARTICLES (Tiles 0x20 - 0x21) ---
     # 0x20: BTTF Fire Trail
     tiles[0x20] = encode_tile([

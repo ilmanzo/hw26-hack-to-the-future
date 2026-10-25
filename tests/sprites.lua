@@ -31,6 +31,13 @@ local function body()
   wait(2)
   report("race: a drone and a ground obstacle", busiest(4), 6)
 
+  -- A jump: Geeko, his shadow on the lane and two obstacles (the shadow adds 2 on its rows).
+  T.hold({a = true}); wait(8)
+  T.set_obstacle(0, 130, 154, 14, OBS_BUG); T.set_obstacle(1, 170, 154, 14, OBS_BUG)
+  wait(2)
+  report("race: Geeko jumping, his shadow and two obstacles", busiest(4), 8)
+  T.hold({}); wait(60)
+
   -- The crash pose and burst (Geeko ducking + the star) with two obstacles in the same rows: the first
   -- 20 frames after a hit.
   T.plant(OBS_BUG, 154, 14)

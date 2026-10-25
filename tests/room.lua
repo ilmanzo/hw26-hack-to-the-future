@@ -35,6 +35,16 @@ local function body()
   check(hx() == 80 and hy() == 192, "Geeko starts on the floor at column 10 (x " .. hx() .. ", y " .. hy() .. ")")
   T.shot("room")
 
+  -- The drone bobs up from its patrol row and back (ROOM_DRONE_BOB_PX); OAM slot 0 is the drone.
+  local lo, hi = 255, 0
+  for _ = 1, 130 do
+    wait(1)
+    local y = emu.read(0, T.OAM)
+    lo, hi = math.min(lo, y), math.max(hi, y)
+  end
+  local bob = tuning("ROOM_DRONE_BOB_PX")
+  check(hi - lo >= bob - 2 and hi - lo <= bob, "the room drone bobs up and down by about " .. bob .. " px (OAM y " .. lo .. ".." .. hi .. ")")
+
   -- Movement numbers (plan 4a): about 22 frames to full speed, about 32 to stop, jump apex about 49 px.
   local frames = 0
   T.hold({left = true})

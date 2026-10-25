@@ -4,7 +4,7 @@
 // Game-balance numbers, all in one place. Plain numeric #defines (no expressions, no casts):
 // change a value, `make`, play. tests/*.lua read this file, so they follow your values.
 // Units: _S = seconds, _FRAMES = frames (60 per second, NTSC).
-// Used by progress.c, hero.c, room.c, main.c and read by the tests; see plan.md 8a.6 and 8a.7.
+// Used by progress.c, hero.c, room.c, player.c, obstacles.c, main.c and read by the tests; see plan.md 8a.6 and 8a.7.
 
 // The clock: one for the whole game.
 #define GAME_TIME_S          600    // 10 minutes: 36,000 frames, fits the 16-bit frame counter
@@ -19,9 +19,23 @@
 
 // Race.
 #define RACE_FRAMES_PER_MPH  53     // +1 MPH per this many frames: 20 -> 88 MPH in about 60 s
+#define BOOST_MULT           2      // holding Right makes the MPH climb this many times faster (a shorter race, saves clock)
 #define CRASH_MPH_LOSS       10     // speed lost on a crash (never below 20)
 #define INVULN_FRAMES        60     // no second hit for this long after a hit (race and rooms)
 #define CRASH_POSE_FRAMES    20     // the race's crash pose and burst last this long after a hit
+
+// Race: Geeko moves across the road with Up and Down (A jumps, B ducks). A lane is the sprite's top y while
+// standing: the road spans y 152..239 and the farthest lane puts the board on its first row.
+#define LANE_TOP_Y           146    // farthest lane
+#define LANE_BOTTOM_Y        222    // nearest lane: the board is on the last pixel row
+#define LANE_SPEED           2      // px per frame
+#define LANE_AIM             24     // obstacles spawn within this many px of Geeko's lane
+
+// Foes that move up and down (px). The race drone only ever rises above its flying line: lower, it would
+// hit a ducking Geeko (its box must clear the crouched hitbox, see obstacles.c).
+#define DRONE_BOB_PX         12     // race drone: rises this far and back (a 128-frame cycle)
+#define BUG_HOP_PX           24     // race bug: hops this high, in the second half of every 64 frames
+#define ROOM_DRONE_BOB_PX    8      // room drone: rises this far above its patrol row and back
 
 // Score (plan.md 8a.7). Tuned so that a flawless run is worth about 26,000 points (tests/smoke.lua checks the model).
 #define SCORE_TICK_FRAMES    4      // race: every this many frames the speed adds points
@@ -31,7 +45,7 @@
 #define MULT_MAX             5      // a hit puts the multiplier back to 1
 #define TERMINAL_POINTS      100    // per hacked terminal
 #define CLEAN_ROOM_POINTS    250    // for a room finished without being hit
-#define FINISH_POINTS_PER_S  10     // for winning: seconds left on the clock times this
+#define FINISH_POINTS_PER_S  8      // for winning: seconds left on the clock times this
 
 // Ranks, by final score (also shown on the game-over screen).
 #define RANK_2_SCORE         5000   // SCRIPT KIDDIE

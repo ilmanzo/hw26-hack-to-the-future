@@ -67,6 +67,13 @@ static const unsigned char SprDrone[] = {
     128
 };
 
+// Geeko's shadow on the road while he jumps (16x8 px, palette 1)
+static const unsigned char SprShadow[] = {
+    0, 0, 0x22, 1,
+    8, 0, 0x23, 1,
+    128
+};
+
 // 88 MPH Fire Trail (8x8 px, palette 3)
 static const unsigned char SprFireTrail[] = {
     0, 0, 0x20, 3,

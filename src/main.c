@@ -51,7 +51,7 @@ MAPPER_PRG_ROM_KB(64);
 MAPPER_CHR_ROM_KB(8);
 
 static unsigned char game_state = STATE_TITLE;
-static unsigned char scene;           // SCENE_*
+static unsigned char scene = SCENE_BLANK;   // SCENE_*; none on the title screen
 static unsigned char warp_timer;
 static unsigned char map_timer;
 static unsigned char map_picked;      // the level-select cheat moved the selection: no timeout
@@ -115,7 +115,7 @@ static void state_playing(unsigned char pad, unsigned char pad_new) {
     struct Box player_box;
 
     player_update(pad, pad_new);
-    progress_update();
+    progress_update((pad & PAD_RIGHT) != 0);
     obstacles_update();
 
     // A hit slows Geeko and costs time; it never ends the run. No second hit while invulnerable.
