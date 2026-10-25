@@ -20,6 +20,16 @@ void hud_num5(unsigned int val, char *buf) {
     buf[4] = '0' + (val % 10);
 }
 
+static void clock_to_str(unsigned int secs, char *buf) {     // "MM:SS"
+    unsigned char m = secs / 60, s = secs % 60;
+
+    buf[0] = '0' + m / 10;
+    buf[1] = '0' + m % 10;
+    buf[2] = ':';
+    buf[3] = '0' + s / 10;
+    buf[4] = '0' + s % 10;
+}
+
 static void num_to_str2(unsigned char val, char *buf) {
     buf[0] = '0' + ((val / 10) % 10);
     buf[1] = '0' + (val % 10);
@@ -27,11 +37,16 @@ static void num_to_str2(unsigned char val, char *buf) {
 
 void hud_draw_static(unsigned char in_room) {
     const char *year = year_text();
+    char clock[5];
+
+    clock_to_str((time_left + 59) / 60, clock);
 
     // Stationary HUD in nametable rows 1 and 2. Digit columns used by hud_update():
     // clock 6-10, year 18-21, multiplier 25; speed 5-6 or hacked 6 / total 8, score 16-20, hi 25-29.
     vram_adr(NTADR_A(1, 1));
-    vram_write("TIME 10:00  YEAR ", 17);
+    vram_write("TIME ", 5);
+    vram_write(clock, 5);
+    vram_write("  YEAR ", 7);
     vram_write(year, 4);
     vram_write("  X1", 4);
 
@@ -51,19 +66,13 @@ void hud_update(unsigned char in_room, unsigned char hacked, unsigned char total
     static char buf_one[1];
     static char buf_two[2];
     static char buf_num[5];
-    unsigned int secs = (time_left + 59) / 60;   // rounded up: 10:00 until a full second has passed
+    unsigned int secs = (time_left + 59) / 60;   // rounded up: the full time until a full second has passed
     unsigned char a = in_room ? hacked : mph;
 
     // Only what changed goes into the VRAM buffer: the NMI can flush about 100 bytes per vblank.
     if (secs != last_secs) {
-        unsigned char m = secs / 60;
-        unsigned char s = secs % 60;
         last_secs = secs;
-        buf_time[0] = '0' + m / 10;
-        buf_time[1] = '0' + m % 10;
-        buf_time[2] = ':';
-        buf_time[3] = '0' + s / 10;
-        buf_time[4] = '0' + s % 10;
+        clock_to_str(secs, buf_time);
         multi_vram_buffer_horz(buf_time, 5, NTADR_A(6, 1));
     }
 

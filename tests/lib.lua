@@ -43,6 +43,9 @@ if th then
   end
   th:close()
 end
+-- The clock as the HUD shows it at the start of a game ("TIME 08:00"), from GAME_TIME_S.
+function T.full_clock() local s = T.tuning("GAME_TIME_S"); return string.format("TIME %02d:%02d", s // 60, s % 60) end
+
 function T.tuning(name)
   assert(tuning[name], "no numeric #define " .. name .. " in src/tuning.h")
   return tuning[name]

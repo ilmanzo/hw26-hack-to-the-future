@@ -7,8 +7,8 @@
 // Used by progress.c, hero.c, room.c, player.c, obstacles.c, main.c and read by the tests; see plan.md 8a.6 and 8a.7.
 
 // The clock: one for the whole game.
-#define GAME_TIME_S          600    // 10 minutes: 36,000 frames, fits the 16-bit frame counter
-#define TIME_MAX_S           600    // bonuses never push the clock above this
+#define GAME_TIME_S          480    // 8 minutes: 28,800 frames, fits the 16-bit frame counter
+#define TIME_MAX_S           480    // bonuses never push the clock above this
 #define HIT_TIME_PENALTY_S   5      // lost on a race crash and on contact with a foe or agent
 #define HACK_TIME_BONUS_S    10     // gained for every hacked terminal
 
@@ -67,7 +67,7 @@
 #define MULT_MAX             5      // a hit puts the multiplier back to 1
 #define TERMINAL_POINTS      100    // per hacked terminal
 #define CLEAN_ROOM_POINTS    300    // for a room finished without being hit
-#define FINISH_POINTS_PER_S  12     // for winning: seconds left on the clock times this
+#define FINISH_POINTS_PER_S  17     // for winning: seconds left on the clock times this
 
 // Ranks, by final score (also shown on the game-over screen).
 #define RANK_2_SCORE         5000   // SCRIPT KIDDIE
