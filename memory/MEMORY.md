@@ -1,5 +1,6 @@
-- [NES game state and decisions](project_nes-game-state.md) — race+hack, no death + 10-minute clock, room 1 draft built, MMC3 decided, what is next
+- [NES project facts and decisions](project_nes-game-state.md) — repo facts, user decisions (race+hack, no death, 10-min clock, MMC3, 16x16 Geeko, free art, lanes); status is in plan.md section 0
 - [Sibling projects](reference_nes-sibling-projects.md) — where the NES reference projects live, what each is for, licences
-- [Keep docs in sync](feedback_keep-docs-in-sync.md) — update plan.md / DIARY.md / AGENTS.md as work happens; "save plan and memory"
+- [Docs split](feedback_keep-docs-in-sync.md) — status only in plan.md, history in DIARY.md, AGENTS.md bare minimum, no handoff files; "save plan and memory"
 - [Art and image prompts](feedback_art-and-image-prompts.md) — Geeko head-first design, exact-text prompts, renamed AI agents
 - [Keep the code clean](feedback_keep-code-clean.md) — no duplication, shared helpers, refactor as it grows
+- [Asset licences](feedback_asset-licences.md) — CC0 and CC-BY (keep attribution) OK; avoid CC-BY-SA 3.0 vs GPL-3.0; shortlist of packs
