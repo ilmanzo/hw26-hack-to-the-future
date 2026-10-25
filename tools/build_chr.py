@@ -10,7 +10,10 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pngart
 import street
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 CHR_SIZE = 8192
 TABLE_SIZE = 4096
@@ -218,58 +221,14 @@ def make_bg_table():
 def make_spr_table():
     tiles = [blank_tile()] * 256
     
-    # Palette map (sprite sub-palette 0, see palettes.h):
-    # 1 = Geeko light green
-    # 2 = dark green (stripes, pupil, hoverboard stripe)
-    # 3 = white (eye, hoverboard)
-
     # --- GEEKO (openSUSE chameleon on a hoverboard) ---
-    # Drawn as whole pictures; put_sprite() slices them into 8x8 tiles, row-major.
-    # '.' = transparent. Striped back (even columns light, odd dark), big white eye with a dark
-    # pupil, small curled tail on the left, 2-wide legs standing on the board.
-    # Both poses keep the board in rows 10..15 so it stays at the same height.
-
-    # RIDING (16x16 = 4 tiles: 0x00..0x03)
-    GEEKO_RIDE = [
-        ".....2121..21...",
-        "....121212.212..",
-        "...212121213331.",
-        "..12121212132312",
-        ".212121212133312",
-        "1212121212121...",
-        "1212121212121212",
-        "12..12....12....",
-        "1.1.12....12....",
-        "121.12....12....",
-        "..333333333333..",
-        ".33333333333333.",
-        "2222222222222222",
-        ".33333333333333.",
-        "..333......333..",
-        "...1........1..."
-    ]
-    put_sprite(tiles, 0x00, GEEKO_RIDE)
-
-    # DUCKING (16x16 = 4 tiles: 0x04..0x07): body squashed onto the board, rows 5..9
-    GEEKO_DUCK = [
-        "................",
-        "................",
-        "................",
-        "................",
-        "................",
-        "....12121212.21.",
-        "..1212121213331.",
-        ".212121212132312",
-        "12121212121333..",
-        "1212121212121212",
-        "..333333333333..",
-        ".33333333333333.",
-        "2222222222222222",
-        ".33333333333333.",
-        "..333......333..",
-        "...1........1..."
-    ]
-    put_sprite(tiles, 0x04, GEEKO_DUCK)
+    # Drawn as a PNG sheet, assets/geeko.png (see tools/pngart.py: 16 px wide, one 16x16 pose under the
+    # other; sprite sub-palette 0 of palettes.h: 1 light green, 2 dark green, 3 white). put_sprite() slices
+    # each pose into 8x8 tiles, row-major. Both poses keep the board in rows 10..15, so it stays at the
+    # same height.
+    GEEKO_RIDE, GEEKO_DUCK = pngart.poses(os.path.join(ROOT, 'assets', 'geeko.png'))
+    put_sprite(tiles, 0x00, GEEKO_RIDE)     # riding: 0x00..0x03
+    put_sprite(tiles, 0x04, GEEKO_DUCK)     # ducking, the body squashed onto the board: 0x04..0x07
 
     # --- OBSTACLE 1: BUG / GLITCH (16x16 = 4 tiles: 0x10..0x13) ---
     # Top Left

@@ -20,7 +20,7 @@ MESEN_PRELOAD ?= /usr/lib64/libstdc++.so.6
 
 all: $(TARGET)
 
-$(CHR_ROM): tools/build_chr.py tools/street.py assets/street.txt
+$(CHR_ROM): tools/build_chr.py tools/street.py tools/pngart.py assets/street.txt assets/geeko.png
 	$(PYTHON) tools/build_chr.py $(CHR_ROM)
 
 # check_rooms.py reads the jump physics from geeko.h: a change there must re-run the reachability check
@@ -47,6 +47,7 @@ TESTS = tests/smoke.lua tests/room.lua tests/map.lua tests/sprites.lua tests/che
 
 test:
 	@test -f $(TARGET) || { echo "build $(TARGET) first"; exit 1; }
+	$(PYTHON) tools/pngart.py --selftest
 	mkdir -p tests/out
 	@for t in $(TESTS); do \
 		echo "== $$t"; \
