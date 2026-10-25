@@ -49,8 +49,8 @@ static const unsigned char SprBug[] = {
     128
 };
 
-// Obstacle 2: Tumbleweed (16x16 px, palette 1)
-static const unsigned char SprTumbleweed[] = {
+// Obstacle 2: Traffic cone (16x16 px, palette 1)
+static const unsigned char SprCone[] = {
     0, 0, 0x14, 1,
     8, 0, 0x15, 1,
     0, 8, 0x16, 1,

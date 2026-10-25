@@ -8,7 +8,7 @@
 #define MAX_OBSTACLES      2
 
 #define OBS_BUG            0
-#define OBS_TUMBLEWEED     1
+#define OBS_CONE           1
 #define OBS_DRONE          2
 
 // First four fields must stay x, y, width, height: this struct is passed to nesdoug's
@@ -119,8 +119,8 @@ void obstacles_draw(void) {
         if (obstacles[i].active) {
             if (obstacles[i].type == OBS_BUG) {
                 oam_meta_spr(obstacles[i].x, obstacles[i].y, SprBug);
-            } else if (obstacles[i].type == OBS_TUMBLEWEED) {
-                oam_meta_spr(obstacles[i].x, obstacles[i].y, SprTumbleweed);
+            } else if (obstacles[i].type == OBS_CONE) {
+                oam_meta_spr(obstacles[i].x, obstacles[i].y, SprCone);
             } else {
                 oam_meta_spr(obstacles[i].x, obstacles[i].y, SprDrone);
             }
