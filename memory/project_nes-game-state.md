@@ -19,7 +19,8 @@ Decisions by the user (the why is in `plan.md` section 9 and `DIARY.md`):
 * **RACE + HACK**: runner to 88 MPH, then single-screen rooms (hold B at a terminal). No combat, no tongue, no tail-hang (Mario-style jumping with inertia). **No death**: one 10-minute clock (u16 frames), crash or foe contact costs 5 s (a race crash also -10 MPH), a hacked terminal gives 10 s; only the clock at 0 is a game over. Balance numbers are `#define`s in `src/tuning.h`.
 * **Mapper MMC3**. **Geeko is 16x16** (2x2 tiles, 2026-10-16), striped chameleon on a white hoverboard; the user wants to draw it by hand.
 * **Free art** (CC0, or CC-BY with attribution kept) replaces the old art, Geeko stays; the race is a city street (2026-10-23). **Lanes**: Up/Down move Geeko across the road, A jumps, B ducks, Right is a throttle (the MPH climb x2); the bug hops, the drone bobs, the cone stands. See [[feedback-asset-licences]].
-* Level-select cheat and invulnerability cheat are `#define`s in `tuning.h` (off in a release); `make test` needs the defaults.
+* Level-select cheat and invulnerability cheat are `#define`s in `tuning.h` (off in a release); `make test` needs the defaults. On the map LEFT/RIGHT pick the era and SELECT starts its room; every era has its own room now (2026-10-25).
+* Rooms are drawn as ASCII in `assets/rooms.txt` (the user wants to design them there; `d-------d` is a patrol); the user wants more, harder foes with other movements.
 
 **Why:** the user is building this for openSUSE Hack Week 26 (Nov 30 - Dec 4, 2026) and iterates in small steps, giving direction one message at a time.
 **How to apply:** read `plan.md` first (section 0); do not re-ask resolved decisions; do not commit unless asked. Related: [[feedback-keep-docs-in-sync]], [[reference-nes-sibling-projects]].

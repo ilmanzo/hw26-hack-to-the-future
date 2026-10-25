@@ -33,7 +33,7 @@ Hitbox in `geeko.h` (x+2, w 12; standing y+1, h 15; crouched y+6, h 10). The boa
 * At most 8 sprites per scanline, OAM order is priority; `tests/sprites.lua` measures every scene.
 * Nestopia and TVs hide screen lines 0-7 and 232-239 (Mesen shows all 240): keep sprite pixels above line 232 (`T.lowest_sprite_line()`, checked in the race and in `tests/sprites.lua`).
 * VRAM: the NMI flushes about 100 bytes per vblank, so write only what changed through the vram buffer. Direct `vram_*` needs `ppu_off()`. Start a whole-screen redraw with `gfx_screen_off()`.
-* MMC3: the ROM needs `MAPPER_PRG_ROM_KB(64)` (the SDK default is 768 KB). The HUD split is an IRQ after 22 lines, which lands on scanline 23 (tested).
+* MMC3: the ROM needs `MAPPER_PRG_ROM_KB(64)` (the SDK default is 768 KB). Code and data fill most of the 24 KB fixed PRG region (built with `-Oz`, about 4.8 KB free); an overflow stops the link with "will not fit in region 'prg_rom_fixed'". The HUD split is an IRQ after 22 lines, which lands on scanline 23 (tested).
 * Font: space, `! " # % ' ( ) + , - . / :`, `0-9`, `A-Z` only. `vram_write` lengths in `screens.c` and `hud.c` are hand-counted.
 * Audio is FamiTone2: never poke APU registers. New effects go in `assets/audio/sfx.txt`, then `tools/export_audio.sh`.
 * Tests: a button must be seen released for a frame before a press registers (`wait(3)` between a hold and a tap). Positions are 8.8 fixed point. Read PPU memory for text (screenshots lag). A Lua error in a Mesen callback hangs the runner. The label file lists struct fields as `name.0`, `name.1` (use `T.geeko`). `tests/trace.lua` + `diff` before and after shows a refactor kept the video identical.
