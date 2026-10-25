@@ -64,7 +64,7 @@ unsigned char room_solid(unsigned char x, unsigned char y) {
 }
 
 void room_load(unsigned char id) {
-    unsigned char i, y;
+    unsigned char i, x, y;
 
     room = &room_defs[id % N_ROOMS];          // until every era has its own room, the rooms repeat
     hack_frames = hack_frames_by_epoch[id < 4 ? id : 3];
@@ -82,7 +82,9 @@ void room_load(unsigned char id) {
         const struct Rect *q = &room->rects[i];
         for (y = q->r0; y <= q->r1; ++y) {
             vram_adr(NTADR_A(q->c0, y));
-            vram_fill(y == q->r0 ? TILE_SOLID_TOP : TILE_SOLID_BODY, q->c1 - q->c0 + 1);
+            for (x = q->c0; x <= q->c1; ++x) {      // the lit edge is where nothing solid is above (rectangles may stack)
+                vram_put(y > 0 && room_solid(x << 3, (y - 1) << 3) ? TILE_SOLID_BODY : TILE_SOLID_TOP);
+            }
         }
     }
 

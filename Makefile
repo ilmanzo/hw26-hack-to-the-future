@@ -24,7 +24,7 @@ $(CHR_ROM): tools/build_chr.py tools/street.py tools/pngart.py assets/street.txt
 	$(PYTHON) tools/build_chr.py $(CHR_ROM)
 
 # check_rooms.py reads the jump physics from geeko.h: a change there must re-run the reachability check
-$(ROOMS_H): tools/build_rooms.py tools/check_rooms.py src/geeko.h
+$(ROOMS_H): tools/build_rooms.py tools/check_rooms.py assets/rooms.txt src/geeko.h
 	$(PYTHON) tools/build_rooms.py $(ROOMS_H)
 
 $(STREET_H): tools/street.py assets/street.txt
@@ -49,6 +49,7 @@ TESTS = tests/smoke.lua tests/room.lua tests/map.lua tests/sprites.lua tests/che
 test:
 	@test -f $(TARGET) || { echo "build $(TARGET) first"; exit 1; }
 	$(PYTHON) tools/pngart.py --selftest
+	$(PYTHON) tools/check_rooms.py
 	mkdir -p tests/out
 	@for t in $(TESTS); do \
 		echo "== $$t"; \

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Check the room maps of plan.md section 8a/8b: is every terminal and the gate reachable?
+"""Read the rooms (assets/rooms.txt, drawn as ASCII) and check them: can Geeko get from his start to
+every platform, terminal and the gate with the jump he has, in height (the rise) and in width (the gap)?
 
-    python3 tools/check_rooms.py        # one line per room, exit 1 if any room fails
+    python3 tools/check_rooms.py        # one line per room, then what is out of reach; exit 1 if any
     python3 tools/check_rooms.py -v     # also print each map as ASCII
 
-Rooms are rectangles (row0, row1, col0, col1, inclusive, tile units) plus object lists: the input
+A Room is rectangles of solid tiles (row0, row1, col0, col1, inclusive) plus object lists: the input
 format of tools/build_rooms.py, which turns the playable rooms into assets/rooms.h for the game.
 This script is a model of the jump, not the emulator: a recorded-input playthrough is
 still the proof. The jump numbers come from src/geeko.h (same fixed-point order), with one tile
@@ -95,35 +96,38 @@ class Room:
                     return True
         return False
 
+    def link(self, a, b):
+        """None if a jump or a drop gets Geeko from surface a to surface b, else (shortfall in tiles, why)."""
+        (ra, a0, a1), (rb, b0, b1) = a, b
+        overlap = not (b1 < a0 or b0 > a1)
+        if b1 < a0:
+            gap, lo, hi = a0 - b1 - 1, b1 + 1, a0 - 1
+        elif b0 > a1:
+            gap, lo, hi = b0 - a1 - 1, a1 + 1, b0 - 1
+        else:
+            gap, lo, hi = 0, 0, -1
+        rise = ra - rb                           # > 0: b is higher
+        if rise > MAX_RISE:
+            return rise - MAX_RISE, f"it is {rise} tiles higher, a jump rises {MAX_RISE} at most"
+        if rise > 0 and overlap:                 # b above a: jump from a column of a beside b's end
+            if a0 < b0 or a1 > b1:
+                return None
+            return 1, "it is right above and covers it: there is no column to jump from"
+        reach = max_gap(rise) if rise >= 0 else DROP_GAP
+        if not overlap and gap > reach:
+            how = f"a jump up {rise}" if rise > 0 else "a jump across" if rise == 0 else "a drop"
+            return gap - reach, f"it is {gap} tiles away, {how} covers {reach}"
+        if not overlap and self.blocked(ra, rb, lo, hi):
+            return 1, "something solid is in the way"
+        return None
+
     def edges(self, runs):
-        adj = {i: set() for i in range(len(runs))}
-        for i, (ra, a0, a1) in enumerate(runs):
-            for j, (rb, b0, b1) in enumerate(runs):
-                if i == j:
-                    continue
-                overlap = not (b1 < a0 or b0 > a1)
-                if b1 < a0:
-                    gap, lo, hi = a0 - b1 - 1, b1 + 1, a0 - 1
-                elif b0 > a1:
-                    gap, lo, hi = b0 - a1 - 1, a1 + 1, b0 - 1
-                else:
-                    gap, lo, hi = 0, 0, -1
-                rise = ra - rb                       # > 0: B is higher
-                if rise > 0:
-                    if overlap:                      # B above A: jump from a column of A beside B's end
-                        if (a0 < b0 or a1 > b1) and max_gap(rise) >= 0:
-                            adj[i].add(j)
-                    elif 0 <= gap <= max_gap(rise) and not self.blocked(ra, rb, lo, hi):
-                        adj[i].add(j)
-                elif rise == 0:
-                    if not overlap and gap <= max_gap(0) and not self.blocked(ra, rb, lo, hi):
-                        adj[i].add(j)
-                else:                                # drop
-                    if overlap or (gap <= DROP_GAP and not self.blocked(ra, rb, lo, hi)):
-                        adj[i].add(j)
-        return adj
+        return {i: {j for j, b in enumerate(runs) if j != i and self.link(a, b) is None}
+                for i, a in enumerate(runs)}
 
     def problems(self):
+        """What Geeko cannot reach from his start: every platform out of the jump's range, with the
+        reason (the dimension that falls short, measured from the nearest platform he can reach)."""
         runs = self.surfaces()
         adj = self.edges(runs)
 
@@ -133,6 +137,8 @@ class Room:
                     return i
 
         src = run_of(*self.start)
+        if src is None:
+            return [f"Geeko's start (row {self.start[0]} col {self.start[1]}) is not on a surface with 2 free rows above"]
         seen, todo = {src}, [src]
         while todo:
             for v in adj[todo.pop()]:
@@ -140,14 +146,20 @@ class Room:
                     seen.add(v)
                     todo.append(v)
         bad = []
-        for k, (r, c) in enumerate(self.terminals):
-            i = run_of(r, c)
-            if i is None or i not in seen:
-                bad.append(f"terminal {k + 1} at row {r} col {c}")
+        things = [(f"terminal {k + 1}", r, c) for k, (r, c) in enumerate(self.terminals)]
         if self.gate:
-            i = run_of(self.gate[0], self.gate[1])
-            if i is None or i not in seen:
-                bad.append("gate")
+            things.append(("the gate", self.gate[0], self.gate[1]))
+        for name, r, c in things:
+            if run_of(r, c) is None:
+                bad.append(f"{name} (row {r} col {c}) does not stand on a surface with 2 free rows above")
+        for i, (r, c0, c1) in enumerate(runs):
+            if i in seen:
+                continue
+            _, why, p = min(self.link(runs[p], runs[i]) + (p,) for p in seen)       # the nearest to reach it from
+            pr, p0, p1 = runs[p]
+            on = [name for name, tr, tc in things if run_of(tr, tc) == i]
+            bad.append(f"platform at row {r}, columns {c0}-{c1}" + (f" ({', '.join(on)})" if on else "") +
+                       f" is out of reach, from the platform at row {pr}, columns {p0}-{p1}: {why}")
         return bad
 
     def ascii(self):
@@ -163,8 +175,12 @@ class Room:
                     g[r - dr][c + dc] = "G"
         r, c = self.start
         g[r - 1][c] = "S"
-        for foe in self.foes:
+        for foe in self.foes:                    # (letter, row, col) or, patrolling, (letter, row, col, last col)
             g[foe[1]][foe[2]] = foe[0]
+            if len(foe) == 4:
+                for c in range(foe[2] + 1, foe[3]):
+                    g[foe[1]][c] = "-"
+                g[foe[1]][foe[3]] = foe[0]
         first = next(r for r in range(3, H) if set(g[r]) != {"."})
         out = ["    " + "".join(str(c % 10) for c in range(W))]
         out += [f"{r:2d}  " + "".join(g[r]) for r in range(max(3, first - 1), H)]
@@ -172,27 +188,146 @@ class Room:
 
 
 FL = (FLOOR, 29, 0, 31)
-# foes: (letter, row, col, ...) = where a foe starts; behaviour and range are in plan.md 8a.5. A drone
-# 'd' is (letter, row, first col, last col): it patrols that span at 0.5 px/frame.
-ROOMS = [
-    Room("1990 UNIX Labs", [FL, (22, 22, 3, 9), (18, 18, 12, 21), (22, 22, 24, 29)],
-         terminals=[(18, 16), (22, 26)], gate=(26, 0, 2), start=(26, 10),
-         foes=[("d", 23, 14, 22)]),
-    Room("2000 Dot-com farm", [FL, (23, 25, 9, 10), (23, 25, 24, 25), (22, 22, 1, 6), (18, 18, 8, 15),
-                               (22, 22, 17, 22), (18, 18, 26, 30)],
-         terminals=[(22, 3), (18, 11), (18, 28)], gate=(26, 29, 2), start=(26, 7),
-         foes=[("b", 25, 12), ("p", 20, 7), ("c", 4, 13), ("c", 4, 19)]),
-    Room("2010 Cloud cleanroom", [FL, (22, 22, 24, 29), (18, 18, 17, 22), (14, 14, 9, 14)],
-         terminals=[(22, 26), (18, 19), (14, 11)], gate=(26, 0, 2), start=(26, 4),
-         foes=[("l", 25, 12), ("s", 4, 12), ("k", 25, 6)]),
-    # the platform (18, 10-17) MOVES (4 tiles wide, sliding over that span); modelled as fixed
-    Room("2020 AI edge", [FL, (22, 22, 2, 7), (22, 22, 24, 29), (18, 18, 10, 17), (14, 14, 14, 19)],
-         terminals=[(22, 4), (22, 26), (14, 16), (26, 15)], gate=(26, 30, 2), start=(26, 0),
-         foes=[("h", 22, 20), ("o", 20, 7), ("o", 20, 22)]),
-    Room("Boss: THE MAINFRAME", [FL, (22, 22, 1, 7), (22, 22, 24, 30), (18, 18, 8, 13), (18, 18, 18, 23),
-                                 (14, 14, 3, 8), (14, 14, 23, 28)],
-         terminals=[(22, 3), (22, 27), (18, 10), (18, 20), (14, 5), (14, 25)], gate=None, start=(26, 15)),
-]
+
+# ---- assets/rooms.txt: the rooms drawn as ASCII (the format is described at the top of that file) ----
+
+FOE_LETTERS = "dbpclskho"     # plan.md 8a.4: drone, bug, popup, CRT spawner, laser, sparking machine, padlock, hook, bot
+ROOMS_FILE = os.path.join(ROOT, "assets", "rooms.txt")
+ROW_LINE = re.compile(r"^\s*(\d+)\s+(\S{%d})\s*$" % W)
+
+
+def rects_of(solid):
+    """Disjoint rectangles (row0, row1, col0, col1) covering the solid cells: horizontal runs, merged with the
+    run above when both have the same columns."""
+    done, open_runs = [], {}                    # open_runs: (col0, col1) -> first row
+    for r in range(H + 1):
+        runs = set()
+        c = 0
+        while r < H and c < W:
+            if solid[r][c]:
+                c0 = c
+                while c + 1 < W and solid[r][c + 1]:
+                    c += 1
+                runs.add((c0, c))
+            c += 1
+        for run in [k for k in open_runs if k not in runs]:
+            done.append((open_runs.pop(run), r - 1, run[0], run[1]))
+        for run in runs:
+            open_runs.setdefault(run, r)
+    return sorted(done)
+
+
+def room_from_grid(name, grid, err):
+    """grid: row number -> string of W characters. Problems are appended to err; returns a Room."""
+    def cell(r, c):
+        return grid[r][c] if r in grid else "."
+
+    def bad(msg):
+        err.append(f"room '{name}': {msg}")
+
+    solid = [[cell(r, c) == "#" for c in range(W)] for r in range(H)]
+
+    def ground(r, c0, c1):                      # is every cell of row r, columns c0..c1 solid?
+        return r < H and all(solid[r][c] for c in range(c0, c1 + 1))
+
+    foes = []
+    for r in sorted(grid):
+        c = 0
+        while c < W:
+            ch = grid[r][c]
+            if ch not in ".#TGS-" + FOE_LETTERS:
+                bad(f"row {r} col {c}: '{ch}' is not a room character")
+            elif ch == "-":
+                bad(f"row {r} col {c}: a '-' belongs between two equal foe letters")
+            elif ch in FOE_LETTERS:
+                end = c + 1
+                while end < W and grid[r][end] == "-":
+                    end += 1
+                if end == c + 1:
+                    foes.append((ch, r, c))
+                elif end < W and grid[r][end] == ch:
+                    foes.append((ch, r, c, end))
+                    c = end
+                else:
+                    bad(f"row {r} col {c}: the path of '{ch}' must end in another '{ch}'")
+                    c = end - 1
+            c += 1
+
+    terminals, T = [], {(r, c) for r in grid for c in range(W) if cell(r, c) == "T"}
+    for r, c in sorted(T):
+        block = {(r, c), (r, c + 1), (r + 1, c), (r + 1, c + 1)}
+        if (r, c) not in T:
+            continue
+        if not block <= T:
+            bad(f"row {r} col {c}: a T must be part of a 2x2 block (a terminal)")
+            T.discard((r, c))
+            continue
+        T -= block
+        if r % 2 or c % 2:
+            bad(f"terminal at row {r} col {c}: it must start on an even row and an even column (its palette is per 2x2 block)")
+        if not ground(r + 2, c, c + 1):
+            bad(f"terminal at row {r} col {c} does not stand on solid ground")
+        terminals.append((r + 2, c))
+
+    gates, G = [], {(r, c) for r in grid for c in range(W) if cell(r, c) == "G"}
+    while G:
+        r, c = min(G)
+        w = 1
+        while (r, c + w) in G:
+            w += 1
+        block = {(r + i, c + j) for i in range(3) for j in range(w)}
+        if not block <= G:
+            bad(f"gate at row {r} col {c}: it must be a block of G 3 rows high")
+            G -= {(r, c + j) for j in range(w)}
+            continue
+        G -= block
+        if c % 2 or w % 2:
+            bad(f"gate at row {r} col {c}: it must start on an even column and be an even number of columns wide")
+        if not ground(r + 3, c, c + w - 1):
+            bad(f"gate at row {r} col {c} does not stand on solid ground")
+        gates.append((r + 3, c, w))
+    if len(gates) > 1:
+        bad("there is more than one gate")
+
+    starts = [(r, c) for r in grid for c in range(W) if cell(r, c) == "S"]
+    if len(starts) != 1:
+        bad(f"there must be exactly one S (Geeko's start), found {len(starts)}")
+        starts = [(0, 0)]
+    elif not ground(starts[0][0] + 1, starts[0][1], starts[0][1]):
+        bad(f"S at row {starts[0][0]} col {starts[0][1]} does not stand on solid ground")
+
+    return Room(name, rects_of(solid), terminals, gates[0] if gates else None,
+                (starts[0][0] + 1, starts[0][1]), foes)
+
+
+def parse_text(text, where):
+    """The rooms of a rooms.txt as Rooms; a mistake stops with every message found."""
+    blocks, err = [], []
+    for n, line in enumerate(text.split("\n"), 1):
+        s = line.strip()
+        if not s or s.startswith("#") or s.isdigit():       # blank, comment, ruler
+            continue
+        if s.startswith("room "):
+            blocks.append((s[5:].strip(), {}))
+            continue
+        m = ROW_LINE.match(line)
+        if not m or not blocks:
+            err.append(f"{where}:{n}: expected 'room NAME', a row (its number, then {W} characters) or a # comment")
+        elif int(m.group(1)) >= H or int(m.group(1)) in blocks[-1][1]:
+            err.append(f"{where}:{n}: row {m.group(1)} is outside 0-{H - 1} or given twice")
+        else:
+            blocks[-1][1][int(m.group(1))] = m.group(2)
+    rooms = [room_from_grid(name, grid, err) for name, grid in blocks]
+    if err:
+        sys.exit("\n".join(err))
+    return rooms
+
+
+def parse(path):
+    return parse_text(open(path).read(), os.path.relpath(path, ROOT))
+
+
+ROOMS = parse(ROOMS_FILE)
 
 
 def selftest():
@@ -203,6 +338,38 @@ def selftest():
     assert not problems((22, 22, 4, 8), (18, 18, 10, 14), terminal=(18, 12)), "rise 4, gap 1"
     assert problems((22, 22, 4, 8), (18, 18, 14, 18), terminal=(18, 16)), "rise 4, gap 5 is too wide"
     assert problems((20, 20, 10, 14), terminal=(20, 12)), "rise 6 from the floor is too high"
+    # what is out of reach is named with the dimension that falls short
+    far = Room("t", [(26, 29, 0, 10), (22, 22, 20, 24)], terminals=[(22, 20)], gate=None, start=(26, 2)).problems()
+    assert len(far) == 1 and "9 tiles away" in far[0] and "terminal 1" in far[0], far
+    high = Room("t", [FL, (22, 22, 4, 8), (14, 14, 6, 10)], terminals=[(22, 6)], gate=None, start=(26, 2)).problems()
+    assert len(high) == 1 and "8 tiles higher" in high[0], high
+
+    # the file format: every room reads back as it prints, and the mistakes are named
+    for room in ROOMS:
+        again = parse_text("room x\n" + room.ascii(), "ascii")[0]
+        assert (again.solid, again.terminals, again.gate, again.start, again.foes) == \
+               (room.solid, room.terminals, room.gate, room.start, room.foes), room.name
+
+    def room_text(*edits):                       # a floor on rows 26-27, plus (row, col, text) edits
+        rows = {r: ["."] * W for r in range(24, 28)}
+        rows[26] = rows[27] = ["#"] * W
+        for r, c, text in edits:
+            rows[r][c:c + len(text)] = text
+        return "room t\n" + "\n".join(f"{r:2d}  {''.join(v)}" for r, v in sorted(rows.items()))
+
+    def mistake(*edits):
+        try:
+            parse_text(room_text(*edits), "t")
+        except SystemExit as e:
+            return str(e)
+    good = [(25, 2, "S"), (24, 10, "TT"), (25, 10, "TT")]
+    assert mistake(*good) is None, "a small good room"
+    assert "even row and an even column" in mistake((25, 2, "S"), (24, 11, "TT"), (25, 11, "TT"))
+    assert "exactly one S" in mistake((24, 10, "TT"), (25, 10, "TT"))
+    assert "2x2" in mistake(*good, (24, 20, "T"))
+    assert "3 rows high" in mistake(*good, (24, 28, "GG"), (25, 28, "GG"))
+    assert "must end in another" in mistake(*good, (24, 20, "d--"))
+    assert "not a room character" in mistake(*good, (24, 20, "?"))
 
 
 if __name__ == "__main__":
@@ -211,7 +378,9 @@ if __name__ == "__main__":
     for room in ROOMS:
         bad = room.problems()
         failed = failed or bool(bad)
-        print(f"{room.name}: " + ("all reachable" if not bad else "UNREACHABLE " + ", ".join(bad)))
+        print(f"{room.name}: " + ("all reachable" if not bad else "OUT OF REACH"))
+        for line in bad:
+            print("  " + line)
         if "-v" in sys.argv:
             print(room.ascii() + "\n")
     sys.exit(1 if failed else 0)
