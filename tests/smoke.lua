@@ -58,7 +58,7 @@ local function body()
   local full = tuning("GAME_TIME_S") * 60
   check(u16("time_left") > full - 20 and u16("time_left") <= full, "the clock starts full")
   check(T.nt_text(1, 1, 25) == "TIME 10:00  YEAR 1985  X1", "HUD row 1 shows the clock, year and multiplier (found '" .. T.nt_text(1, 1, 25) .. "')")
-  check(T.palette(0) == 0x11, "the race has a blue sky (background colour " .. string.format("%02x", T.palette(0)) .. ")")
+  check(T.palette(0) == 0x0f and T.palette(7) == 0x31, "the race is a black-backed street with a blue sky colour (background " .. string.format("%02x", T.palette(0)) .. ", sky " .. string.format("%02x", T.palette(7)) .. ")")
   poke(sym.spawn_timer, 255)
 
   -- The HUD occupies scanlines 8..23 (tile rows 1-2); the scroll split must land on 23 so the

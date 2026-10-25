@@ -7,6 +7,7 @@ LDFLAGS = -lneslib -lnesdoug -lfamitone2
 TARGET = hacktothefuture.nes
 CHR_ROM = assets/graphics.chr
 ROOMS_H = assets/rooms.h
+STREET_H = assets/street.h
 
 SRCS = $(wildcard src/*.c) assets/chr-rom.s assets/audio.s
 AUDIO = $(wildcard assets/audio/*.s)
@@ -18,13 +19,16 @@ MESEN_PRELOAD ?= /usr/lib64/libstdc++.so.6
 
 all: $(TARGET)
 
-$(CHR_ROM): tools/build_chr.py
+$(CHR_ROM): tools/build_chr.py tools/street.py assets/street.txt
 	$(PYTHON) tools/build_chr.py $(CHR_ROM)
 
 $(ROOMS_H): tools/build_rooms.py tools/check_rooms.py
 	$(PYTHON) tools/build_rooms.py $(ROOMS_H)
 
-$(TARGET): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(AUDIO)
+$(STREET_H): tools/street.py assets/street.txt
+	$(PYTHON) tools/street.py $(STREET_H)
+
+$(TARGET): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(AUDIO)
 	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDFLAGS)
 	@echo "[SUCCESS] Built $(TARGET) for NES MMC3"
 
@@ -34,7 +38,7 @@ podman:
 	podman run --rm -v "$(CURDIR)":/src:Z llvm-mos make CC=mos-nes-mmc3-clang
 
 clean:
-	rm -f $(TARGET) $(CHR_ROM) $(ROOMS_H)
+	rm -f $(TARGET) $(CHR_ROM) $(ROOMS_H) $(STREET_H)
 
 # Needs a built ROM (make, or make podman). Exit code 0 = all passed.
 TESTS = tests/smoke.lua tests/room.lua tests/map.lua tests/sprites.lua tests/cheats.lua

@@ -4,6 +4,7 @@
 *.mlb
 assets/graphics.chr
 assets/rooms.h
+assets/street.h
 __pycache__/
 
 # test output (screenshots)

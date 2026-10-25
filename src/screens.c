@@ -7,76 +7,20 @@
 #include "screens.h"
 #include "tuning.h"
 
-// Background tiles (pattern table 0, see tools/build_chr.py)
-#define TILE_EMPTY         0x00
-#define TILE_HORIZON       0x80
-#define TILE_ROAD          0x81
-#define TILE_ROAD_DASH     0x82
-#define TILE_BEDROCK       0x83
-#define TILE_MOUNTAIN_L    0x84
-#define TILE_MOUNTAIN_R    0x85
-#define TILE_CLOUD_L       0x86
-#define TILE_CLOUD_R       0x87
+#include "street.h"      // generated from assets/street.txt by tools/street.py
 
+#define TILE_EMPTY         0x00   // font space: black
+
+// The race street (assets/street.txt, two screens wide: one nametable each): rows 0..3 are the HUD and
+// blank, the street fills rows 4..29. `base_addr` is NTADR_A(0, 0) or NTADR_B(0, 0).
 void background_draw(unsigned int base_addr) {
-    unsigned char col, row;
+    unsigned char nt = (base_addr >> 10) & 1;
 
-    // Rows 0..2: Reserved for HUD
-    // Row 3..14: Cyber Sky & Neon Mountains
-    for (row = 3; row < 15; ++row) {
-        vram_adr(base_addr + (row * 32));
-        for (col = 0; col < 32; ++col) {
-            if (row == 5 && (col == 6 || col == 22)) {
-                vram_put(TILE_CLOUD_L);
-            } else if (row == 5 && (col == 7 || col == 23)) {
-                vram_put(TILE_CLOUD_R);
-            } else if (row == 12 && (col % 8 == 0)) {
-                vram_put(TILE_MOUNTAIN_L); // Mountain peak
-            } else if (row == 12 && (col % 8 == 1)) {
-                vram_put(TILE_MOUNTAIN_R);
-            } else if (row == 13 && (col % 8 == 7 || col % 8 == 0 || col % 8 == 1 || col % 8 == 2)) {
-                vram_put(TILE_BEDROCK); // Mountain body
-            } else if (row == 14 && (col % 8 >= 6 || col % 8 <= 3)) {
-                vram_put(TILE_BEDROCK); // Mountain base
-            } else {
-                vram_put(TILE_EMPTY); // Empty sky
-            }
-        }
-    }
-
-    // Rows 15..20: Cyber Horizon
-    for (row = 15; row < 21; ++row) {
-        vram_adr(base_addr + (row * 32));
-        for (col = 0; col < 32; ++col) {
-            vram_put(TILE_EMPTY);
-        }
-    }
-
-    // Row 21: Road Horizon line
-    vram_adr(base_addr + (21 * 32));
-    for (col = 0; col < 32; ++col) {
-        vram_put(TILE_HORIZON);
-    }
-
-    // Rows 22..24: Road surface with traces & center dash
-    for (row = 22; row < 25; ++row) {
-        vram_adr(base_addr + (row * 32));
-        for (col = 0; col < 32; ++col) {
-            if (row == 23 && (col % 4 < 2)) {
-                vram_put(TILE_ROAD_DASH); // Dashed center highway line
-            } else {
-                vram_put(TILE_ROAD); // Circuit trace road
-            }
-        }
-    }
-
-    // Rows 25..29: Solid Cyber Bedrock
-    for (row = 25; row < 30; ++row) {
-        vram_adr(base_addr + (row * 32));
-        for (col = 0; col < 32; ++col) {
-            vram_put(TILE_BEDROCK);
-        }
-    }
+    vram_adr(base_addr);
+    vram_fill(TILE_EMPTY, 4 * 32);
+    vram_write(street_nt[nt], sizeof street_nt[nt]);
+    vram_adr(base_addr + 0x3c0);
+    vram_write(street_attr[nt], sizeof street_attr[nt]);
 }
 
 void title_screen_draw(void) {
@@ -87,6 +31,13 @@ void title_screen_draw(void) {
     vram_fill(TILE_EMPTY, 1024);
 
     background_draw(NTADR_A(0, 0));
+
+    // The buildings would hide the text: black above the road, and the attribute rows of the text
+    // (0..19) back to palette 0, white.
+    vram_adr(NTADR_A(0, 4));
+    vram_fill(TILE_EMPTY, 14 * 32);
+    vram_adr(0x23c0);
+    vram_fill(0, 40);
 
     // Title Banners (font tiles are indexed by ASCII; see tools/build_chr.py for the glyphs)
     vram_adr(NTADR_A(7, 4));

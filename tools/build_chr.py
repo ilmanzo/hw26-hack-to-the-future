@@ -6,7 +6,11 @@ Pattern Table 0 ($0000-$0FFF): Background, Font & HUD
 Pattern Table 1 ($1000-$1FFF): Sprites (Geeko, Hoverboard, Obstacles, FX)
 """
 
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import street
 
 CHR_SIZE = 8192
 TABLE_SIZE = 4096
@@ -121,102 +125,8 @@ def make_bg_table():
         if idx < 256:
             tiles[idx] = encode_tile(grid)
             
-    # 2. Road / Ground Tiles (Tiles 0x80 - 0x8F)
-    # 0x80: Horizon line / cyber grid top
-    tiles[0x80] = encode_tile([
-        "********",
-        "        ",
-        "11111111",
-        "        ",
-        "        ",
-        "11111111",
-        "        ",
-        "        "
-    ])
-    
-    # 0x81: Road surface with circuit traces
-    tiles[0x81] = encode_tile([
-        "11111111",
-        "1  1   1",
-        "1 11 1 1",
-        "1    1 1",
-        "111111 1",
-        "1      1",
-        "1 111111",
-        "11111111"
-    ])
-    
-    # 0x82: Road center dashed line
-    tiles[0x82] = encode_tile([
-        "22222222",
-        "22222222",
-        "        ",
-        "        ",
-        "        ",
-        "        ",
-        "        ",
-        "        "
-    ])
-
-    # 0x83: Deep bedrock / solid ground
-    tiles[0x83] = encode_tile([
-        "11111111",
-        "11111111",
-        "11111111",
-        "11111111",
-        "11111111",
-        "11111111",
-        "11111111",
-        "11111111"
-    ])
-
-    # 0x84: Distant 80s neon mountain left
-    tiles[0x84] = encode_tile([
-        "       *",
-        "      **",
-        "     ***",
-        "    ****",
-        "   *****",
-        "  ******",
-        " *******",
-        "********"
-    ])
-    
-    # 0x85: Distant 80s neon mountain right
-    tiles[0x85] = encode_tile([
-        "*       ",
-        "**      ",
-        "***     ",
-        "****    ",
-        "*****   ",
-        "******  ",
-        "******* ",
-        "********"
-    ])
-    
-    # 0x86: Retro Cloud Left
-    tiles[0x86] = encode_tile([
-        "        ",
-        "   ***  ",
-        "  ***** ",
-        " *******",
-        "********",
-        "********",
-        " *******",
-        "        "
-    ])
-    
-    # 0x87: Retro Cloud Right
-    tiles[0x87] = encode_tile([
-        "        ",
-        "  ***   ",
-        " *****  ",
-        "******* ",
-        "********",
-        "********",
-        "******* ",
-        "        "
-    ])
+    # 2. The race background (tools/street.py, assets/street.txt) takes its tiles at the end of this
+    #    function, from the ids that are still free.
 
     # 0x88: Time Warp Speed Dash FX
     tiles[0x88] = encode_tile([
@@ -297,6 +207,11 @@ def make_bg_table():
         return art
     put_sprite(tiles, 0x98, gate(False))
     put_sprite(tiles, 0x9E, gate(True))
+
+    # The race street: last, so that a clash with a tile placed above fails the build (street.FREE_TILES)
+    for idx, art in street.build()[0].items():
+        assert tiles[idx] == blank_tile(), f"street tile 0x{idx:02X} clashes with another background tile"
+        tiles[idx] = encode_tile(art)
 
     return b''.join(tiles)
 
