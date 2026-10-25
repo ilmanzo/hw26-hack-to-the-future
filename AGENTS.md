@@ -8,7 +8,7 @@ Status and design: `plan.md` (section 0 is the only status document). History an
 
 ```bash
 make podman                         # build the ROM in the container (no local llvm-mos here)
-make                                # local build: mos-nes-mmc3-clang on PATH, or make CC=<path>
+make                                # local build: mos-nes-mmc3-clang on PATH (or CC=<path>), Python 3 + Pillow
 make test                           # headless Mesen2 (MESEN=, default ~/.local/opt/mesen2/Mesen); needs a built ROM
 python3 tools/check_rooms.py [-v]   # are the room maps reachable? exit 1 = no
 ./run.sh                            # play in Nestopia (flatpak)

@@ -38,7 +38,7 @@ Known bugs are listed in [`plan.md`](plan.md) section 0.
 
 ## Build
 
-`make` needs the llvm-mos compiler `mos-nes-mmc3-clang` on your `PATH` (or `make CC=<path>`); the container (`make podman`) has the SDK pinned by version and SHA256.
+`make` needs the llvm-mos compiler `mos-nes-mmc3-clang` on your `PATH` (or `make CC=<path>`) and Python 3 with Pillow; the container (`make podman`) has the SDK pinned by version and SHA256.
 
 ```bash
 # Container (podman or docker)
