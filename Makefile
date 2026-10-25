@@ -2,7 +2,8 @@
 CC = mos-nes-mmc3-clang
 PYTHON = python3
 
-CFLAGS = -O2 -Isrc -Iassets
+# -Oz: with -O2 the code overflows the 24 KB fixed PRG region (by 482 bytes with the room foes); -Oz leaves about 4.9 KB.
+CFLAGS = -Oz -Isrc -Iassets
 LDFLAGS = -lneslib -lnesdoug -lfamitone2
 
 TARGET = hacktothefuture.nes

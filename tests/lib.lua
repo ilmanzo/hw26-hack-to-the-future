@@ -23,7 +23,12 @@ end
 mlb:close()
 local sym, RAM = T.sym, T.RAM
 -- The compiler may split a one-element-used array into name.0 (see T.geeko): accept both.
-local function addr(name) return assert(sym[name] or sym[name .. ".0"], "no symbol " .. name) end
+local GEEKO_OFFSET = {[0] = 0, 2, 4, 6, 8, 9}     -- byte offsets in struct Geeko, for a build that keeps it whole (-Oz)
+local function field_addr(name)                        -- "player.1": the label, or the whole struct's label plus the offset
+  local base, i = name:match("^(.-)%.(%d+)$")
+  return sym[name] or (base and sym[base] and GEEKO_OFFSET[tonumber(i)] and sym[base] + GEEKO_OFFSET[tonumber(i)])
+end
+local function addr(name) return assert(sym[name] or sym[name .. ".0"] or field_addr(name), "no symbol " .. name) end
 function T.u8(name)    return emu.read(addr(name), RAM) end
 function T.u16(name)   return T.u8(name) + 256 * emu.read(addr(name) + 1, RAM) end
 function T.poke(a, v)  emu.write(a, v, RAM) end
@@ -44,11 +49,12 @@ function T.tuning(name)
 end
 
 -- A struct Geeko (src/geeko.h) in RAM. The label file lists a struct field by field (name.0 = x,
--- .1 = y, .2 = vx, .3 = vy, .4 = grounded, .5 = facing_left); the compiler drops fields a level never
--- uses (the race has no vx and no facing), so a missing field reads as nil.
+-- .1 = y, .2 = vx, .3 = vy, .4 = grounded, .5 = facing_left) or, in a smaller build (-Oz), lists it whole;
+-- the compiler may drop fields a level never uses (the race has no vx and no facing), so a missing
+-- field reads as nil.
 -- T.geeko("player") is the race, T.geeko("hero") a room. x and y are 8.8 fixed point.
 function T.geeko(name)
-  local function addr(i) return sym[name .. "." .. i] end
+  local function addr(i) return field_addr(name .. "." .. i) end
   local function rd16(i) local a = addr(i); return a and emu.read(a, RAM) + 256 * emu.read(a + 1, RAM) end
   local function rd8(i) local a = addr(i); return a and emu.read(a, RAM) end
   local function signed(v) return v and (v >= 32768 and v - 65536 or v) end
