@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 pngart.py
-Reads a sprite sheet PNG into the ASCII art that build_chr.py slices into tiles. Standard library only
-(the build container has no Pillow).
+Reads a sprite sheet PNG into the ASCII art that build_chr.py slices into tiles. Standard library only,
+so the build needs no extra package.
 
 Colours (the RGB values are how the game shows them; the NES colours are in palettes.h):
   '.' transparent   alpha under 128, or palette index 0
