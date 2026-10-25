@@ -1,6 +1,6 @@
 # AGENTS.md
 
-NES endless runner "Hack to the Future: Geeko McFly" (openSUSE Hack Week 26): race to 88 MPH, then hack terminals in era rooms against a 10-minute clock. MMC3, C via llvm-mos + neslib + nesdoug.
+NES endless runner "Hack to the Future: Geeko McFly" (openSUSE Hack Week 26): race to 88 MPH, then hack terminals in era rooms against an 8-minute clock. MMC3, C via llvm-mos + neslib + nesdoug.
 
 Status and design: `plan.md` (section 0 is the only status document). History and reasons: `DIARY.md`. Balance numbers and the two dev cheats: `src/tuning.h`. Code: one module per concern in `src/`, each header says what others may use.
 

@@ -11,8 +11,8 @@ The finished game has two halves: the **race** (an endless runner that ends in a
 
 | Piece | State |
 |---|---|
-| Race: a city street Geeko moves up and down (lanes), jump/duck, 3 obstacle types that hop or bob, 20 → 88 MPH in about 60 s; a crash slows you and costs time, never ends the run | Works, smoke-tested |
-| One 10-minute clock for the whole game; game over only when it runs out, with score and rank | Works |
+| Race: a city street Geeko moves up and down (lanes), jump/duck, 3 obstacle types that hop or bob, 54 → 88 MPH in about 30 s; a crash slows you and costs time, never ends the run | Works, smoke-tested |
+| One 8-minute clock for the whole game; game over only when it runs out, with score and rank | Works |
 | Score: speed, dodge streaks (x1 to x5), hacked terminals, clean rooms; ranks NEWBIE to ROOT | Works |
 | HUD with an MMC3 IRQ scroll split, FamiTone2 sound effects and a draft music track | Works |
 | 88 MPH time warp: flash, the year rolls, the room appears | Works (draft) |
