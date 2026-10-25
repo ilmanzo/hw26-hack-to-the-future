@@ -18,9 +18,11 @@
 #endif
 
 // Race.
-#define RACE_FRAMES_PER_MPH  53     // +1 MPH per this many frames: 20 -> 88 MPH in about 60 s
+#define MPH_START            54     // a race starts at this speed ...
+#define MPH_WARP             88     // ... and ends at this one (the time warp)
+#define RACE_FRAMES_PER_MPH  53     // +1 MPH per this many frames: 54 -> 88 MPH in about 30 s (60 s from 20 MPH)
 #define BOOST_MULT           2      // holding Right makes the MPH climb this many times faster (a shorter race, saves clock)
-#define CRASH_MPH_LOSS       10     // speed lost on a crash (never below 20)
+#define CRASH_MPH_LOSS       10     // speed lost on a crash (never below MPH_START)
 #define INVULN_FRAMES        60     // no second hit for this long after a hit (race and rooms)
 #define CRASH_POSE_FRAMES    20     // the race's crash pose and burst last this long after a hit
 
@@ -60,12 +62,12 @@
 // Score (plan.md 8a.7). Tuned so that a flawless run is worth about 26,000 points (tests/smoke.lua checks the model).
 #define SCORE_TICK_FRAMES    4      // race: every this many frames the speed adds points
 #define SCORE_SPEED_DIV      20     // ... mph / this (20 MPH gives 1 point per tick, 88 MPH gives 4)
-#define DODGE_POINTS         10     // per obstacle passed untouched, times the multiplier
+#define DODGE_POINTS         20     // per obstacle passed untouched, times the multiplier
 #define DODGE_STREAK_STEP    3      // the multiplier grows by 1 every this many dodges in a row
 #define MULT_MAX             5      // a hit puts the multiplier back to 1
 #define TERMINAL_POINTS      100    // per hacked terminal
-#define CLEAN_ROOM_POINTS    250    // for a room finished without being hit
-#define FINISH_POINTS_PER_S  8      // for winning: seconds left on the clock times this
+#define CLEAN_ROOM_POINTS    300    // for a room finished without being hit
+#define FINISH_POINTS_PER_S  12     // for winning: seconds left on the clock times this
 
 // Ranks, by final score (also shown on the game-over screen).
 #define RANK_2_SCORE         5000   // SCRIPT KIDDIE

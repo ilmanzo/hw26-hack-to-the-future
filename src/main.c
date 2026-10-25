@@ -56,7 +56,7 @@ static unsigned char warp_timer;
 static unsigned char map_timer;
 static unsigned char map_picked;      // the level-select cheat moved the selection: no timeout
 
-// A fresh race: playfield, Geeko, obstacles, 20 MPH. Score and clock carry over.
+// A fresh race: playfield, Geeko, obstacles, MPH_START. Score and clock carry over.
 static void race_begin(void) {
     player_reset();
     race_start();

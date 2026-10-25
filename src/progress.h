@@ -5,8 +5,7 @@
 // A race lasts until 88 MPH (the time-warp trigger); a crash only slows Geeko and costs time, the
 // only game over is the clock reaching 0. Balance numbers live in tuning.h.
 
-#define MPH_START   20
-#define MPH_WARP    88
+#include "tuning.h"          // MPH_START, MPH_WARP
 
 extern unsigned int  scroll_x;    // world scroll in pixels (wraps at 65536, nametables wrap at 512)
 extern unsigned char speed_px;    // pixels scrolled per frame
@@ -22,7 +21,7 @@ extern unsigned char year_idx;    // index into the year names, see year_text()
 extern unsigned int  race_frames; // frames of the current race (for the result card)
 
 void progress_reset(void);        // new game: score 0, full clock, first race
-void race_start(void);            // new race: 20 MPH, scroll 0; score and clock carry over
+void race_start(void);            // new race: MPH_START, scroll 0; score and clock carry over
 
 // One race frame: scroll, speed, score ticks. boost (Right held): the MPH climb BOOST_MULT times faster.
 void progress_update(unsigned char boost);

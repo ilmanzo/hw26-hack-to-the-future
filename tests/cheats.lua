@@ -32,11 +32,12 @@ local function body()
   -- Invulnerability: nothing hits Geeko, who blinks all the time.
   T.poke(T.sym.game_state, STATE.TITLE)
   check(T.start_game(), "start a game")
-  poke(T.sym.mph, 50)
+  local M0 = T.tuning("MPH_START") + 30          -- a hit never takes the speed below MPH_START
+  poke(T.sym.mph, M0)
   local t0 = u16("time_left")
   T.plant(T.OBS_BUG, 154, 14)
   if tuning("DEV_INVULNERABLE") == 1 then
-    check(u8("mph") == 50 and t0 - u16("time_left") <= 4, "invulnerability ON: an obstacle on Geeko does nothing")
+    check(u8("mph") == M0 and t0 - u16("time_left") <= 4, "invulnerability ON: an obstacle on Geeko does nothing")
     local zero = false
     for _ = 1, 150 do if u8("invuln") == 0 then zero = true end; wait(1) end
     check(not zero, "invulnerability ON: it never runs out")
@@ -50,7 +51,7 @@ local function body()
       check(t0 - u16("time_left") <= 12, "invulnerability ON: the drone costs no time")
     end
   else
-    check(u8("mph") == 40, "invulnerability OFF: a hit costs 10 MPH (mph " .. u8("mph") .. ")")
+    check(u8("mph") == M0 - T.tuning("CRASH_MPH_LOSS"), "invulnerability OFF: a hit costs 10 MPH (mph " .. u8("mph") .. ")")
     wait(tuning("INVULN_FRAMES") + 5)
     check(u8("invuln") == 0, "invulnerability OFF: it runs out")
   end

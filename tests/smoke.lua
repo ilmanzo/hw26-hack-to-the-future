@@ -56,7 +56,7 @@ local function body()
   T.shot("title")
 
   check(start_game(), "Start begins the game")
-  check(u8("mph") == 20, "starts at 20 MPH")
+  check(u8("mph") == tuning("MPH_START"), "starts at " .. tuning("MPH_START") .. " MPH")
   local full = tuning("GAME_TIME_S") * 60
   check(u16("time_left") > full - 20 and u16("time_left") <= full, "the clock starts full")
   check(T.nt_text(1, 1, 25) == "TIME 10:00  YEAR 1985  X1", "HUD row 1 shows the clock, year and multiplier (found '" .. T.nt_text(1, 1, 25) .. "')")
@@ -196,6 +196,7 @@ local function body()
     T.set_obstacle(0, 200, y, h, typ)
     local lo, hi = 255, 0
     for _ = 1, n do
+      poke(sym.obstacles, 200)                           -- hold it in place: it would scroll off the screen
       wait(1)
       local v = emu.read(sym.obstacles + 1, T.RAM)
       lo, hi = math.min(lo, v), math.max(hi, v)
@@ -228,21 +229,23 @@ local function body()
   check(u8("game_state") == STATE.PLAYING and t0 - u16("time_left") <= 4, "jumping clears a ground obstacle")
   wait_until(function() return player.grounded() == 1 end, 120)
 
-  -- A hit slows Geeko, costs time, starts the invulnerability; it does not end the game.
-  poke(sym.mph, 50)
+  -- A hit slows Geeko, costs time, starts the invulnerability; it does not end the game. Start well above
+  -- MPH_START: a crash never takes the speed below it.
+  local M0 = tuning("MPH_START") + 30
+  poke(sym.mph, M0)
   t0 = u16("time_left")
   plant(OBS_BUG, lane0 - 1, 14)
   check(u8("game_state") == STATE.PLAYING, "a crash does not end the game")
-  check(u8("mph") == 50 - tuning("CRASH_MPH_LOSS"), "a crash costs " .. tuning("CRASH_MPH_LOSS") .. " MPH (now " .. u8("mph") .. ")")
+  check(u8("mph") == M0 - tuning("CRASH_MPH_LOSS"), "a crash costs " .. tuning("CRASH_MPH_LOSS") .. " MPH (now " .. u8("mph") .. ")")
   local lost = t0 - u16("time_left")
   check(lost >= PENALTY and lost <= PENALTY + 4, "a crash costs " .. tuning("HIT_TIME_PENALTY_S") .. " s of clock (lost " .. lost .. " frames)")
   check(u8("invuln") > 0, "a crash starts the invulnerability")
   t0 = u16("time_left")
   plant(OBS_BUG, lane0 - 1, 14)
-  check(u8("mph") == 50 - tuning("CRASH_MPH_LOSS") and t0 - u16("time_left") <= 4, "no second hit while invulnerable")
+  check(u8("mph") == M0 - tuning("CRASH_MPH_LOSS") and t0 - u16("time_left") <= 4, "no second hit while invulnerable")
   wait_vulnerable()
   plant(OBS_BUG, lane0 - 1, 14)
-  check(u8("mph") <= 50 - 2 * tuning("CRASH_MPH_LOSS") + 2, "hit again once the invulnerability is over (mph " .. u8("mph") .. ")")
+  check(u8("mph") <= M0 - 2 * tuning("CRASH_MPH_LOSS") + 2, "hit again once the invulnerability is over (mph " .. u8("mph") .. ")")
   T.shot("crash")
 
   -- Dodges: an obstacle that passes Geeko untouched gives points times the multiplier.
@@ -265,19 +268,19 @@ local function body()
 
   -- Drones fly at head height: a standing player is hit, a ducking one passes under.
   wait_vulnerable()
-  poke(sym.mph, 60)
+  poke(sym.mph, M0)
   t0 = u16("time_left")
   check(plant_spawned_drone(lane0), "the game spawns a drone")
   lost = t0 - u16("time_left")
-  check(u8("mph") == 60 - tuning("CRASH_MPH_LOSS") and lost >= PENALTY, "standing player is hit by a drone")
+  check(u8("mph") == M0 - tuning("CRASH_MPH_LOSS") and lost >= PENALTY, "standing player is hit by a drone")
   T.shot("drone-hit")
   wait_vulnerable()
   T.hold({b = true})
   wait(3)
-  poke(sym.mph, 60)
+  poke(sym.mph, M0)
   t0 = u16("time_left")
   check(plant_spawned_drone(lane0), "the game spawns another drone")
-  check(u8("mph") == 60 and t0 - u16("time_left") <= 70, "ducking player passes under a drone")
+  check(u8("mph") == M0 and t0 - u16("time_left") <= 70, "ducking player passes under a drone")
   T.hold({})
 
   -- The clock running out is the only game over; the screen shows score and rank.
@@ -299,7 +302,7 @@ local function body()
   check(start_game("a") and u16("score") == 0, "A after game over restarts with score 0")
   check(u16("time_left") > full - 20, "restart refills the clock")
 
-  -- A clean race: with the invulnerability held up (no hits), 88 MPH takes 60 s, and the points
+  -- A clean race: with the invulnerability held up (no hits), 88 MPH takes about 30 s, and the points
   -- of that race feed the model of a flawless run below.
   local frames = 0
   local reached = wait_until(function()
@@ -307,17 +310,19 @@ local function body()
     frames = frames + 1
     return u8("mph") >= 88
   end, 4500)
-  check(reached and frames >= 3500 and frames <= 3700, "a clean race reaches 88 MPH in about 60 s (" .. frames .. " frames)")
+  local expected = (tuning("MPH_WARP") - tuning("MPH_START")) * tuning("RACE_FRAMES_PER_MPH")
+  check(reached and frames >= expected - 60 and frames <= expected + 60 and frames >= 1700 and frames <= 1900,
+        "a clean race reaches 88 MPH in about 30 s (" .. frames .. " frames, expected " .. expected .. ")")
   local race_score, race_dodges = u16("score"), u16("dodges")
   print(string.format("INFO  clean race: %d points, %d dodges, multiplier %d", race_score, race_dodges, u8("mult")))
-  check(race_dodges >= 40, "a clean race passes at least 40 obstacles (" .. race_dodges .. ")")
+  check(race_dodges >= 25, "a clean race passes at least 25 obstacles (" .. race_dodges .. ")")
   check(u16("time_left") >= full - frames - 60, "no time lost in the clean race")
 
   -- Model of a flawless game (plan.md 8a.6/8a.7): 4 clean races, 18 terminals, 5 clean rooms, and
   -- the clock left at the end times FINISH_POINTS_PER_S. Room and boss times are guesses until the
   -- rooms are measured; the target is 26,000.
   local rooms_guess, boss_guess, races = 25 + 35 + 40 + 50, 60, 4
-  local spent = races * 60 + rooms_guess + boss_guess - 18 * tuning("HACK_TIME_BONUS_S")
+  local spent = races * frames // 60 + rooms_guess + boss_guess - 18 * tuning("HACK_TIME_BONUS_S")
   local left = math.min(tuning("GAME_TIME_S") - spent, tuning("TIME_MAX_S"))
   local perfect = races * race_score + 18 * tuning("TERMINAL_POINTS") + 5 * tuning("CLEAN_ROOM_POINTS")
                   + left * tuning("FINISH_POINTS_PER_S")
