@@ -20,7 +20,9 @@ Decisions by the user (the why is in `plan.md` section 9 and `DIARY.md`):
 * **Mapper MMC3**. **Geeko is 16x16** (2x2 tiles, 2026-10-16), striped chameleon on a white hoverboard; the user wants to draw it by hand.
 * **Free art** (CC0, or CC-BY with attribution kept) replaces the old art, Geeko stays; the race is a city street (2026-10-23). **Lanes**: Up/Down move Geeko across the road, A jumps, B ducks, Right is a throttle (the MPH climb x2); the bug hops, the drone bobs, the cone stands. See [[feedback-asset-licences]].
 * Level-select cheat and invulnerability cheat are `#define`s in `tuning.h` (off in a release); `make test` needs the defaults. On the map LEFT/RIGHT pick the era and SELECT starts its room; every era has its own room now (2026-10-25).
-* Rooms are drawn as ASCII in `assets/rooms.txt` (the user wants to design them there; `d-------d` is a patrol); the user wants more, harder foes with other movements.
+* Rooms are drawn as ASCII in `assets/rooms.txt` (the user wants to design them there; `d-------d` is a patrol); the user wants more, harder foes with other movements, and the game should get harder with the eras (more hazards per level): planned in `plan.md` 8a.4a-8a.4b, not built.
+* The user finds the street race too long (60 s today) and wants it shorter; the target length is not decided (proposal: about 30 s via `RACE_FRAMES_PER_MPH`); the score model test, the economy and the "60 s" decision move with it: see `plan.md` section 0 "Next".
+* Geeko bobs 0-3 px on the hoverboard while he stands (2026-10-25); more idle animation is possible (tail, a shadow under the board).
 
 **Why:** the user is building this for openSUSE Hack Week 26 (Nov 30 - Dec 4, 2026) and iterates in small steps, giving direction one message at a time.
 **How to apply:** read `plan.md` first (section 0); do not re-ask resolved decisions; do not commit unless asked. Related: [[feedback-keep-docs-in-sync]], [[reference-nes-sibling-projects]].
