@@ -30,6 +30,7 @@ Hitbox in `geeko.h` (x+2, w 12; standing y+1, h 15; crouched y+6, h 10). The boa
 
 * `struct Box` and `struct Obstacle` keep x, y, width, height as their first four bytes (`check_collision()` reads them).
 * At most 8 sprites per scanline, OAM order is priority; `tests/sprites.lua` measures every scene.
+* Nestopia and TVs hide screen lines 0-7 and 232-239 (Mesen shows all 240): keep sprite pixels above line 232 (`T.lowest_sprite_line()`, checked in the race and in `tests/sprites.lua`).
 * VRAM: the NMI flushes about 100 bytes per vblank, so write only what changed through the vram buffer. Direct `vram_*` needs `ppu_off()`. Start a whole-screen redraw with `gfx_screen_off()`.
 * MMC3: the ROM needs `MAPPER_PRG_ROM_KB(64)` (the SDK default is 768 KB). The HUD split is an IRQ after 22 lines, which lands on scanline 23 (tested).
 * Font: space, `! " # % ' ( ) + , - . / :`, `0-9`, `A-Z` only. `vram_write` lengths in `screens.c` and `hud.c` are hand-counted.

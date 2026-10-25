@@ -25,9 +25,11 @@
 #define CRASH_POSE_FRAMES    20     // the race's crash pose and burst last this long after a hit
 
 // Race: Geeko moves across the road with Up and Down (A jumps, B ducks). A lane is the sprite's top y while
-// standing: the road spans y 152..239 and the farthest lane puts the board on its first row.
+// standing: the road spans y 152..239 and the farthest lane puts the board on its first row. Nestopia and
+// TVs hide the lines 0-7 and 232-239 (overscan), so the nearest lane keeps Geeko's last pixel row (lane + 16)
+// and the shadow of a jump (lane + 17) on line 231 at most; tests/smoke.lua checks it.
 #define LANE_TOP_Y           146    // farthest lane
-#define LANE_BOTTOM_Y        222    // nearest lane: the board is on the last pixel row
+#define LANE_BOTTOM_Y        214    // nearest lane
 #define LANE_SPEED           2      // px per frame
 #define LANE_AIM             24     // obstacles spawn within this many px of Geeko's lane
 

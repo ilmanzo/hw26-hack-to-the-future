@@ -13,6 +13,8 @@ end
 local function report(scene, found, bound)   -- bound: what the scene can add up to, itself at most 8
   print(string.format("INFO  %-58s %d sprites on the busiest scanline", scene, found))
   check(found <= bound and bound <= 8, scene .. ": at most " .. bound .. " per scanline (found " .. found .. ")")
+  check(T.lowest_sprite_line() <= T.VISIBLE_BOTTOM, scene .. ": nothing below the visible screen (lowest sprite pixel on line " ..
+        T.lowest_sprite_line() .. ", visible down to " .. T.VISIBLE_BOTTOM .. ")")
 end
 
 local function body()

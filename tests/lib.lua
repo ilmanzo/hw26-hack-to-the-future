@@ -178,6 +178,22 @@ function T.oam_index(tile)
     if emu.read(i * 4, T.OAM) < 240 and emu.read(i * 4 + 1, T.OAM) == tile then return i end
   end
 end
+-- The lowest screen line that has a sprite pixel on it (an 8x8 tile at OAM y shows its rows on y+1 .. y+8; blank
+-- rows do not count). Nestopia and TVs hide lines 0-7 and 232-239 (overscan): VISIBLE_BOTTOM is the last that counts.
+T.VISIBLE_BOTTOM = 231
+function T.lowest_sprite_line()
+  local low = 0
+  for i = 0, 63 do
+    local y, tile = emu.read(i * 4, T.OAM), emu.read(i * 4 + 1, T.OAM)
+    if y < 240 then
+      for r = 7, 0, -1 do
+        local a = 0x1000 + tile * 16 + r      -- sprites use pattern table 1
+        if emu.read(a, T.PPU) | emu.read(a + 8, T.PPU) ~= 0 then low = math.max(low, y + 1 + r); break end
+      end
+    end
+  end
+  return low
+end
 -- The race's lane (see player.c): the sprite's top y while standing. Sets it directly (movement is tested
 -- with the pad); Geeko lands in it.
 function T.set_lane(l)
