@@ -1,4 +1,5 @@
-CC = /home/andrea/.local/llvm-mos/bin/mos-nes-mmc3-clang
+# llvm-mos SDK on PATH (the container has it); another compiler: make CC=<path>
+CC = mos-nes-mmc3-clang
 PYTHON = python3
 
 CFLAGS = -O2 -Isrc -Iassets
@@ -22,7 +23,8 @@ all: $(TARGET)
 $(CHR_ROM): tools/build_chr.py tools/street.py assets/street.txt
 	$(PYTHON) tools/build_chr.py $(CHR_ROM)
 
-$(ROOMS_H): tools/build_rooms.py tools/check_rooms.py
+# check_rooms.py reads the jump physics from geeko.h: a change there must re-run the reachability check
+$(ROOMS_H): tools/build_rooms.py tools/check_rooms.py src/geeko.h
 	$(PYTHON) tools/build_rooms.py $(ROOMS_H)
 
 $(STREET_H): tools/street.py assets/street.txt
@@ -35,7 +37,7 @@ $(TARGET): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(AUDIO)
 # No local llvm-mos SDK: build inside the Containerfile image.
 podman:
 	podman build -t llvm-mos -f Containerfile .
-	podman run --rm -v "$(CURDIR)":/src:Z llvm-mos make CC=mos-nes-mmc3-clang
+	podman run --rm -v "$(CURDIR)":/src:Z llvm-mos make
 
 clean:
 	rm -f $(TARGET) $(CHR_ROM) $(ROOMS_H) $(STREET_H)
