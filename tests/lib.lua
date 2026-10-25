@@ -226,7 +226,7 @@ function T.enter_room(epoch)
   if not T.open_map() then return false end
   for _ = 1, epoch or 0 do T.press({right = true}, 2); T.wait(2) end
   T.press({select = true}, 2)
-  return T.wait_until(function() return T.u8("game_state") == T.STATE.ROOM end, 10)
+  return T.wait_until(function() return T.u8("game_state") == T.STATE.ROOM end, 30)    -- loading a room takes up to ~10 frames
 end
 
 function T.hold_b_until(fn, max)

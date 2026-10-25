@@ -39,6 +39,20 @@
 #define BUG_HOP_PX           24     // race bug: hops this high, in the second half of every 64 frames
 #define ROOM_DRONE_BOB_PX    8      // room drone: rises this far above its patrol row and back
 
+// Foes in the rooms (plan.md 8a.4). Speeds are 8.8 fixed point px per frame (128 = half a pixel). The laser, the
+// sparks and the falling CRTs run a cycle of ROOM_FOE_CYCLE frames and start staggered.
+#define ROOM_SLOW_SPEED      128    // drone, padlock
+#define ROOM_FAST_SPEED      192    // Y2K bug
+#define ROOM_BOT_SPEED       160    // bots
+#define ROOM_POPUP_PX        16     // popup window: bobs this far up and down (a 128-frame cycle)
+#define ROOM_HOOK_PX         24     // phishing hook
+#define ROOM_FOE_CYCLE       120
+#define LASER_ON_FRAMES      60     // the beam is on this long, off for the rest of the cycle
+#define SPARK_ON_FRAMES      40
+#define FOE_WARN_FRAMES      20     // the beam or the sparks blink this long before they turn on
+#define CRT_SHADOW_FRAMES    30     // a CRT's shadow shows this long, then it falls
+#define CRT_FALL_PX          3      // px per frame
+
 // Score (plan.md 8a.7). Tuned so that a flawless run is worth about 26,000 points (tests/smoke.lua checks the model).
 #define SCORE_TICK_FRAMES    4      // race: every this many frames the speed adds points
 #define SCORE_SPEED_DIV      20     // ... mph / this (20 MPH gives 1 point per tick, 88 MPH gives 4)

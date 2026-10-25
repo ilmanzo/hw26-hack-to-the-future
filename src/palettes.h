@@ -27,12 +27,18 @@ static const unsigned char bg_palette[16] = {
     C_BLACK, 0x06, C_FIRE_RED, 0x26                   // 3: red buildings
 };
 
-// Room background palette (room 1, 1990): solid brick and bar, terminals, gate, text
-static const unsigned char room_bg_palette[16] = {
-    C_BLACK, 0x06, C_FIRE_RED, C_WHITE,               // 0: brick (mortar, brick, highlight), hack bar, text
-    C_BLACK, C_CYBER_BLUE, C_PURPLE, 0x2a,            // 1: terminals (dark blue, blue, green)
-    C_BLACK, C_FIRE_RED, C_MCFLY_ORANGE, 0x2a,        // 2: gate (red, orange, green)
-    C_BLACK, C_DARK_GRAY, C_ELECTRIC_BLU, C_WHITE     // 3: spare
+// Room background palettes, one per era (1990, 2000, 2010, 2020). Sub-palette 0: brick (mortar, brick, highlight),
+// the hack bar and the text; 1: terminals (dark blue, blue, green); 2: gate and laser (red, orange, green);
+// 3: sparks and the sparking machine (dark grey, blue, white).
+#define ROOM_PAL_1_3 \
+    C_BLACK, C_CYBER_BLUE, C_PURPLE, 0x2a, \
+    C_BLACK, C_FIRE_RED, C_MCFLY_ORANGE, 0x2a, \
+    C_BLACK, C_DARK_GRAY, C_ELECTRIC_BLU, C_WHITE
+static const unsigned char room_bg_palette[4][16] = {
+    { C_BLACK, 0x06, C_FIRE_RED, C_WHITE, ROOM_PAL_1_3 },            // 1990: red brick
+    { C_BLACK, C_DARK_GRAY, C_MED_GRAY, C_WHITE, ROOM_PAL_1_3 },     // 2000: steel grey
+    { C_BLACK, C_ELECTRIC_BLU, 0x2c, C_WHITE, ROOM_PAL_1_3 },        // 2010: cyan
+    { C_BLACK, 0x0a, 0x1a, 0x2a, ROOM_PAL_1_3 }                      // 2020: green
 };
 
 // Sprite Palette (4 sub-palettes of 4 colors each)

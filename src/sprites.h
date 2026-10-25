@@ -67,6 +67,28 @@ static const unsigned char SprDrone[] = {
     128
 };
 
+// Room foes (16x16 px, first drafts): popup window, falling CRT, malware padlock, phishing hook, bot
+static const unsigned char SprPopup[] = {
+    0, 0, 0x28, 2,   8, 0, 0x29, 2,   0, 8, 0x2A, 2,   8, 8, 0x2B, 2,
+    128
+};
+static const unsigned char SprCrt[] = {
+    0, 0, 0x2C, 1,   8, 0, 0x2D, 1,   0, 8, 0x2E, 1,   8, 8, 0x2F, 1,
+    128
+};
+static const unsigned char SprPadlock[] = {
+    0, 0, 0x30, 1,   8, 0, 0x31, 1,   0, 8, 0x32, 1,   8, 8, 0x33, 1,
+    128
+};
+static const unsigned char SprHook[] = {
+    0, 0, 0x34, 3,   8, 0, 0x35, 3,   0, 8, 0x36, 3,   8, 8, 0x37, 3,
+    128
+};
+static const unsigned char SprBot[] = {
+    0, 0, 0x38, 2,   8, 0, 0x39, 2,   0, 8, 0x3A, 2,   8, 8, 0x3B, 2,
+    128
+};
+
 // Geeko's shadow on the road while he jumps (16x8 px, palette 1)
 static const unsigned char SprShadow[] = {
     0, 0, 0x22, 1,
