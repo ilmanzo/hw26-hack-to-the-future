@@ -31,6 +31,7 @@ $(STREET_H): tools/street.py assets/street.txt
 	$(PYTHON) tools/street.py $(STREET_H)
 
 $(TARGET): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(AUDIO)
+	@command -v $(CC) >/dev/null || { echo "$(CC) not found: install llvm-mos (PATH or CC=<path>), or use 'make podman'"; exit 1; }
 	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDFLAGS)
 	@echo "[SUCCESS] Built $(TARGET) for NES MMC3"
 
