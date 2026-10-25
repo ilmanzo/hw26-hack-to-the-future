@@ -10,7 +10,7 @@ Status and design: `plan.md` (section 0 is the only status document). History an
 make podman                         # build the ROM in the container (no local llvm-mos here)
 make                                # local build: mos-nes-mmc3-clang on PATH (or CC=<path>), Python 3 + Pillow
 make test                           # headless Mesen2 (MESEN=, default ~/.local/opt/mesen2/Mesen); needs a built ROM
-python3 tools/check_rooms.py [-v]   # are the room maps reachable? exit 1 = no
+python3 tools/check_rooms.py [-v]   # read assets/rooms.txt, check every platform is in jump range; exit 1 = no
 ./run.sh                            # play in Nestopia (flatpak)
 ```
 
@@ -19,6 +19,7 @@ python3 tools/check_rooms.py [-v]   # are the room maps reachable? exit 1 = no
 ## Keep in sync
 
 * Art is ASCII in `tools/build_chr.py`; `src/` uses the tile ids as numbers. The race street is `assets/street.txt`, turned into tiles by `tools/street.py`. Edit those, not `graphics.chr`.
+* Rooms are drawn as ASCII in `assets/rooms.txt` (format at its top); `make` turns the playable ones into `assets/rooms.h`.
 * Geeko is `assets/geeko.png`: 16 px wide, riding pose over ducking pose, each 16x16 = 2x2 tiles row-major (`sprites.h` assumes that layout). Colours and accepted formats: `tools/pngart.py`.
 * State numbers in `main.c` and `tests/lib.lua`. `tuning.h` holds plain numeric `#define`s only (the tests parse it).
 
