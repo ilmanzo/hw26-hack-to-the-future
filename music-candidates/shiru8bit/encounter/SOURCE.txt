@@ -1,0 +1,14 @@
+8-bit Chiptune - Encounter
+
+Author:      shiru8bit (OpenGameArt)
+Licence:     CC-BY 3.0 (attribution required)
+Found at:    https://opengameart.org/content/8-bit-chiptune-encounter
+Downloaded:  2026-10-26
+Attribution: "Encounter" by shiru8bit, CC-BY 3.0, https://opengameart.org/content/8-bit-chiptune-encounter
+
+The page also offers a FLAC render (not kept here, 4-9 MB each); the .nsf plays in any NSF player.
+
+Files:
+  encounter.ftm
+  encounter.mp3
+  encounter.nsf

@@ -19,6 +19,7 @@ W, H = 32, 30
 FLOOR = 26          # top row of the floor
 MARGIN = 8          # px of safety on every limit
 DROP_GAP = 6        # tiles: widest gap for a drop onto a lower surface
+RUN_PX = 2          # px/frame a jump across a gap is sized for: GEEKO_RUN_MAX is 2 (1 = "no run-up needed")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _geeko_h = open(os.path.join(ROOT, "src", "geeko.h")).read()
@@ -54,11 +55,11 @@ MAX_RISE = int((APEX - MARGIN) // 8)    # tiles
 
 
 def max_gap(rise):
-    """Widest edge-to-edge gap (tiles) for a jump up by `rise` tiles, at 1 px/frame (a partial-speed jump)."""
+    """Widest edge-to-edge gap (tiles) for a jump up by `rise` tiles, at RUN_PX px/frame."""
     if rise > MAX_RISE:
         return -1
     frames, _ = frames_to_land(rise * 8)
-    return (frames - MARGIN) // 8
+    return (frames * RUN_PX - MARGIN) // 8
 
 
 class Room:
@@ -191,7 +192,7 @@ FL = (FLOOR, 29, 0, 31)
 
 # ---- assets/rooms.txt: the rooms drawn as ASCII (the format is described at the top of that file) ----
 
-FOE_LETTERS = "dbpclskho"     # plan.md 8a.4: drone, bug, popup, CRT spawner, laser, sparking machine, padlock, hook, bot
+FOE_LETTERS = "dbpclskho"     # plan.md 8a.4: drone, bug, popup, ceiling-tile spawner, laser, sparking machine, padlock, hook, bot
 RANGED = "dbkol"              # these walk (or, the laser, span) between two letters: d-------d; the others are one letter
 ROOMS_FILE = os.path.join(ROOT, "assets", "rooms.txt")
 ROW_LINE = re.compile(r"^\s*(\d+)\s+(\S{%d})\s*$" % W)
@@ -344,7 +345,8 @@ def selftest():
         return Room("t", [FL, *rects], terminals=[terminal], gate=None, start=(26, 2)).problems()
     assert not problems((22, 22, 4, 8), terminal=(22, 6)), "rise 4 from the floor, beside the platform"
     assert not problems((22, 22, 4, 8), (18, 18, 10, 14), terminal=(18, 12)), "rise 4, gap 1"
-    assert problems((22, 22, 4, 8), (18, 18, 14, 18), terminal=(18, 16)), "rise 4, gap 5 is too wide"
+    assert not problems((22, 22, 4, 8), (18, 18, 16, 20), terminal=(18, 18)), "rise 4, gap 7 (the widest)"
+    assert problems((22, 22, 4, 8), (18, 18, 17, 21), terminal=(18, 19)), "rise 4, gap 8 is too wide"
     assert problems((20, 20, 10, 14), terminal=(20, 12)), "rise 6 from the floor is too high"
     # what is out of reach is named with the dimension that falls short
     far = Room("t", [(26, 29, 0, 10), (22, 22, 20, 24)], terminals=[(22, 20)], gate=None, start=(26, 2)).problems()

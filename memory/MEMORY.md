@@ -1,6 +1,8 @@
-- [NES project facts and decisions](project_nes-game-state.md) — repo facts, user decisions (race+hack, no death, 10-min clock, MMC3, 16x16 Geeko, free art, lanes); status is in plan.md section 0
+- [NES project facts and decisions](project_nes-game-state.md) — repo facts, user decisions (race+hack, no death, 8-min clock, hit costs, MMC3, 16x16 Geeko, free art, lanes); status is in plan.md section 0
 - [Sibling projects](reference_nes-sibling-projects.md) — where the NES reference projects live, what each is for, licences
 - [Docs split](feedback_keep-docs-in-sync.md) — status only in plan.md, history in DIARY.md, AGENTS.md bare minimum, no handoff files; "save plan and memory"
 - [Art and image prompts](feedback_art-and-image-prompts.md) — Geeko head-first design, exact-text prompts, renamed AI agents
 - [Keep the code clean](feedback_keep-code-clean.md) — no duplication, shared helpers, refactor as it grows
 - [Asset licences](feedback_asset-licences.md) — CC0 and CC-BY (keep attribution) OK; avoid CC-BY-SA 3.0 vs GPL-3.0; shortlist of packs
+- [Music direction](project_music-direction.md) — six tracks in the game (2026-10-27), one per bank; FTM 0.3.0 modules cannot be converted, check the version before offering a track
+- [Plausible art](feedback_plausible-art.md) — foes and props must fit the place (no falling terminals); firewall, ceiling tiles, cameras

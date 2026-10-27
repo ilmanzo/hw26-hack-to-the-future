@@ -69,10 +69,12 @@ local function safe_for(x, y, n)
   return not hit_within(x, y, n)
 end
 
-local TILE = {BUG = 0x10, POPUP = 0x28, CRT = 0x2C, PADLOCK = 0x30, HOOK = 0x34, BOT = 0x38, SHADOW = 0x22}
+local TILE = {BUG = 0x10, POPUP = 0x28, CEILING = 0x2C, PADLOCK = 0x30, HOOK = 0x34, BOT = 0x38, SHADOW = 0x22}
 local function foes_of(info, name) local l = {} for _, f in ipairs(info.foes) do if f.name == name then l[#l + 1] = f end end return l end
 
 local PALETTE2 = {[1] = 0x10, [2] = 0x2c, [3] = 0x1a}        -- room_bg_palette[era][2] in src/palettes.h
+local LOOK = {[1] = 0xd8, [2] = 0xe3, [3] = 0xeb}          -- term_tile[era] in src/room.c: the first tile of the era's terminal
+local SCREEN = {[1] = {0x10, 0x12}, [2] = {0x30, 0x21}, [3] = {0x00, 0x24}}   -- palette 1 in src/palettes.h: frame, waiting screen
 local YEAR = {[1] = "2000", [2] = "2010", [3] = "2020"}
 local HACK = {[1] = "HACK_FRAMES_2000", [2] = "HACK_FRAMES_2010", [3] = "HACK_FRAMES_2020"}
 
@@ -89,25 +91,25 @@ local foe_tests = {
     r = watch(TILE.POPUP, 140)
     check(near(r.ylo, pop.row * 8 - tuning("ROOM_POPUP_PX")) and near(r.yhi, pop.row * 8 + tuning("ROOM_POPUP_PX")) and r.xlo == r.xhi,
           "the popup bobs up and down on its column (y " .. r.ylo .. ".." .. r.yhi .. ")")
-    -- the CRTs: a shadow first, then the CRT falls and lands
+    -- the ceiling tiles: a shadow first, then the tile falls and lands
     local shadow, falling, land = false, false, nil
-    local crt = foes_of(info, "CRT")[1]
+    local tile_foe = foes_of(info, "CEILING")[1]
     for _ = 1, 260 do
       ghost()
       wait(1)
       for i = 0, 63 do
         if emu.read(i * 4, T.OAM) < 240 then
           local tile, x, y = emu.read(i * 4 + 1, T.OAM), emu.read(i * 4 + 3, T.OAM), emu.read(i * 4, T.OAM)
-          if tile == TILE.SHADOW and x == crt.c0 * 8 then shadow = true end
-          if tile == TILE.CRT and x == crt.c0 * 8 then falling = true; land = math.max(land or 0, y) end
+          if tile == TILE.SHADOW and x == tile_foe.c0 * 8 then shadow = true end
+          if tile == TILE.CEILING and x == tile_foe.c0 * 8 then falling = true; land = math.max(land or 0, y) end
         end
       end
     end
-    check(shadow and falling, "a CRT shows its shadow, then falls")
+    check(shadow and falling, "a ceiling tile shows its shadow, then falls")
     check(land and land >= 112 and land <= 128, "it lands on the shelf below (last y " .. tostring(land) .. ")")
-    -- it hurts while it falls: stand under the first CRT when it comes down
-    wait_until(function() ghost(); for i = 0, 63 do if emu.read(i * 4 + 1, T.OAM) == TILE.CRT and emu.read(i * 4 + 3, T.OAM) == crt.c0 * 8 and emu.read(i * 4, T.OAM) < 240 then return true end end end, 200)
-    check(hit_within(crt.c0 * 8, 128, 50), "a falling CRT hurts Geeko")
+    -- it hurts while it falls: stand under the first ceiling tile when it comes down
+    wait_until(function() ghost(); for i = 0, 63 do if emu.read(i * 4 + 1, T.OAM) == TILE.CEILING and emu.read(i * 4 + 3, T.OAM) == tile_foe.c0 * 8 and emu.read(i * 4, T.OAM) < 240 then return true end end end, 200)
+    check(hit_within(tile_foe.c0 * 8, 128, 50), "a falling ceiling tile hurts Geeko")
     check(hit_within(130, 192, 140), "the bug hurts Geeko (it walks over his spot)")
   end,
   [2] = function(info)
@@ -169,12 +171,15 @@ end
 
 local function room_test(era)
   local info = room_info(era)
-  check(wait_until(function() return u8("game_state") == STATE.ROOM end, 40), "room " .. (era + 1) .. " starts")
+  check(T.start_room(), "room " .. (era + 1) .. " starts")
   wait(3)
   local total = #info.terms
   check(T.nt_text(1, 1, 25):find("YEAR " .. YEAR[era], 1, true) ~= nil, "the HUD shows " .. YEAR[era])
   check(T.nt_text(1, 2, 8) == "HACK 0/" .. total, "the HUD shows HACK 0/" .. total)
   check(T.palette(2) == PALETTE2[era], "the brick has the era's palette (" .. string.format("%02x", T.palette(2)) .. ")")
+  local t = info.terms[1]
+  check(nt(t[2], t[1] - 2) == LOOK[era] and nt(t[2] + 1, t[1] - 1) == LOOK[era] + 3, "the terminals look like the era's (tile " .. string.format("%02x", nt(t[2], t[1] - 2)) .. ")")
+  check(T.palette(5) == SCREEN[era][1] and T.palette(6) == SCREEN[era][2] and T.palette(7) == 0x2a, "their colours: frame, waiting screen, green when hacked (" .. string.format("%02x %02x %02x", T.palette(5), T.palette(6), T.palette(7)) .. ")")
   check(nt(0, 26) == 0xC0 and nt(0, 27) == 0xC1, "the floor is drawn: a lit edge on top of the body")
   check(hx() == info.start.col * 8 and hy() == info.start.row * 8 - 16, "Geeko starts at row " .. info.start.row .. " col " .. info.start.col)
   local worst = 0

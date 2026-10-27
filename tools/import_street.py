@@ -64,7 +64,7 @@ def main():
                 "# Made by tools/import_street.py from \"8-bit City Tile Set\" by gnudist, CC0,\n"
                 "# https://opengameart.org/content/8-bit-city-tile-set (see the Credits in README.md). Edit this file by hand.\n"
                 "# Picture: 208 lines of 512 pixels, '.' = colour 0 (black), '1' '2' '3' = colours 1-3.\n"
-                "# Then 13 lines of 32 digits: the palette (0-3) of each 16x16 block, see bg_palette in src/palettes.h\n"
+                "# Then 13 lines of 32 digits: the palette (0-3) of each 16x16 block, see race_bg_palette in src/palettes.h\n"
                 "# (0 grey: road and HUD text, 1 teal and sky, 2 yellow, 3 red). Blocks must keep their tiles to 4 colours.\n")
         for row in pic:
             f.write("".join(".123"[v] for v in row) + "\n")

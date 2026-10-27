@@ -7,8 +7,15 @@
 
 void sfx_init(void);   // load the music and effect data; call once at boot
 
-void sfx_music_start(void);   // song 0 from the beginning
-void sfx_music_stop(void);
+// The music tracks (one per bank, see assets/audio.s).
+#define MUSIC_INTRO   0   // title, map, briefings, result card
+#define MUSIC_ROOM    1   // hacking rooms, the 1st and 3rd era
+#define MUSIC_STREET  2   // the race
+#define MUSIC_ROOM2   3   // hacking rooms, the 2nd and 4th era
+#define MUSIC_BOSS    4   // the boss room
+#define MUSIC_OVER    5   // the game over screen
+
+void sfx_music(unsigned char track);   // play the track from its start, unless it is already playing
 
 void sfx_jump(void);
 void sfx_duck(void);

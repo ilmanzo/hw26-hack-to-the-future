@@ -8,7 +8,7 @@
 // the scroll lands on scanline 23.
 
 // Static text. Rendering must be off. in_room: the second row shows the
-// terminals hacked instead of the speed.
+// terminals hacked instead of the speed (2: the boss room, "BOSS" and its hit points instead of "HACK").
 void hud_draw_static(unsigned char in_room);
 
 // 5 digits of v into buf (no terminator).
@@ -22,8 +22,9 @@ void hud_update(unsigned char in_room, unsigned char hacked, unsigned char total
 void hud_irq_init(void);
 
 // Start-of-frame scroll registers and the IRQ for this frame. scrolling = scroll_x below the HUD;
-// otherwise the whole screen stays at 0.
-void hud_scroll(unsigned char scrolling);
+// otherwise the whole screen stays at 0. shake_x / shake_y (px, 0 or more): the whole screen, HUD
+// included, is shifted left and up by them (the screen shake, see render.h).
+void hud_scroll(unsigned char scrolling, unsigned char shake_x, unsigned char shake_y);
 
 // Show a year (4 digits) in the HUD's year field, through the VRAM buffer (the warp rolls it).
 void hud_year_show(unsigned int year);

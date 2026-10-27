@@ -1,0 +1,13 @@
+Lasso Lady (seamless loop)
+
+Author:      congusbongus (OpenGameArt)
+Licence:     CC0
+Found at:    https://opengameart.org/content/lasso-lady-seamless-loop
+Downloaded:  2026-10-26
+Attribution: none required (CC0).
+
+140 bpm; a very small module.
+
+Files:
+  lassolady.ftm
+  lassolady.ogg

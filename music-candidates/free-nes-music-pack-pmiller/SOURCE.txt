@@ -1,0 +1,32 @@
+Free NES Music Pack (10 FamiTracker tracks)
+
+Author:      Phillip Miller ("redactionary"; OpenGameArt user pmiller)
+Licence:     CC0 (the pack's read_me.txt: free to use for anything, with or without attribution)
+Found at:    https://opengameart.org/content/free-nes-music-pack
+Downloaded:  2026-10-26
+Attribution: none required (CC0); credit Phillip Miller anyway if a credits screen has room.
+
+nes_23-chill is the track the game plays now. The pack's eleventh track, nes_07-lost_blues (DefleMask, source lost), was dropped: no FamiTracker module.
+
+Files:
+  nes_02-doom.ftm
+  nes_02-doom.mp3 (render, converted from the pack's WAV)
+  nes_02-incomplete.ftm
+  nes_02-incomplete.mp3 (render, converted from the pack's WAV)
+  nes_03-blues.ftm
+  nes_03-blues.mp3 (render, converted from the pack's WAV)
+  nes_03-cheery.ftm
+  nes_03-cheery.mp3 (render, converted from the pack's WAV)
+  nes_05-hectic.ftm
+  nes_05-hectic.mp3 (render, converted from the pack's WAV)
+  nes_07-jazz.ftm
+  nes_07-jazz.mp3 (render, converted from the pack's WAV)
+  nes_07-simple.ftm
+  nes_07-simple.mp3 (render, converted from the pack's WAV)
+  nes_11-soft_then_loud.ftm
+  nes_11-soft_then_loud.mp3 (render, converted from the pack's WAV)
+  nes_19-upbeat.ftm
+  nes_19-upbeat.mp3 (render, converted from the pack's WAV)
+  nes_23-chill.ftm
+  nes_23-chill.mp3 (render, converted from the pack's WAV)
+  read_me.txt (the pack's own)

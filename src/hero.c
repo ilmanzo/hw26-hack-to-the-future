@@ -125,10 +125,15 @@ unsigned char hero_x(void) { return hero.x >> 8; }
 unsigned char hero_y(void) { return hero.y >> 8; }
 unsigned char hero_grounded(void) { return hero.grounded; }
 unsigned char hero_still(void) { return hero.vx == 0; }
+unsigned char hero_facing_left(void) { return hero.facing_left; }
+
+unsigned char hero_lift(unsigned char hacking) {
+    return !hacking && hero.grounded ? geeko_bob(bob_timer) : 0;
+}
 
 void hero_draw(unsigned char hacking) {
     if (geeko_hidden()) {
         return;     // blink while invulnerable
     }
-    geeko_draw(&hero, hacking, !hacking && hero.grounded ? geeko_bob(bob_timer) : 0);
+    geeko_draw(&hero, hacking, hero_lift(hacking));
 }

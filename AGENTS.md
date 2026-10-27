@@ -25,7 +25,7 @@ python3 tools/check_rooms.py [-v]   # read assets/rooms.txt, check every platfor
 
 ## Numbers that depend on Geeko's art (re-check when redrawing)
 
-Hitbox in `geeko.h` (x+2, w 12; standing y+1, h 15; crouched y+6, h 10). The board is in rows 10-15 of both poses: `GROUND_Y` 155 (`game.h`), `LANE_*` (`tuning.h`), shadow at lane+12 (`player.c`), fire trail y+7 / y+8 (it follows the hover bob, `player_lift()`) and crash star x+4, y+2 (`render.c`). The race drone flies 8 px above its lane (`obstacles.c` `place()`): its box must overlap the standing hitbox but not the crouched one. `hero.c` and `room.c` hardcode 16 px of height; `check_rooms.py` assumes 2 tiles.
+Hitbox in `geeko.h` (x+2, w 12; standing y+1, h 15; crouched y+6, h 10). The board is in rows 10-15 of both poses: `GROUND_Y` 155 (`game.h`), `LANE_*` (`tuning.h`), shadow at lane+12 (`player.c`), fire trail y+7 / y+8 (it follows the hover bob, `player_lift()`) and crash star x+4, y+2 (`render.c`). The race drone flies 8 px above its lane (`obstacles.c` `place()`): its box must overlap the standing hitbox but not the crouched one. `hero.c` and `room.c` hardcode 16 px of height; `check_rooms.py` assumes 2 tiles. The boss tongue (`boss.c`): drawn from the snout at x+15 (x+1 facing left), y+1; its box y+2, 6 high; the eye sits level with a platform at row 18.
 
 ## Gotchas
 
@@ -33,7 +33,8 @@ Hitbox in `geeko.h` (x+2, w 12; standing y+1, h 15; crouched y+6, h 10). The boa
 * At most 8 sprites per scanline, OAM order is priority; `tests/sprites.lua` measures every scene.
 * Nestopia and TVs hide screen lines 0-7 and 232-239 (Mesen shows all 240): keep sprite pixels above line 232 (`T.lowest_sprite_line()`, checked in the race and in `tests/sprites.lua`).
 * VRAM: the NMI flushes about 100 bytes per vblank, so write only what changed through the vram buffer. Direct `vram_*` needs `ppu_off()`. Start a whole-screen redraw with `gfx_screen_off()`.
-* MMC3: the ROM needs `MAPPER_PRG_ROM_KB(64)` (the SDK default is 768 KB). Code and data fill most of the 24 KB fixed PRG region (built with `-Oz`, about 4.8 KB free); an overflow stops the link with "will not fit in region 'prg_rom_fixed'". The HUD split is an IRQ after 22 lines, which lands on scanline 23 (tested).
+* MMC3: the ROM needs `MAPPER_PRG_ROM_KB(64)` (the SDK default is 768 KB). Code and data fill most of the 24 KB fixed PRG region (built with `-Oz`, about 0.8 KB free; the street picture and the music live in banks: `set_prg_8000()` before reading banked data); an overflow stops the link with "will not fit in region 'prg_rom_fixed'". The HUD split is an IRQ after 22 lines, which lands on scanline 23 (tested).
+* Palettes: neslib changes the colours $0D, $1D, $2D and $3D (a palette with $2D shows $10): use other greys. The tests read the palette RAM, so they see what is shown.
 * Font: space, `! " # % ' ( ) + , - . / :`, `0-9`, `A-Z` only. `vram_write` lengths in `screens.c` and `hud.c` are hand-counted.
-* Audio is FamiTone2: never poke APU registers. New effects go in `assets/audio/sfx.txt`, then `tools/export_audio.sh`.
+* Audio is FamiTone2: never poke APU registers. New effects go in `assets/audio/sfx.txt`, new music is a FamiTracker 0.4.4 module (FamiStudio rejects 0.3.0 ones) listed in `tools/export_audio.sh`, then `tools/export_audio.sh`; each track has its own bank (`assets/audio.s`, `sfx.c`), its DPCM samples (if any) cost fixed PRG.
 * Tests: a button must be seen released for a frame before a press registers (`wait(3)` between a hold and a tap). Positions are 8.8 fixed point. Read PPU memory for text (screenshots lag). A Lua error in a Mesen callback hangs the runner. The label file lists struct fields as `name.0`, `name.1` (use `T.geeko`). `tests/trace.lua` + `diff` before and after shows a refactor kept the video identical.

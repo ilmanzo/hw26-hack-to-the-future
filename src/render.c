@@ -1,6 +1,7 @@
 #include <neslib.h>
 #include <nesdoug.h>
 
+#include "boss.h"
 #include "game.h"
 #include "hero.h"
 #include "hud.h"
@@ -43,8 +44,34 @@ void render_all_sprites(unsigned char crashed) {
 
 void render_room_sprites(unsigned char hacking) {
     oam_clear();
+    boss_draw(hacking);         // the tongue: nothing outside the boss room
     room_draw_foes();
     hero_draw(hacking);
+}
+
+unsigned char shake_x = 0, shake_y = 0;
+
+void render_shake_update(unsigned char active) {
+    unsigned char left = invuln > INVULN_FRAMES - SHAKE_FRAMES ? invuln - (INVULN_FRAMES - SHAKE_FRAMES) : 0;
+    unsigned char amount = active ? (left * SHAKE_PX + SHAKE_FRAMES - 1) / SHAKE_FRAMES : 0;   // SHAKE_PX .. 1, 0 when over
+
+    shake_x = (invuln & 1) ? amount : 0;      // the four corners in turn: 0/0, x, y, x+y
+    shake_y = (invuln & 2) ? amount : 0;
+}
+
+extern unsigned char OAM_BUF[256];            // neslib's sprite buffer: y, tile, attributes, x per sprite
+
+void render_shake_sprites(void) {
+    unsigned char i;
+
+    if (!shake_x && !shake_y) return;
+    for (i = 0; i < 64; ++i) {                // the background moved left and up: so do the sprites (not off the edge)
+        unsigned char *s = OAM_BUF + i * 4;
+        if (s[0] < 240 && s[0] >= shake_y && s[3] >= shake_x) {
+            s[0] -= shake_y;
+            s[3] -= shake_x;
+        }
+    }
 }
 
 void render_clear(void) {

@@ -67,12 +67,12 @@ static const unsigned char SprDrone[] = {
     128
 };
 
-// Room foes (16x16 px, first drafts): popup window, falling CRT, malware padlock, phishing hook, bot
+// Room foes (16x16 px, first drafts): popup window, falling ceiling tile, malware padlock, phishing hook, bot
 static const unsigned char SprPopup[] = {
     0, 0, 0x28, 2,   8, 0, 0x29, 2,   0, 8, 0x2A, 2,   8, 8, 0x2B, 2,
     128
 };
-static const unsigned char SprCrt[] = {
+static const unsigned char SprCeiling[] = {
     0, 0, 0x2C, 1,   8, 0, 0x2D, 1,   0, 8, 0x2E, 1,   8, 8, 0x2F, 1,
     128
 };

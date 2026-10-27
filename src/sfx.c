@@ -16,21 +16,31 @@
 #define SLOT_TRIANGLE 2
 #define SLOT_NOISE    3
 
-extern const unsigned char music_data[];
+#define NO_TRACK 0xff
+
+extern const unsigned char music_intro[], music_room[], music_street[], music_room2[], music_boss[], music_over[];
 extern const unsigned char sounds_data[];
 
+// MUSIC_*: the bank each track is in (assets/audio.s) and its data. The engine runs from the NMI and switches to the
+// bank itself.
+static const struct { unsigned char bank; const unsigned char *data; } tracks[] = {
+    { 0, music_intro }, { 1, music_room }, { 2, music_street }, { 3, music_room2 }, { 4, music_boss }, { 0, music_over },
+};
+
+static unsigned char music_playing = NO_TRACK;
+
 void sfx_init(void) {
-    music_init(music_data);
     sounds_init(sounds_data);
 }
 
-void sfx_music_start(void) {
+void sfx_music(unsigned char track) {
+    if (track == music_playing) return;
+    music_playing = track;
+    music_stop();
+    banked_music_init(tracks[track].bank, tracks[track].data);
     music_play(0);
 }
 
-void sfx_music_stop(void) {
-    music_stop();
-}
 
 void sfx_jump(void)  { sfx_play(SFX_JUMP,  SLOT_PULSE1); }
 void sfx_duck(void)  { sfx_play(SFX_DUCK,  SLOT_PULSE1); }

@@ -17,7 +17,7 @@ local function hacked() return T.nt_text(6, 2, 1) end     -- the digit in "HACK 
 
 local HACK_FRAMES = tuning("HACK_FRAMES_1990")
 local BONUS = tuning("HACK_TIME_BONUS_S") * 60
-local PENALTY = tuning("HIT_TIME_PENALTY_S") * 60
+local PENALTY = tuning("ROOM_HIT_TIME_PENALTY_S") * 60
 
 local enter_room, hold_b_until = T.enter_room, T.hold_b_until
 
@@ -107,11 +107,26 @@ local function body()
   local t0 = u16("time_left")
   wait(6)
   check(u8("invuln") > 0 or u8("hit_taken") == 1, "touching the drone is a hit")
-  check(t0 - u16("time_left") >= PENALTY and t0 - u16("time_left") <= PENALTY + 8, "a hit costs " .. tuning("HIT_TIME_PENALTY_S") .. " s")
+  check(t0 - u16("time_left") >= PENALTY and t0 - u16("time_left") <= PENALTY + 8, "a hit in a room costs " .. tuning("ROOM_HIT_TIME_PENALTY_S") .. " s")
   T.shot("room-hit")
 
+  -- The whole room shakes for the first SHAKE_FRAMES of the invulnerability (nothing scrolls in a room, so the
+  -- shift is all there is), then it stops.
+  local SP, SF = tuning("SHAKE_PX"), tuning("SHAKE_FRAMES")
+  local maxx, maxy = 0, 0
+  for _ = 1, 30 do
+    wait(1)
+    local x, y = T.vblank_scroll()
+    maxx, maxy = math.max(maxx, x), math.max(maxy, y)
+  end
+  check(maxx > 0 and maxx <= SP and maxy > 0 and maxy <= SP, "a hit shakes the room by up to " .. SP .. " px (found " .. maxx .. ", " .. maxy .. ")")
+  wait_until(function() return u8("invuln") <= tuning("INVULN_FRAMES") - SF - 4 end, SF + 10)
+  local still = 0
+  for _ = 1, 6 do wait(1); local x, y = T.vblank_scroll(); still = still + x + y end
+  check(still == 0 and u8("invuln") > 0, "the shake ends after SHAKE_FRAMES, the invulnerability goes on (offsets " .. still .. ", invuln " .. u8("invuln") .. ")")
+
   -- Hacking: hold B in the zone. Releasing resets. Finishing gives time and points.
-  wait_until(function() return u8("invuln") == 0 end, 120)
+  wait_until(function() return u8("invuln") == 0 end, tuning("INVULN_FRAMES") + 30)
   teleport(200, 160)                        -- right platform, terminal at column 26: zone x 200..231
   wait(3)
   local score0 = u16("score")
@@ -153,7 +168,7 @@ local function body()
   check(u8("epoch") == 1, "the next era is 2000 (epoch " .. u8("epoch") .. ")")
   wait(tuning("MAP_SKIP_FRAMES") + 2)
   press({a = true}, 2)
-  check(wait_until(function() return u8("game_state") == STATE.PLAYING end, 10), "A skips the map and starts the next race")
+  check(T.start_race(), "A skips the map, A on the briefing starts the next race")
   wait(3)
   check(T.nt_text(1, 1, 25) == "TIME " .. T.nt_text(6, 1, 5) .. "  YEAR 1990  X1", "the next race is in 1990 (found '" .. T.nt_text(1, 1, 25) .. "')")
 

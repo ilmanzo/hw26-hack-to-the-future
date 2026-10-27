@@ -39,6 +39,8 @@
 #define STATE_ROOM         4
 #define STATE_RESULT       5   // the card after a room
 #define STATE_MAP          6   // the time map before each level
+#define STATE_BRIEF_RACE   7   // what to do in the street, after the map and before the race
+#define STATE_BRIEF_ROOM   8   // what to do in the room, after the warp and before the room
 
 #define SCENE_RACE         0   // which sprites to draw
 #define SCENE_ROOM         1
@@ -63,9 +65,10 @@ static void race_begin(void) {
     obstacles_reset();
     scene = SCENE_RACE;
     year_idx = epoch;
+    sfx_music(MUSIC_STREET);
 
     gfx_screen_off();
-    pal_bg(bg_palette);
+    pal_bg(race_bg_palette[epoch]);
     background_draw(NTADR_A(0, 0));
     background_draw(NTADR_B(0, 0)); // Second nametable for seamless scroll
     hud_draw_static(0);
@@ -78,27 +81,41 @@ static void map_begin(void) {
     map_timer = 0;
     map_picked = 0;
     scene = SCENE_BLANK;
+    sfx_music(MUSIC_INTRO);
     map_show(epoch);
     game_state = STATE_MAP;
 }
 
-// A new game: score 0, full clock, the map, music.
+// A new game: score 0, full clock, the map (it starts the music).
 static void session_start(void) {
     progress_reset();
-    sfx_music_start();
     sfx_beep();
     map_begin();
 }
 
+// The year of the room of era `epoch` (the street before it shows the era's own); the boss stays in 2020.
+static unsigned char room_year(void) {
+    return epoch < 4 ? epoch + 1 : epoch;
+}
+
+// Draw the briefing of the part about to start, the street race or the room; the caller sets the state.
+static void brief_draw(unsigned char to_room) {
+    year_idx = to_room ? room_year() : epoch;
+    scene = SCENE_BLANK;
+    sfx_music(MUSIC_INTRO);
+    brief_show(epoch, to_room);
+}
+
 static void room_begin(void) {
-    year_idx = epoch + 1;
+    year_idx = room_year();
+    sfx_music(epoch >= 4 ? MUSIC_BOSS : (epoch & 1) ? MUSIC_ROOM2 : MUSIC_ROOM);   // the rooms alternate by era
     room_load(epoch);
     ppu_on_all();
     scene = SCENE_ROOM;
 }
 
 static void game_over_begin(unsigned char finished) {
-    sfx_music_stop();
+    sfx_music(MUSIC_OVER);
     game_state = STATE_GAMEOVER;
     progress_game_over();
     game_over_show(finished);
@@ -148,54 +165,53 @@ static void state_warp(void) {
         }
     } else if (warp_timer == WARP_FLASH_FRAMES) {
         pal_bright(8);
-        room_begin();
+        brief_draw(1);
     } else {
         pal_bright(8 - (warp_timer - WARP_FLASH_FRAMES) / 8);
         if (warp_timer >= WARP_FLASH_FRAMES + 32) {
             pal_bright(4);
-            game_state = STATE_ROOM;
+            game_state = STATE_BRIEF_ROOM;
         }
     }
 }
 
 static void state_room(unsigned char pad, unsigned char pad_new) {
     hero_update(pad, pad_new, room_hacking());
-    room_update(pad);
+    room_update(pad, pad_new);
 
     if (!clock_tick()) {
         game_over_begin(0);
     } else if (room_done()) {
         if (room_clean()) score_add(CLEAN_ROOM_POINTS);
         result_card_draw(room_clean(), room_hacked(), room_total());
+        sfx_music(MUSIC_INTRO);
         game_state = STATE_RESULT;
     }
 
-    hud_update(1, room_hacked(), room_total());
+    hud_update(1, room_bar(), room_bar_max());
 }
 
 static void state_result(unsigned char pad_new) {
     if (pad_new & (PAD_START | PAD_A)) {
-        ++epoch;            // the next era; epoch 4 is the boss
-        map_begin();
+        if (epoch >= 4) {   // the boss room was the last
+            scene = SCENE_BLANK;
+            game_over_begin(1);
+        } else {
+            ++epoch;        // the next era; epoch 4 is the boss
+            map_begin();
+        }
     }
 }
 
-// Leave the map for the era `epoch`: its race, or (the cheat) its room. The boss is not built yet:
-// its map ends the game with TO BE CONTINUED.
+// Leave the map for the era `epoch`: the briefing of its race, or (the cheat) of its room. The boss has no race.
+// After the boss room the game ends with TO BE CONTINUED.
 static void map_leave(unsigned char to_room) {
-    if (epoch >= 4) {
-        scene = SCENE_BLANK;
-        game_over_begin(1);
-    } else if (to_room) {
-        room_begin();
-        game_state = STATE_ROOM;
-    } else {
-        race_begin();
-        game_state = STATE_PLAYING;
-    }
+    if (epoch >= 4) to_room = 1;
+    brief_draw(to_room);
+    game_state = to_room ? STATE_BRIEF_ROOM : STATE_BRIEF_RACE;
 }
 
-// The map stays MAP_FRAMES (A or Start skips it after MAP_SKIP_FRAMES), then the race starts. With
+// The map stays MAP_FRAMES (A or Start skips it after MAP_SKIP_FRAMES), then the briefing of the race comes. With
 // DEV_LEVEL_SELECT, LEFT/RIGHT move the selection (and stop the timeout) and SELECT starts the room.
 static void state_map(unsigned char pad_new) {
     if (map_timer < 255) ++map_timer;     // stays on the map as long as the cheat's picker wants
@@ -216,6 +232,18 @@ static void state_map(unsigned char pad_new) {
 #endif
     if ((!map_picked && map_timer >= MAP_FRAMES) || (map_timer >= MAP_SKIP_FRAMES && (pad_new & (PAD_START | PAD_A)))) {
         map_leave(0);
+    }
+}
+
+static void state_brief(unsigned char pad_new) {
+    if (pad_new & (PAD_START | PAD_A)) {
+        if (game_state == STATE_BRIEF_ROOM) {
+            room_begin();
+            game_state = STATE_ROOM;
+        } else {
+            race_begin();
+            game_state = STATE_PLAYING;
+        }
     }
 }
 
@@ -251,7 +279,7 @@ int main(void) {
     sfx_init();
     ppu_off();
 
-    pal_bg(bg_palette);
+    pal_bg(race_bg_palette[0]);
     pal_spr(spr_palette);
 
     bank_spr(1); // Use CHR pattern table 1 for sprites
@@ -260,12 +288,15 @@ int main(void) {
     set_vram_buffer();
 
     title_screen_draw();
+    sfx_music(MUSIC_INTRO);
 
     while (1) {
         ppu_wait_nmi();
 
-        // HUD stays put, the ground below scrolls (only while racing): the MMC3 IRQ splits them.
-        hud_scroll(game_state == STATE_PLAYING);
+        // HUD stays put, the ground below scrolls (only while racing): the MMC3 IRQ splits them. After a hit
+        // the whole screen shakes (the invulnerability only counts down in the race and in a room).
+        render_shake_update(game_state == STATE_PLAYING || game_state == STATE_ROOM);
+        hud_scroll(game_state == STATE_PLAYING, shake_x, shake_y);
 
         pad = pad_poll(0);
         pad_new = get_pad_new(0);
@@ -277,6 +308,8 @@ int main(void) {
         case STATE_ROOM:     state_room(pad, pad_new); break;
         case STATE_RESULT:   state_result(pad_new); break;
         case STATE_MAP:      state_map(pad_new); break;
+        case STATE_BRIEF_RACE:
+        case STATE_BRIEF_ROOM: state_brief(pad_new); break;
         default:             state_gameover(pad_new); break;
         }
 
@@ -289,5 +322,6 @@ int main(void) {
         } else {
             render_all_sprites(game_state == STATE_PLAYING && invuln > INVULN_FRAMES - CRASH_POSE_FRAMES);
         }
+        render_shake_sprites();
     }
 }

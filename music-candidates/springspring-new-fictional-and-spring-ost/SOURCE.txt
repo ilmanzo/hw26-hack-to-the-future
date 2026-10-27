@@ -1,0 +1,24 @@
+A Few Famitracks: New Fictional OST and Spring OST
+
+Author:      Spring Spring (OpenGameArt)
+Licence:     offered as CC-BY 3.0, OGA-BY 3.0, CC0 and CC-BY-SA 3.0: use it under CC0 or CC-BY 3.0 (CC-BY-SA 3.0 clashes with GPL-3.0)
+Found at:    https://opengameart.org/content/a-few-famitracks
+Downloaded:  2026-10-26
+Attribution: none under CC0; under CC-BY 3.0: "<track>" by Spring Spring, CC-BY 3.0, https://opengameart.org/content/a-few-famitracks
+
+The .ftm files hold the whole OSTs (several songs each). Track names inside them were not checked.
+
+Files:
+  New Fictional OST - Track 01 (Military Confrontation).mp3
+  New Fictional OST - Track 02 (Battle).mp3
+  New Fictional OST.ftm
+  another new soundtrack .mp3
+  another new soundtrack 1.mp3
+  another new soundtrack 2.mp3
+  another new soundtrack 3.mp3
+  another new soundtrack 4.mp3
+  another new soundtrack 5.mp3
+  another new soundtrack 6.mp3
+  another new soundtrack 7.mp3
+  another new soundtrack.ftm
+  another new soundtrack.nsf

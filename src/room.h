@@ -8,15 +8,17 @@
 // the caller turns it back on.
 void room_load(unsigned char id);
 
-// One frame, after hero_update(): terminals (hold B next to one), foes, contact, the gate.
-void room_update(unsigned char pad);
+// One frame, after hero_update(): terminals (hold B next to one), the boss, foes, contact, the gate.
+void room_update(unsigned char pad, unsigned char pad_new);
 
 // 1 if the solid tile at pixel (x, y) blocks Geeko. Outside the screen: not solid.
 unsigned char room_solid(unsigned char x, unsigned char y);
 
 unsigned char room_hacking(void);    // Geeko is holding B in a terminal's zone (D-pad ignored)
-unsigned char room_hacked(void);
-unsigned char room_total(void);
+unsigned char room_hacked(void);     // terminals hacked (in the boss room: hacks so far) ...
+unsigned char room_total(void);      // ... of this many
+unsigned char room_bar(void);        // the HUD's counter: room_hacked(); in the boss room the boss's hit points left ...
+unsigned char room_bar_max(void);    // ... of this many
 unsigned char room_done(void);       // Geeko reached the open gate
 unsigned char room_clean(void);      // not hit once so far
 

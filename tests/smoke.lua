@@ -50,7 +50,7 @@ local function body()
   if not T.needs("DEV_INVULNERABLE", 0) then return end
   wait(30)
   check(u8("game_state") == STATE.TITLE, "boots to title screen")
-  check(T.sounding() == "", "title screen is silent (sounding: " .. T.sounding() .. ")")
+  check(u8("music_playing") == 0, "the title screen plays the intro track (track " .. u8("music_playing") .. ")")
   local blank = T.blank_glyphs()
   check(blank == "", "every character on the title screen has a glyph (blank: '" .. blank .. "')")
   T.shot("title")
@@ -60,7 +60,7 @@ local function body()
   local full = tuning("GAME_TIME_S") * 60
   check(u16("time_left") > full - 20 and u16("time_left") <= full, "the clock starts full")
   check(T.nt_text(1, 1, 25) == T.full_clock() .. "  YEAR 1985  X1", "HUD row 1 shows the clock, year and multiplier (found '" .. T.nt_text(1, 1, 25) .. "')")
-  check(T.palette(0) == 0x0f and T.palette(7) == 0x31, "the race is a black-backed street with a blue sky colour (background " .. string.format("%02x", T.palette(0)) .. ", sky " .. string.format("%02x", T.palette(7)) .. ")")
+  check(T.palette(0) == 0x0f and T.palette(7) == 0x21, "the race is a black-backed street with a blue sky colour (background " .. string.format("%02x", T.palette(0)) .. ", sky " .. string.format("%02x", T.palette(7)) .. ")")
   poke(sym.spawn_timer, 255)
 
   -- The HUD occupies scanlines 8..23 (tile rows 1-2); the scroll split must land on 23 so the
@@ -240,12 +240,42 @@ local function body()
   local lost = t0 - u16("time_left")
   check(lost >= PENALTY and lost <= PENALTY + 4, "a crash costs " .. tuning("HIT_TIME_PENALTY_S") .. " s of clock (lost " .. lost .. " frames)")
   check(u8("invuln") > 0, "a crash starts the invulnerability")
+
+  -- The screen shakes for the first SHAKE_FRAMES of it: the scroll the NMI writes, and the sprites with it.
+  -- Then it stops while the invulnerability goes on.
+  local SP, SF, GX = tuning("SHAKE_PX"), tuning("SHAKE_FRAMES"), 36       -- GEEKO_X in game.h
+  local maxx, maxy, late_max, end_max, glued, unglued = 0, 0, 0, 0, 0, 0
+  for f = 1, SF + 12 do
+    wait(1)
+    local x, y = T.vblank_scroll()
+    maxx, maxy = math.max(maxx, x), math.max(maxy, y)
+    if f >= SF - 12 and f <= SF - 3 then late_max = math.max(late_max, x, y) end
+    if f >= SF + 6 then end_max = math.max(end_max, x, y) end
+    local sx = u8("shake_x")
+    if f == 5 then T.shot("shake") end
+    if sx > 0 then
+      local at_shaken, at_home = false, false
+      for i = 0, 63 do
+        local oy, ox = emu.read(sym.OAM_BUF + i * 4, T.RAM), emu.read(sym.OAM_BUF + i * 4 + 3, T.RAM)
+        if oy < 240 and ox == GX - sx then at_shaken = true end
+        if oy < 240 and ox == GX then at_home = true end
+      end
+      if at_shaken then glued = glued + 1 end
+      if at_home then unglued = unglued + 1 end
+    end
+  end
+  check(maxx == SP and maxy == SP, "the scroll shakes by up to " .. SP .. " px in x and y after a hit (found " .. maxx .. ", " .. maxy .. ")")
+  check(late_max <= 1, "the shake shrinks to 1 px before it ends (found " .. late_max .. ")")
+  check(end_max == 0 and u8("invuln") > 0, "no shake after SHAKE_FRAMES, while the invulnerability goes on (found " .. end_max .. ", invuln " .. u8("invuln") .. ")")
+  check(glued >= 8 and unglued == 0, "Geeko's sprites shake with the screen (moved in " .. glued .. " frames, left in place in " .. unglued .. ")")
   t0 = u16("time_left")
+  local m1 = u8("mph")                                   -- the speed climbs while we waited: compare with it
   plant(OBS_BUG, lane0 - 1, 14)
-  check(u8("mph") == M0 - tuning("CRASH_MPH_LOSS") and t0 - u16("time_left") <= 4, "no second hit while invulnerable")
+  check(u8("mph") >= m1 and t0 - u16("time_left") <= 4, "no second hit while invulnerable")
   wait_vulnerable()
+  m1 = u8("mph")
   plant(OBS_BUG, lane0 - 1, 14)
-  check(u8("mph") <= M0 - 2 * tuning("CRASH_MPH_LOSS") + 2, "hit again once the invulnerability is over (mph " .. u8("mph") .. ")")
+  check(u8("mph") <= m1 - tuning("CRASH_MPH_LOSS") + 1, "hit again once the invulnerability is over (mph " .. m1 .. " -> " .. u8("mph") .. ")")
   T.shot("crash")
 
   -- Dodges: an obstacle that passes Geeko untouched gives points times the multiplier.
@@ -298,7 +328,7 @@ local function body()
   check(T.nt_text(6, 1, 5) == "00:00", "the HUD clock shows 00:00")
   T.shot("gameover")
 
-  check(wait_until(function() return T.sounding() == "" end, 200), "all sound stops at game over (sounding: " .. T.sounding() .. ")")
+  check(u8("music_playing") == 5 and wait_until(function() return T.sounding() ~= "" end, 300), "the game over screen plays its own track (track " .. u8("music_playing") .. ", sounding '" .. T.sounding() .. "')")
   check(start_game("a") and u16("score") == 0, "A after game over restarts with score 0")
   check(u16("time_left") > full - 20, "restart refills the clock")
 
@@ -346,8 +376,17 @@ local function body()
   local most = worst(8)
   check(most <= 8, "at most 8 sprites per scanline at 88 MPH (found " .. most .. ")")
 
-  -- The warp ends in the room (1990).
-  check(wait_until(function() return u8("game_state") == STATE.ROOM end, 120), "the warp ends in the room")
+  -- The warp ends on the room's briefing, A starts the room (1990).
+  check(wait_until(function() return u8("game_state") == STATE.BRIEF_ROOM end, 120), "the warp ends on the room briefing")
+  wait(3)
+  check(T.nt_text(9, 4, 13) == "LEVEL 1: ROOM" and T.nt_text(2, 7, 18) == "HACK ALL TERMINALS", "the room briefing is up (found '" .. T.nt_text(9, 4, 13) .. "')")
+  check(T.nt_text(1, 1, 25) == T.nt_text(1, 1, 5) .. T.nt_text(6, 1, 5) .. "  YEAR 1990  X" .. T.nt_text(25, 1, 1) and T.nt_text(1, 2, 5) == "HACK ",
+        "the HUD on the briefing is the room's, in 1990 (found '" .. T.nt_text(1, 1, 25) .. "' / '" .. T.nt_text(1, 2, 8) .. "')")
+  check(T.palette(0) == 0x0f, "the briefing has a black background")
+  local left = u16("time_left")
+  wait(120)
+  check(u8("game_state") == STATE.BRIEF_ROOM and u16("time_left") == left, "the room briefing waits and the clock stands still")
+  check(T.start_room(), "A on the room briefing starts the room")
   wait(3)
   check(T.palette(0) == 0x0f, "a room has a black background (background colour " .. string.format("%02x", T.palette(0)) .. ")")
   check(T.nt_text(1, 1, 25) == T.nt_text(1, 1, 5) .. T.nt_text(6, 1, 5) .. "  YEAR 1990  X" .. T.nt_text(25, 1, 1),

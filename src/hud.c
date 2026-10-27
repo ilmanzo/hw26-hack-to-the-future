@@ -52,7 +52,8 @@ void hud_draw_static(unsigned char in_room) {
 
     vram_adr(NTADR_A(1, 2));
     if (in_room) {
-        vram_write("HACK 0/0   SCR:00000 HI:00000", 29);
+        vram_write(in_room > 1 ? "BOSS" : "HACK", 4);
+        vram_write(" 0/0   SCR:00000 HI:00000", 25);
     } else {
         vram_write("SPD:20MPH  SCR:00000 HI:00000", 29);
     }
@@ -121,16 +122,18 @@ void hud_irq_init(void) {
     set_irq_ptr(irq_array);
 }
 
-void hud_scroll(unsigned char scrolling) {
-    set_scroll_x(0);
-    set_scroll_y(0);
+void hud_scroll(unsigned char scrolling, unsigned char shake_x, unsigned char shake_y) {
+    unsigned int x = scroll_x + shake_x;
+
+    set_scroll_x(shake_x);
+    set_scroll_y(shake_y);         // the Y scroll is not touched by the IRQ: the whole screen, HUD too, shifts up by shake_y
     while (!is_irq_done()) {}      // the IRQ has consumed last frame's array: safe to rewrite
     if (scrolling) {
         irq_array[0] = HUD_IRQ_COUNT;
         irq_array[1] = 0xf0;
-        irq_array[2] = PPU_CTRL_BASE | ((scroll_x >> 8) & 1);
+        irq_array[2] = PPU_CTRL_BASE | ((x >> 8) & 1);
         irq_array[3] = 0xf5;
-        irq_array[4] = scroll_x & 0xff;
+        irq_array[4] = x & 0xff;
         irq_array[5] = 0xff;
     } else {
         irq_array[0] = 0xff;

@@ -47,7 +47,7 @@ local function body()
   local m = 0
   for _ = 1, 8 do m = math.max(m, T.max_sprites_per_scanline()); wait(1) end
   report("race: the crash burst, Geeko and two obstacles", m, 7)
-  wait_until(function() return u8("invuln") == 0 end, 100)
+  wait_until(function() return u8("invuln") == 0 end, T.tuning("INVULN_FRAMES") + 30)
 
   -- 88 MPH: the warp starts, the scene freezes with the fire trail (2 flames) and both obstacles.
   poke(T.sym.mph, 87)
@@ -57,7 +57,7 @@ local function body()
   report("warp: Geeko, two obstacles and the fire trail", busiest(8), 8)
 
   -- A room: Geeko, a drone, a knock back.
-  check(wait_until(function() return u8("game_state") == STATE.ROOM end, 120), "the warp ends in the room")
+  check(T.start_room(), "the warp ends on the room briefing, A starts the room")
   wait(3)
   report("room: Geeko and the drone", busiest(4), 4)
   T.geeko("hero").teleport(T.u16("foe_x") / 256, 184 - 10)

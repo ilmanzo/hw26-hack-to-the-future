@@ -18,4 +18,10 @@ void game_over_show(unsigned char finished);   // finished: TO BE CONTINUED inst
 // and on again.
 void result_card_draw(unsigned char clean, unsigned char hacked, unsigned char total);
 
+// The briefing before a part of a level (epoch 0-3): the street race (room = 0, after the time map) or
+// the room (room = 1, after the warp), with its goal, the controls, the points and the penalties
+// (numbers from tuning.h). The room's also redraws the HUD for a room, in the room's year. Turns
+// rendering off and on again.
+void brief_show(unsigned char epoch, unsigned char room);
+
 #endif // SCREENS_H

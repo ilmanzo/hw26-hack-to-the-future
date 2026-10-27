@@ -21,6 +21,10 @@ unsigned char hero_x(void);        // sprite left edge, pixels
 unsigned char hero_y(void);        // sprite top edge, pixels
 unsigned char hero_grounded(void);
 unsigned char hero_still(void);    // horizontal speed is 0
+unsigned char hero_facing_left(void);
+
+// How many px Geeko is drawn above where he stands now (the hover bob; 0 in the air or while hacking).
+unsigned char hero_lift(unsigned char hacking);
 
 // hacking: draw the hack pose; blinks while invulnerable.
 void hero_draw(unsigned char hacking);

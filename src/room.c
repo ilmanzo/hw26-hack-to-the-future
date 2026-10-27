@@ -2,6 +2,7 @@
 #include <nesdoug.h>
 
 #include "game.h"
+#include "boss.h"
 #include "gfx.h"
 #include "hero.h"
 #include "hud.h"
@@ -15,22 +16,27 @@
 
 // Background tiles (pattern table 0, see tools/build_chr.py)
 #define TILE_BAR         0x01    // 0x01..0x09: progress bar, 0..8 pixels filled
-#define TILE_TERM_IDLE   0x90    // 2x2
-#define TILE_TERM_DONE   0x94
+// Terminals: 2x2 tiles per state, the tiles of the hacked one are 4 after the waiting one; one look per era (1990 CRT, 2000
+// tower PC, 2010 laptop, 2020 glass screen, which the boss shares), see tools/build_chr.py.
+static const unsigned char term_tile[4] = { 0x90, 0xd8, 0xe3, 0xeb };
 #define TILE_GATE_SHUT   0x98    // 2x3
 #define TILE_GATE_OPEN   0x9e
 #define TILE_SOLID_TOP   0xc0
 #define TILE_SOLID_BODY  0xc1
-#define TILE_EMITTER     0xf8    // laser: an emitter at each end, a beam between (palette 2)
-#define TILE_BEAM        0xf9
-#define TILE_SPARK       0xfa    // sparks under the machine (palette 3)
-#define TILE_MACHINE     0xfb    // 2x2: the sparking machine
+// The background tiles of the laser and the sparks (tools/build_chr.py): the laser's emitter at each end and its beam, the
+// sparks under the machine, the 2x2 machine. The boss room has a firewall instead (vents, flames, a burner) in the same
+// places; the sparks are palette 3 (grey, blue, white), its flames palette 2 (red, orange).
+static const unsigned char skins[2][4] = { { 0xf8, 0xf9, 0xfa, 0xfb }, { 0xa5, 0xff, 0xf7, 0xf3 } };
+#define SKIN_EMITTER     0
+#define SKIN_BEAM        1
+#define SKIN_SPARK       2
+#define SKIN_MACHINE     3
 
 #define MAX_TERMS        6
 #define MAX_FOES         4
 
-static const unsigned char hack_frames_by_epoch[4] = { HACK_FRAMES_1990, HACK_FRAMES_2000, HACK_FRAMES_2010,
-                                                       HACK_FRAMES_2020 };
+static const unsigned char hack_frames_by_epoch[5] = { HACK_FRAMES_1990, HACK_FRAMES_2000, HACK_FRAMES_2010,
+                                                       HACK_FRAMES_2020, HACK_FRAMES_BOSS };
 
 static const struct RoomDef *room;
 static unsigned char hack_frames;
@@ -42,12 +48,16 @@ static unsigned char hacking;
 static unsigned char gate_open;
 static unsigned char finished;
 static unsigned char hit_taken;
+static unsigned char term_idle;                // the first tile of this era's waiting terminal
+static const unsigned char *skin;              // skins[boss]
+static unsigned char boss;                     // this is the boss room (era 4): boss.c adds its rules
+static unsigned char foe_mask;                 // bit i: foe i is active (the boss turns them on as it loses hit points)
 
-// How a foe moves, by type (the FOE_* ids 1..9 of assets/rooms.h: drone, bug, popup, CRT, laser, sparking
+// How a foe moves, by type (the FOE_* ids 1..9 of assets/rooms.h: drone, bug, popup, ceiling tile, laser, sparking
 // machine, padlock, hook, bot; index 0 is unused).
 #define MOVE_PATROL      0       // walks between the two ends of its path at foe_speed (8.8 px per frame)
 #define MOVE_HOVER       1       // bobs up and down by foe_amp px around its start row (a 128-frame cycle)
-#define MOVE_FALL        2       // a shadow for CRT_SHADOW_FRAMES, then falls from its start row to the first solid below
+#define MOVE_FALL        2       // a shadow for CEILING_SHADOW_FRAMES, then falls from its start row to the first solid below
 #define MOVE_LASER       3       // a beam across its columns, drawn on the background
 #define MOVE_SPARK       4       // a machine on the ceiling and a column of sparks under it, on the background
 static const unsigned char foe_move[10] = { 0, MOVE_PATROL, MOVE_PATROL, MOVE_HOVER, MOVE_FALL, MOVE_LASER,
@@ -55,11 +65,11 @@ static const unsigned char foe_move[10] = { 0, MOVE_PATROL, MOVE_PATROL, MOVE_HO
 static const unsigned char foe_speed[10] = { 0, ROOM_SLOW_SPEED, ROOM_FAST_SPEED, 0, 0, 0, 0, ROOM_SLOW_SPEED, 0,
                                              ROOM_BOT_SPEED };
 static const unsigned char foe_amp[10] = { 0, ROOM_DRONE_BOB_PX, 0, ROOM_POPUP_PX, 0, 0, 0, 0, ROOM_HOOK_PX, 0 };
-static const unsigned char *const foe_sprite[10] = { 0, SprDrone, SprBug, SprPopup, SprCrt, 0, 0, SprPadlock,
+static const unsigned char *const foe_sprite[10] = { 0, SprDrone, SprBug, SprPopup, SprCeiling, 0, 0, SprPadlock,
                                                      SprHook, SprBot };
 
 // Foes: position 8.8 (only a patrol moves it), the start row in pixels, patrol limits, direction, the width of
-// a laser in pixels, where a falling CRT lands (its top y) or the sparks end (the floor's y), the frame of its
+// a laser in pixels, where a falling ceiling tile lands (its top y) or the sparks end (the floor's y), the frame of its
 // cycle, and whether its laser or sparks are drawn on the background now.
 static unsigned char foe_type[MAX_FOES];
 static unsigned int foe_x[MAX_FOES];
@@ -81,13 +91,13 @@ static unsigned char foe_top(unsigned char i) {
     return foe_y[i] - tri_wave(phase, foe_amp[t]);
 }
 
-// A falling CRT: its top y in the cycle, and whether it is in the air (it lands, and is gone, at foe_land).
-static unsigned int crt_top(unsigned char i) {
-    return foe_y[i] + (unsigned int)(foe_cnt[i] - CRT_SHADOW_FRAMES) * CRT_FALL_PX;
+// A falling ceiling tile: its top y in the cycle, and whether it is in the air (it lands, and is gone, at foe_land).
+static unsigned int ceiling_top(unsigned char i) {
+    return foe_y[i] + (unsigned int)(foe_cnt[i] - CEILING_SHADOW_FRAMES) * CEILING_FALL_PX;
 }
 
-static unsigned char crt_falling(unsigned char i) {
-    return foe_cnt[i] >= CRT_SHADOW_FRAMES && crt_top(i) < foe_land[i];
+static unsigned char ceiling_falling(unsigned char i) {
+    return foe_cnt[i] >= CEILING_SHADOW_FRAMES && ceiling_top(i) < foe_land[i];
 }
 
 unsigned char room_solid(unsigned char x, unsigned char y) {
@@ -112,15 +122,18 @@ static unsigned char land_row(unsigned char col, unsigned char row) {
 void room_load(unsigned char id) {
     unsigned char i, x, y;
 
-    room = &room_defs[id % N_ROOMS];          // the boss (era 4) has no room yet
-    hack_frames = hack_frames_by_epoch[id < 4 ? id : 3];
+    room = &room_defs[id];                    // era 4 is the boss
+    boss = id >= 4;
+    term_idle = term_tile[boss ? 3 : id];
+    skin = skins[boss];
+    hack_frames = hack_frames_by_epoch[id];
     n_hacked = hacking = gate_open = finished = 0;
     hit_taken = 0;
     foe_tick = 0;
     progress_room_start();
 
     gfx_screen_off();
-    pal_bg(room_bg_palette[id & 3]);
+    pal_bg(room_bg_palette[id]);
 
     gfx_wipe(0);
 
@@ -137,7 +150,7 @@ void room_load(unsigned char id) {
     for (i = 0; i < room->n_terms; ++i) {
         unsigned char row = room->terms[i * 2], col = room->terms[i * 2 + 1];
         term_prog[i] = term_done[i] = term_fill[i] = 0;
-        gfx_block(col, row - 2, TILE_TERM_IDLE, 2, 2);
+        gfx_block(col, row - 2, term_idle, 2, 2);
         gfx_attr_set(col, row - 2, 1);
     }
 
@@ -163,20 +176,25 @@ void room_load(unsigned char id) {
             foe_land[i] = land_row(f->c0, f->row + 2) * 8 - 16;
         } else if (m == MOVE_LASER) {
             vram_adr(NTADR_A(f->c0, f->row));
-            vram_put(TILE_EMITTER);
+            vram_put(skin[SKIN_EMITTER]);
             vram_adr(NTADR_A(f->c1, f->row));
-            vram_put(TILE_EMITTER);
+            vram_put(skin[SKIN_EMITTER]);
             for (x = f->c0; x <= f->c1; ++x) gfx_attr_set(x, f->row, 2);
         } else if (m == MOVE_SPARK) {
             y = land_row(f->c0, f->row + 2);
             foe_land[i] = y * 8;
-            gfx_block(f->c0, f->row, TILE_MACHINE, 2, 2);
-            for (x = f->row; x < y; x += 2) gfx_attr_set(f->c0, x, 3);
+            gfx_block(f->c0, f->row, skin[SKIN_MACHINE], 2, 2);
+            for (x = f->row; x < y; x += 2) gfx_attr_set(f->c0, x, boss ? 2 : 3);
         }
+    }
+    foe_mask = 0xff;
+    if (boss) {
+        boss_load();
+        foe_mask = boss_foes();
     }
     gfx_attr_flush();
 
-    hud_draw_static(1);
+    hud_draw_static(boss ? 2 : 1);
 
     hero_reset(room->start_row, room->start_col);
 }
@@ -195,33 +213,60 @@ static void draw_bar(unsigned char i, unsigned char fill) {
     term_fill[i] = fill;
 }
 
-static void finish_terminal(unsigned char i) {
+// The 2x2 tiles of terminal i, `first` = term_idle or term_idle + 4 (the hacked one; queued: rendering is on).
+static void term_draw(unsigned char i, unsigned char first) {
     unsigned char row = room->terms[i * 2], col = room->terms[i * 2 + 1];
-    static const char top[2] = { TILE_TERM_DONE, TILE_TERM_DONE + 1 };
-    static const char bottom[2] = { TILE_TERM_DONE + 2, TILE_TERM_DONE + 3 };
+    char tiles[2];
+
+    tiles[0] = first;
+    tiles[1] = first + 1;
+    multi_vram_buffer_horz(tiles, 2, NTADR_A(col, row - 2));
+    tiles[0] = first + 2;
+    tiles[1] = first + 3;
+    multi_vram_buffer_horz(tiles, 2, NTADR_A(col, row - 1));
+}
+
+static void open_gate(void) {
     static const char open_row[3][2] = {
         { TILE_GATE_OPEN, TILE_GATE_OPEN + 1 }, { TILE_GATE_OPEN + 2, TILE_GATE_OPEN + 3 },
         { TILE_GATE_OPEN + 4, TILE_GATE_OPEN + 5 } };
     unsigned char y;
 
-    term_done[i] = 1;
-    ++n_hacked;
-    draw_bar(i, 0);
-    multi_vram_buffer_horz(top, 2, NTADR_A(col, row - 2));
-    multi_vram_buffer_horz(bottom, 2, NTADR_A(col, row - 1));
-    clock_add(HACK_TIME_BONUS_S);
-    score_add(TERMINAL_POINTS);
-    sfx_warp();
-
-    if (n_hacked == room->n_terms) {
-        gate_open = 1;
-        for (y = 0; y < 3; ++y) {
-            multi_vram_buffer_horz(open_row[y], 2, NTADR_A(room->gate_col, room->gate_row - 3 + y));
-        }
+    gate_open = 1;
+    for (y = 0; y < 3; ++y) {
+        multi_vram_buffer_horz(open_row[y], 2, NTADR_A(room->gate_col, room->gate_row - 3 + y));
     }
 }
 
-// The box of foe i that hurts now, or 0 when it is harmless (a beam that is off, a CRT that is not falling).
+// The boss room: every terminal locks (drawn done) while the eye is open, and comes back when it shuts.
+static void terminals_lock(unsigned char locked) {
+    unsigned char i;
+
+    for (i = 0; i < room->n_terms; ++i) {
+        term_done[i] = locked;
+        term_prog[i] = 0;
+        draw_bar(i, 0);
+        term_draw(i, locked ? term_idle + 4 : term_idle);
+    }
+}
+
+static void finish_terminal(unsigned char i) {
+    term_done[i] = 1;
+    ++n_hacked;
+    sfx_warp();
+    if (boss) {                       // no clock bonus here: the eye opens
+        boss_shield_down();
+        terminals_lock(1);
+        return;
+    }
+    draw_bar(i, 0);
+    term_draw(i, term_idle + 4);
+    clock_add(HACK_TIME_BONUS_S);
+    score_add(TERMINAL_POINTS);
+    if (n_hacked == room->n_terms) open_gate();
+}
+
+// The box of foe i that hurts now, or 0 when it is harmless (a beam that is off, a ceiling tile that is not falling).
 static unsigned char foe_box(unsigned char i, struct Box *b) {
     unsigned char t = foe_type[i];
 
@@ -241,8 +286,8 @@ static unsigned char foe_box(unsigned char i, struct Box *b) {
         b->height = foe_land[i] - foe_y[i] - 16;
         return 1;
     case MOVE_FALL:
-        if (!crt_falling(i)) return 0;
-        b->y = crt_top(i) + 2;
+        if (!ceiling_falling(i)) return 0;
+        b->y = ceiling_top(i) + 2;
         break;
     default:
         b->y = foe_top(i) + 2;
@@ -254,11 +299,11 @@ static unsigned char foe_box(unsigned char i, struct Box *b) {
 }
 
 // A laser or the sparks: draw or erase them on the background when their state changes (queued: rendering is on).
-// Before they turn on they blink for FOE_WARN_FRAMES.
-static void foe_background(unsigned char i) {
+// Before they turn on they blink for FOE_WARN_FRAMES. A foe that is not `on` shows nothing.
+static void foe_background(unsigned char i, unsigned char on) {
     unsigned char p = foe_cnt[i], laser = foe_type[i] == FOE_LASER;
-    unsigned char show = p < (laser ? LASER_ON_FRAMES : SPARK_ON_FRAMES) ||
-                         (p >= ROOM_FOE_CYCLE - FOE_WARN_FRAMES && (p & 2));
+    unsigned char show = on && (p < (laser ? LASER_ON_FRAMES : SPARK_ON_FRAMES) ||
+                                (p >= ROOM_FOE_CYCLE - FOE_WARN_FRAMES && (p & 2)));
     unsigned char col = foe_x[i] >> 11, r, n;
     char tiles[32];
 
@@ -266,16 +311,16 @@ static void foe_background(unsigned char i) {
     foe_shown[i] = show;
     if (laser) {
         n = (foe_w[i] >> 3) - 2;
-        for (r = 0; r < n; ++r) tiles[r] = show ? TILE_BEAM : 0;
+        for (r = 0; r < n; ++r) tiles[r] = show ? skin[SKIN_BEAM] : 0;
         if (n) multi_vram_buffer_horz(tiles, n, NTADR_A(col + 1, foe_y[i] >> 3));
     } else {
-        tiles[0] = tiles[1] = show ? TILE_SPARK : 0;
+        tiles[0] = tiles[1] = show ? skin[SKIN_SPARK] : 0;
         for (r = (foe_y[i] >> 3) + 2; r < (foe_land[i] >> 3); ++r) multi_vram_buffer_horz(tiles, 2, NTADR_A(col, r));
     }
 }
 
-void room_update(unsigned char pad) {
-    unsigned char i, cx, foot, in_zone;
+void room_update(unsigned char pad, unsigned char pad_new) {
+    unsigned char i, cx, foot, in_zone, at_terminal = 0;
     struct Box hb, fb;
 
     // Terminals: hold B in the zone (the terminal's two columns plus one each side) while standing
@@ -287,6 +332,7 @@ void room_update(unsigned char pad) {
         unsigned char row = room->terms[i * 2], col = room->terms[i * 2 + 1];
         if (term_done[i]) continue;
         in_zone = hero_grounded() && foot == row * 8 && cx >= (col - 1) * 8 && cx < (col + 3) * 8;
+        at_terminal |= in_zone;
         if (in_zone && (pad & PAD_B)) {
             hacking = 1;
             if (hero_still()) {
@@ -304,11 +350,21 @@ void room_update(unsigned char pad) {
         }
     }
 
+    // The boss: the tongue, the eye, which foes are on; the terminals come back when the eye shuts; at 0 the gate opens.
+    if (boss) {
+        if (boss_update(pad_new, at_terminal)) terminals_lock(0);
+        foe_mask = boss_foes();
+        if (boss_defeated() && !gate_open) {
+            open_gate();
+            sfx_warp();
+        }
+    }
+
     // Foes move, and a touch costs time (once per invulnerability).
     hero_get_box(&hb);
     ++foe_tick;
     for (i = 0; i < room->n_foes; ++i) {
-        unsigned char t = foe_type[i];
+        unsigned char t = foe_type[i], on = (foe_mask >> i) & 1;
 
         if (++foe_cnt[i] >= ROOM_FOE_CYCLE) foe_cnt[i] = 0;
         if (foe_move[t] == MOVE_PATROL) {
@@ -316,17 +372,17 @@ void room_update(unsigned char pad) {
             if (foe_x[i] >= foe_max[i]) { foe_x[i] = foe_max[i]; foe_dir[i] = -1; }
             if (foe_x[i] <= foe_min[i]) { foe_x[i] = foe_min[i]; foe_dir[i] = 1; }
         } else if (foe_move[t] == MOVE_LASER || foe_move[t] == MOVE_SPARK) {
-            foe_background(i);
+            foe_background(i, on);
         }
-        if (invuln == 0 && foe_box(i, &fb) && check_collision(&hb, &fb)) {
-            progress_hit();
+        if (on && invuln == 0 && foe_box(i, &fb) && check_collision(&hb, &fb)) {
+            progress_hit(ROOM_HIT_TIME_PENALTY_S);
             hero_knock(fb.x + (fb.width >> 1));
             sfx_crash();
             hit_taken = 1;
         }
     }
 
-    // The gate: open once everything is hacked; touching it ends the room.
+    // The gate: open once everything is hacked (the boss beaten); touching it ends the room.
     if (gate_open) {
         fb.x = room->gate_col * 8;
         fb.y = (room->gate_row - 3) * 8;
@@ -341,10 +397,11 @@ void room_draw_foes(void) {
 
     for (i = 0; i < room->n_foes; ++i) {
         t = foe_type[i];
+        if (!((foe_mask >> i) & 1)) continue;
         switch (foe_move[t]) {
-        case MOVE_FALL:       // a shadow where it will land, then the CRT itself
-            if (foe_cnt[i] < CRT_SHADOW_FRAMES) oam_meta_spr(foe_x[i] >> 8, foe_land[i] + 10, SprShadow);
-            else if (crt_falling(i)) oam_meta_spr(foe_x[i] >> 8, (unsigned char)crt_top(i), foe_sprite[t]);
+        case MOVE_FALL:       // a shadow where it will land, then the tile itself
+            if (foe_cnt[i] < CEILING_SHADOW_FRAMES) oam_meta_spr(foe_x[i] >> 8, foe_land[i] + 10, SprShadow);
+            else if (ceiling_falling(i)) oam_meta_spr(foe_x[i] >> 8, (unsigned char)ceiling_top(i), foe_sprite[t]);
             break;
         case MOVE_LASER:      // on the background
         case MOVE_SPARK:
@@ -358,5 +415,7 @@ void room_draw_foes(void) {
 unsigned char room_hacking(void) { return hacking; }
 unsigned char room_hacked(void)  { return n_hacked; }
 unsigned char room_total(void)   { return room->n_terms; }
+unsigned char room_bar(void)     { return boss ? boss_hp() : n_hacked; }
+unsigned char room_bar_max(void) { return boss ? BOSS_HP : room->n_terms; }
 unsigned char room_done(void)    { return finished; }
 unsigned char room_clean(void)   { return !hit_taken; }

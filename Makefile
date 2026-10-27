@@ -2,7 +2,7 @@
 CC = mos-nes-mmc3-clang
 PYTHON = python3
 
-# -Oz: with -O2 the code overflows the 24 KB fixed PRG region (by 482 bytes with the room foes); -Oz leaves about 4.9 KB.
+# -Oz: with -O2 the code overflows the 24 KB fixed PRG region (by 482 bytes with the room foes); -Oz leaves about 3.2 KB (4.9 before the briefing screens and the shake).
 CFLAGS = -Oz -Isrc -Iassets
 LDFLAGS = -lneslib -lnesdoug -lfamitone2
 
@@ -12,7 +12,7 @@ ROOMS_H = assets/rooms.h
 STREET_H = assets/street.h
 
 SRCS = $(wildcard src/*.c) assets/chr-rom.s assets/audio.s
-AUDIO = $(wildcard assets/audio/*.s)
+AUDIO = $(wildcard assets/audio/*.s assets/audio/*.dmc)
 HEADERS = $(wildcard src/*.h)
 
 # Headless tests (Mesen2). libstdc++ preload works around a std::bad_cast abort in MesenCore.so.
@@ -45,7 +45,7 @@ clean:
 	rm -f $(TARGET) $(CHR_ROM) $(ROOMS_H) $(STREET_H)
 
 # Needs a built ROM (make, or make podman). Exit code 0 = all passed.
-TESTS = tests/smoke.lua tests/room.lua tests/rooms.lua tests/map.lua tests/sprites.lua tests/cheats.lua
+TESTS = tests/smoke.lua tests/room.lua tests/rooms.lua tests/map.lua tests/sprites.lua tests/cheats.lua tests/music.lua tests/boss.lua
 
 test:
 	@test -f $(TARGET) || { echo "build $(TARGET) first"; exit 1; }

@@ -11,7 +11,7 @@ T.RAM = emu.memType.nesInternalRam
 T.PPU = emu.memType.nesPpuMemory   -- pattern tables at $0000, nametable A at $2000
 T.OAM = emu.memType.nesSpriteRam
 -- game_state values, keep in step with src/main.c
-T.STATE = {TITLE = 0, PLAYING = 1, GAMEOVER = 2, WARP = 3, ROOM = 4, RESULT = 5, MAP = 6}
+T.STATE = {TITLE = 0, PLAYING = 1, GAMEOVER = 2, WARP = 3, ROOM = 4, RESULT = 5, MAP = 6, BRIEF_RACE = 7, BRIEF_ROOM = 8}
 
 T.sym = {}
 local mlb = io.open(ROOT .. "/hacktothefuture.mlb")
@@ -87,6 +87,14 @@ function T.xfail(cond, msg)
   print((cond and "XPASS " or "XFAIL ") .. msg)
 end
 
+-- The scroll the NMI writes in each vblank ($2005: x, then y; the last two writes of the frame): what the
+-- screen shake changes. T.vblank_scroll() returns x, y.
+local scroll_prev, scroll_last = 0, 0
+emu.addMemoryCallback(function(_, value)
+  if emu.getState()["ppu.scanline"] >= 240 then scroll_prev, scroll_last = scroll_last, value end
+end, emu.callbackType.write, 0x2005, 0x2005)
+function T.vblank_scroll() return scroll_prev, scroll_last end
+
 -- Which APU channels are really sounding right now, read from the emulated APU state (a channel
 -- sounds when its length counter runs and its volume is above 0). Independent of how the sound is
 -- produced, so it also catches a note that never stops.
@@ -106,6 +114,13 @@ function T.nt_text(col, row, len)
   local c = {}
   for i = 0, len - 1 do c[#c + 1] = string.char(emu.read(0x2000 + row * 32 + col + i, T.PPU)) end
   return table.concat(c)
+end
+-- Whether text appears on a row of nametable A (rows 3-29, below the HUD).
+function T.on_screen(text)
+  for row = 3, 29 do
+    if T.nt_text(0, row, 32):find(text, 1, true) then return true end
+  end
+  return false
 end
 function T.nt_tile(col, row) return emu.read(0x2000 + row * 32 + col, T.PPU) end
 
@@ -163,13 +178,21 @@ function T.wait_until(fn, max)
   return fn()
 end
 
--- Race helpers. start_game: press Start (or another button), skip the time map, wait for the race.
+-- Race helpers. start_race: on the street briefing, press A and wait for the race. start_game: press Start
+-- (or another button), skip the time map, then start_race.
+function T.start_race()
+  if not T.wait_until(function() return T.u8("game_state") == T.STATE.BRIEF_RACE end, 10) then return false end
+  T.wait(3)
+  T.press({a = true}, 2)
+  return T.wait_until(function() return T.u8("game_state") == T.STATE.PLAYING end, 10)
+end
+
 function T.start_game(button)
   T.press({[button or "start"] = true}, 3)
   if not T.wait_until(function() return T.u8("game_state") == T.STATE.MAP end, 10) then return false end
   T.wait(T.tuning("MAP_SKIP_FRAMES") + 2)
   T.press({a = true}, 2)
-  return T.wait_until(function() return T.u8("game_state") == T.STATE.PLAYING end, 10)
+  return T.start_race()
 end
 
 -- Obstacles (struct Obstacle in obstacles.c: x, y, width, height, type, active, hit, scored, lane, phase;
@@ -215,9 +238,21 @@ function T.plant(typ, y, h)
   T.wait(2)
 end
 
+-- On the room briefing (it follows the warp, or the cheat's SELECT on the map; a room already running
+-- counts): press A and wait for the room.
+function T.start_room()
+  local function state() return T.u8("game_state") end
+  if not T.wait_until(function() return state() == T.STATE.BRIEF_ROOM or state() == T.STATE.ROOM end, 120) then return false end
+  if state() == T.STATE.BRIEF_ROOM then
+    T.wait(3)
+    T.press({a = true}, 2)
+  end
+  return T.wait_until(function() return state() == T.STATE.ROOM end, 30)    -- loading a room takes up to ~10 frames
+end
+
 -- Room helpers. The level-select cheat (DEV_LEVEL_SELECT in src/tuning.h) is how the tests reach a
 -- room: Start opens the time map (the title logic runs in any state once game_state is poked back to
--- the title), RIGHT picks the era, SELECT starts its room.
+-- the title), RIGHT picks the era, SELECT shows its room briefing, A starts the room.
 function T.open_map()
   T.poke(sym.game_state, T.STATE.TITLE)
   T.press({start = true}, 3)
@@ -229,7 +264,7 @@ function T.enter_room(epoch)
   if not T.open_map() then return false end
   for _ = 1, epoch or 0 do T.press({right = true}, 2); T.wait(2) end
   T.press({select = true}, 2)
-  return T.wait_until(function() return T.u8("game_state") == T.STATE.ROOM end, 30)    -- loading a room takes up to ~10 frames
+  return T.start_room()
 end
 
 function T.hold_b_until(fn, max)
@@ -250,6 +285,17 @@ function T.finish_room()
   hero.teleport(128, 128); T.wait(3)
   T.hold_b_until(function() return hacked() == "2" end, max)
   hero.teleport(4, 192)
+  local ok = T.wait_until(function() return T.u8("game_state") == T.STATE.RESULT end, 10)
+  T.wait(3)
+  return ok
+end
+
+-- The boss room (era 4): the boss has no hit points left at once, its death flashes run, and Geeko goes into the open
+-- gate. Returns once the result card is up.
+function T.finish_boss()
+  T.poke(T.sym.hp, 0)
+  T.wait(T.tuning("BOSS_DEATH_FRAMES") + 10)
+  T.geeko("hero").teleport(240, 192)
   local ok = T.wait_until(function() return T.u8("game_state") == T.STATE.RESULT end, 10)
   T.wait(3)
   return ok

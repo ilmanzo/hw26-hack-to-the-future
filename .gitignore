@@ -15,3 +15,9 @@ tests/out/
 *.jpg
 *.jpeg
 !assets/geeko.png
+
+# music candidates: the renders are re-downloadable (see music-candidates/CREDITS.md); modules and credits are kept
+music-candidates/**/*.mp3
+music-candidates/**/*.ogg
+music-candidates/**/*.wav
+music-candidates/**/*.flac

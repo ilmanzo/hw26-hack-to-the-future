@@ -20,9 +20,9 @@ static unsigned char score_sub = 0;   // frames since the last speed points
 static unsigned char streak = 0;      // obstacles passed in a row
 
 // Invulnerability when nothing hit Geeko: none, or with the cheat a blink that never ends (below the
-// crash pose, so Geeko does not show the burst all the time).
+// crash pose and the shake, so Geeko does not show the burst and the screen does not shake all the time).
 #if DEV_INVULNERABLE
-#define INVULN_IDLE (INVULN_FRAMES - CRASH_POSE_FRAMES)
+#define INVULN_IDLE (INVULN_FRAMES - SHAKE_FRAMES)
 #else
 #define INVULN_IDLE 0
 #endif
@@ -71,9 +71,9 @@ void progress_update(unsigned char boost) {
     }
 }
 
-void progress_hit(void) {
+void progress_hit(unsigned char penalty_s) {
     invuln = INVULN_FRAMES;
-    clock_sub(HIT_TIME_PENALTY_S);
+    clock_sub(penalty_s);
 }
 
 void progress_crash(void) {
@@ -82,7 +82,7 @@ void progress_crash(void) {
     speed_update();
     streak = 0;
     mult = 1;
-    progress_hit();
+    progress_hit(HIT_TIME_PENALTY_S);
 }
 
 void progress_room_start(void) {

@@ -1,0 +1,14 @@
+8-bit Chiptune - After The Rain
+
+Author:      shiru8bit (OpenGameArt)
+Licence:     CC-BY 3.0 (attribution required)
+Found at:    https://opengameart.org/content/8-bit-chiptune-after-the-rain
+Downloaded:  2026-10-26
+Attribution: "After The Rain" by shiru8bit, CC-BY 3.0, https://opengameart.org/content/8-bit-chiptune-after-the-rain
+
+The page also offers a FLAC render (not kept here, 4-9 MB each); the .nsf plays in any NSF player.
+
+Files:
+  after_the_rain.ftm
+  after_the_rain.mp3
+  after_the_rain.nsf

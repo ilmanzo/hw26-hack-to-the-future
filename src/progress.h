@@ -26,7 +26,7 @@ void race_start(void);            // new race: MPH_START, scroll 0; score and cl
 // One race frame: scroll, speed, score ticks. boost (Right held): the MPH climb BOOST_MULT times faster.
 void progress_update(unsigned char boost);
 
-void progress_hit(void);          // any hit: lose time, start the invulnerability
+void progress_hit(unsigned char penalty_s);   // any hit: lose penalty_s seconds, start the invulnerability
 void progress_crash(void);        // race crash: a hit, plus lose speed, multiplier back to 1
 void progress_room_start(void);   // entering a room: no invulnerability left over
 void progress_dodge(void);        // an obstacle passed untouched: streak, multiplier, points
