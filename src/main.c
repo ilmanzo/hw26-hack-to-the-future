@@ -53,7 +53,7 @@
 #define WARP_YEAR_STEP_MASK 3    // the HUD year rolls every 4 frames
 #define BRIGHT_NORMAL      4     // neslib pal_bright(): 4 is the palette as defined, 8 white
 #define BRIGHT_MAX         8
-#define MAP_TIMER_MAX      255   // the map's frame counter stops here
+#define SCREEN_TIMER_MAX   255   // the frame counter of the map and the briefings stops here
 #define CHR_BANK_REGS      6     // the MMC3's CHR bank registers 0-5
 
 // ROM image: 64 KB of PRG (the MMC3 linker script needs more than 32), one 8 KB tileset.
@@ -63,8 +63,12 @@ MAPPER_CHR_ROM_KB(8);
 static unsigned char game_state = STATE_TITLE;
 static unsigned char scene = SCENE_BLANK;   // SCENE_*; none on the title screen
 static unsigned char warp_timer;
-static unsigned char map_timer;
+static unsigned char screen_timer;    // frames on the map or a briefing
 static unsigned char map_picked;      // the level-select cheat moved the selection: no timeout
+
+static void screen_tick(void) {
+    if (screen_timer < SCREEN_TIMER_MAX) ++screen_timer;
+}
 
 // A fresh race: playfield, Geeko, obstacles, MPH_START. Score and clock carry over.
 static void race_begin(void) {
@@ -86,7 +90,7 @@ static void race_begin(void) {
 // The time map for the era about to start; the race follows.
 static void map_begin(void) {
     year_idx = epoch;
-    map_timer = 0;
+    screen_timer = 0;
     map_picked = 0;
     scene = SCENE_BLANK;
     sfx_music(MUSIC_INTRO);
@@ -110,6 +114,7 @@ static unsigned char room_year(void) {
 static void brief_draw(unsigned char to_room) {
     year_idx = to_room ? room_year() : epoch;
     scene = SCENE_BLANK;
+    screen_timer = 0;
     sfx_music(MUSIC_INTRO);
     brief_show(epoch, to_room);
 }
@@ -222,7 +227,7 @@ static void map_leave(unsigned char to_room) {
 // The map stays MAP_FRAMES (A or Start skips it after MAP_SKIP_FRAMES), then the briefing of the race comes. With
 // DEV_LEVEL_SELECT, LEFT/RIGHT move the selection (and stop the timeout) and SELECT starts the room.
 static void state_map(unsigned char pad_new) {
-    if (map_timer < MAP_TIMER_MAX) ++map_timer;     // stays on the map as long as the cheat's picker wants
+    screen_tick();     // stays on the map as long as the cheat's picker wants
     hud_update(0, 0, 0);
 #if DEV_LEVEL_SELECT
     if (pad_new & (PAD_LEFT | PAD_RIGHT)) {
@@ -238,13 +243,14 @@ static void state_map(unsigned char pad_new) {
         return;
     }
 #endif
-    if ((!map_picked && map_timer >= MAP_FRAMES) || (map_timer >= MAP_SKIP_FRAMES && (pad_new & (PAD_START | PAD_A)))) {
+    if ((!map_picked && screen_timer >= MAP_FRAMES) || (screen_timer >= MAP_SKIP_FRAMES && (pad_new & (PAD_START | PAD_A)))) {
         map_leave(0);
     }
 }
 
 static void state_brief(unsigned char pad_new) {
-    if (pad_new & (PAD_START | PAD_A)) {
+    screen_tick();
+    if (screen_timer >= BRIEF_SKIP_FRAMES && (pad_new & (PAD_START | PAD_A))) {
         if (game_state == STATE_BRIEF_ROOM) {
             room_begin();
             game_state = STATE_ROOM;
@@ -324,7 +330,7 @@ int main(void) {
         if (game_state == STATE_RESULT || (scene == SCENE_BLANK && game_state != STATE_MAP)) {
             render_clear();
         } else if (game_state == STATE_MAP) {
-            render_map_sprites(epoch, map_timer);
+            render_map_sprites(epoch, screen_timer);
         } else if (scene == SCENE_ROOM) {
             render_room_sprites(game_state == STATE_ROOM && room_hacking());
         } else {

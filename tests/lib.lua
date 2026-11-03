@@ -230,11 +230,14 @@ function T.wait_until(fn, max)
   return fn()
 end
 
+-- A briefing ignores A and Start for BRIEF_SKIP_FRAMES after it appears.
+local function wait_brief_skip() T.wait(T.tuning("BRIEF_SKIP_FRAMES") + REACT_FRAMES) end
+
 -- Race helpers. start_race: on the street briefing, press A and wait for the race. start_game: press Start
 -- (or another button), skip the time map, then start_race.
 function T.start_race()
   if not T.wait_until(function() return T.u8("game_state") == T.STATE.BRIEF_RACE end, STATE_FRAMES) then return false end
-  T.wait(REACT_FRAMES)
+  wait_brief_skip()
   T.press({a = true}, TAP_FRAMES)
   return T.wait_until(function() return T.u8("game_state") == T.STATE.PLAYING end, STATE_FRAMES)
 end
@@ -299,7 +302,7 @@ function T.start_room()
   local function state() return T.u8("game_state") end
   if not T.wait_until(function() return state() == T.STATE.BRIEF_ROOM or state() == T.STATE.ROOM end, BRIEF_WAIT_FRAMES) then return false end
   if state() == T.STATE.BRIEF_ROOM then
-    T.wait(REACT_FRAMES)
+    wait_brief_skip()
     T.press({a = true}, TAP_FRAMES)
   end
   return T.wait_until(function() return state() == T.STATE.ROOM end, ROOM_LOAD_FRAMES)

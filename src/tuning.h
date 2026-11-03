@@ -103,6 +103,10 @@
 #define MAP_FRAMES           180
 #define MAP_SKIP_FRAMES      20
 
+// A briefing ignores A and Start for this many frames, so a player who mashes A through the map still
+// sees it (it never times out).
+#define BRIEF_SKIP_FRAMES    60
+
 // Hacking: hold B this long next to a terminal.
 #define HACK_FRAMES_1990     60
 #define HACK_FRAMES_2000     75
