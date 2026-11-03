@@ -13,7 +13,7 @@ T.RAM = emu.memType.nesInternalRam
 T.PPU = emu.memType.nesPpuMemory   -- pattern tables at $0000, nametable A at $2000
 T.OAM = emu.memType.nesSpriteRam
 -- game_state values, keep in step with src/main.c
-T.STATE = {TITLE = 0, PLAYING = 1, GAMEOVER = 2, WARP = 3, ROOM = 4, RESULT = 5, MAP = 6, BRIEF_RACE = 7, BRIEF_ROOM = 8}
+T.STATE = {TITLE = 0, PLAYING = 1, GAMEOVER = 2, WARP = 3, ROOM = 4, RESULT = 5, MAP = 6, BRIEF_RACE = 7, BRIEF_ROOM = 8, CREDITS = 9}
 
 T.sym = {}
 local mlb = io.open(ROOT .. "/hacktothefuture.mlb")

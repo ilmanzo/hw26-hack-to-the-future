@@ -21,6 +21,7 @@ python3 tools/check_rooms.py [-v]   # read assets/rooms.txt, check every platfor
 * Art is ASCII in `tools/build_chr.py`; `src/` uses the tile ids as numbers. The race street is `assets/street.txt`, turned into tiles by `tools/street.py`. Edit those, not `graphics.chr`.
 * Rooms are drawn as ASCII in `assets/rooms.txt` (format at its top); `make` turns the playable ones into `assets/rooms.h`.
 * Geeko is `assets/geeko.png`: 16 px wide, riding pose over ducking pose, each 16x16 = 2x2 tiles row-major (`sprites.h` assumes that layout). Colours and accepted formats: `tools/pngart.py`.
+* The credits screen (`credits_text` in `screens.c`) names every track and art pack of the README's credits; `tests/smoke.lua` checks the CC-BY 3.0 tracks against the README.
 * State numbers in `main.c` and `tests/lib.lua`. `tuning.h` holds plain numeric `#define`s only (the tests parse it).
 
 ## Numbers that depend on Geeko's art (re-check when redrawing)
@@ -33,7 +34,7 @@ Hitbox in `geeko.h` (x+2, w 12; standing y+1, h 15; crouched y+6, h 10). The boa
 * At most 8 sprites per scanline, OAM order is priority; `tests/sprites.lua` measures every scene.
 * Nestopia and TVs hide screen lines 0-7 and 232-239 (Mesen shows all 240): keep sprite pixels above line 232 (`T.lowest_sprite_line()`, checked in the race and in `tests/sprites.lua`).
 * VRAM: the NMI flushes about 100 bytes per vblank, so write only what changed through the vram buffer. Direct `vram_*` needs `ppu_off()`. Start a whole-screen redraw with `gfx_screen_off()`.
-* MMC3: the ROM needs `MAPPER_PRG_ROM_KB(64)` (the SDK default is 768 KB). Code and data fill most of the 24 KB fixed PRG region (built with `-Oz`, about 0.8 KB free; the street picture and the music live in banks: `set_prg_8000()` before reading banked data); an overflow stops the link with "will not fit in region 'prg_rom_fixed'". The HUD split is an IRQ after 22 lines, which lands on scanline 23 (tested).
+* MMC3: the ROM needs `MAPPER_PRG_ROM_KB(64)` (the SDK default is 768 KB). Code and data fill most of the 24 KB fixed PRG region (built with `-Oz`, about 0.3 KB free; the street picture and the music live in banks: `set_prg_8000()` before reading banked data); an overflow stops the link with "will not fit in region 'prg_rom_fixed'". The HUD split is an IRQ after 22 lines, which lands on scanline 23 (tested).
 * Palettes: neslib changes the colours $0D, $1D, $2D and $3D (a palette with $2D shows $10): use other greys. The tests read the palette RAM, so they see what is shown.
 * Font: space, `! " # % ' ( ) + , - . / :`, `0-9`, `A-Z` only. `vram_write` lengths in `screens.c` and `hud.c` are hand-counted.
 * Audio is FamiTone2: never poke APU registers. New effects go in `assets/audio/sfx.txt`, new music is a FamiTracker 0.4.4 module (FamiStudio rejects 0.3.0 ones) listed in `tools/export_audio.sh`, then `tools/export_audio.sh`; each track has its own bank (`assets/audio.s`, `sfx.c`), its DPCM samples (if any) cost fixed PRG.

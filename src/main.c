@@ -42,6 +42,7 @@
 #define STATE_MAP          6   // the time map before each level
 #define STATE_BRIEF_RACE   7   // what to do in the street, after the map and before the race
 #define STATE_BRIEF_ROOM   8   // what to do in the room, after the warp and before the room
+#define STATE_CREDITS      9   // from the title (SELECT)
 
 #define SCENE_RACE         0   // which sprites to draw
 #define SCENE_ROOM         1
@@ -138,6 +139,16 @@ static void state_title(unsigned char pad_new) {
     if (pad_new & (PAD_START | PAD_A)) {
         seed_rng();
         session_start();
+    } else if (pad_new & PAD_SELECT) {
+        credits_show();
+        game_state = STATE_CREDITS;
+    }
+}
+
+static void state_credits(unsigned char pad_new) {
+    if (pad_new & (PAD_START | PAD_A)) {
+        title_screen_draw();
+        game_state = STATE_TITLE;
     }
 }
 
@@ -317,6 +328,7 @@ int main(void) {
 
         switch (game_state) {
         case STATE_TITLE:    state_title(pad_new); break;
+        case STATE_CREDITS:  state_credits(pad_new); break;
         case STATE_PLAYING:  state_playing(pad, pad_new); break;
         case STATE_WARP:     state_warp(); break;
         case STATE_ROOM:     state_room(pad, pad_new); break;

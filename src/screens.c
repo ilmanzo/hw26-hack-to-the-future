@@ -13,6 +13,8 @@
 
 #include "street.h"      // generated from assets/street.txt by tools/street.py
 
+#define CREDITS_COL        1
+#define CREDITS_ROW        3
 #define TILE_EMPTY         0x00   // font space: black
 #define RACE_TIME_CHARS    4      // "M:SS"
 #define TERMINALS_CHARS    3      // "N/M"
@@ -70,6 +72,9 @@ void title_screen_draw(void) {
 
     vram_adr(NTADR_A(8, 19));
     VRAM_TEXT("UP/DOWN: MOVE");
+
+    vram_adr(NTADR_A(8, 14));
+    VRAM_TEXT("SELECT: CREDITS");
 
     ppu_on_all();
 }
@@ -150,6 +155,45 @@ void result_card_draw(unsigned char clean, unsigned char hacked, unsigned char t
 static void put(unsigned char col, unsigned char row, const char *s) {
     vram_adr(NTADR_A(col, row));
     vram_write(s, strlen(s));
+}
+
+// One line per row; keep in step with the README's credits (the CC-BY 3.0 ones are a licence duty).
+static const char credits_text[] =
+    "CREDITS\n"
+    "\n"
+    "MUSIC BY SHIRU8BIT, CC-BY 3.0\n"
+    "DANGER STREETS, VOIDFILLER,\n"
+    "CAR CHASE (CONVERTED FOR NES)\n"
+    "\n"
+    "MUSIC BY PHILLIP MILLER, CC0\n"
+    "NES 19 UPBEAT, NES 11 SOFT\n"
+    "THEN LOUD, NES 07 JAZZ\n"
+    "\n"
+    "STREET: 8-BIT CITY TILE SET\n"
+    "BY GNUDIST, CC0\n"
+    "\n"
+    "ALL FROM OPENGAMEART.ORG\n"
+    "CC-BY 3.0: CREATIVECOMMONS.ORG/\n"
+    "LICENSES/BY/3.0";
+
+void credits_show(void) {
+    const char *p = credits_text;
+    unsigned char row = CREDITS_ROW, n;
+
+    gfx_screen_off();
+    gfx_wipe(0);
+    while (*p) {
+        n = strcspn(p, "\n");
+        if (n) {
+            vram_adr(NTADR_A(CREDITS_COL, row));
+            vram_write(p, n);
+        }
+        p += n;
+        if (*p) ++p;                     // the line break
+        ++row;
+    }
+    put(8, 25, "PRESS A OR START");
+    ppu_on_all();
 }
 
 void brief_show(unsigned char epoch, unsigned char room) {

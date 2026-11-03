@@ -10,6 +10,10 @@ void background_draw(unsigned int base_addr);
 // Turns rendering off, draws the title screen, turns rendering back on.
 void title_screen_draw(void);
 
+// The credits (music and street art authors and licences), a blank screen of text. Turns rendering off
+// and on again.
+void credits_show(void);
+
 // Queue the game-over text (GAME OVER, score, rank, PRESS A TO RESTART) over the sky through the
 // direct writes (turns rendering off and on again).
 void game_over_show(unsigned char finished);   // finished: TO BE CONTINUED instead of GAME OVER

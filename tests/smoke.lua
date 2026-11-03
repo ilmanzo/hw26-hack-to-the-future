@@ -68,6 +68,7 @@ local SPLIT_WATCH_FRAMES = 20
 local DUCK_FRAMES = 5                 -- B held: Geeko has ducked
 local STAND_FRAMES = 2                -- B released: Geeko has stood up
 local TAP_FRAMES = 1                  -- A tapped
+local CREDITS_FRAMES = 60            -- a key has switched between the title and the credits
 local SETTLE_FRAMES = 2               -- the game has reacted to a poked value
 local AIRBORNE_FRAMES = 5             -- after a jump starts, Geeko is in the air
 local SHADOW_FRAMES = 8               -- ... and the shadow is drawn
@@ -183,6 +184,26 @@ local function body()
   local blank = T.blank_glyphs()
   check(blank == "", "every character on the title screen has a glyph (blank: '" .. blank .. "')")
   T.shot("title")
+
+  -- The credits (SELECT on the title): every CC-BY 3.0 track of the README's credits is named, with the
+  -- licence; A leads back to the title.
+  check(T.on_screen("SELECT: CREDITS"), "the title announces the credits")
+  press({select = true}, TAP_FRAMES)
+  check(wait_until(function() return u8("game_state") == STATE.CREDITS end, CREDITS_FRAMES), "SELECT on the title shows the credits")
+  wait(REACT_FRAMES)
+  local readme = assert(io.open((os.getenv("ROOT") or ".") .. "/README.md")):read("a")
+  local by_count = 0
+  for title in readme:gmatch('"([^"]+)" by [^,\n]+, CC%-BY 3%.0') do
+    by_count = by_count + 1
+    check(T.on_screen(title:upper()), "the credits name the CC-BY track " .. title)
+  end
+  check(by_count > 0 and T.on_screen("CC-BY 3.0") and T.on_screen("CREATIVECOMMONS.ORG/") and T.on_screen("LICENSES/BY/3.0"), "the credits give the CC-BY 3.0 licence (" .. by_count .. " tracks in the README)")
+  check(T.blank_glyphs() == "", "every character of the credits has a glyph (blank: '" .. T.blank_glyphs() .. "')")
+  T.shot("credits")
+  wait(CREDITS_FRAMES)
+  check(u8("game_state") == STATE.CREDITS, "the credits wait for a key")
+  press({a = true}, TAP_FRAMES)
+  check(wait_until(function() return u8("game_state") == STATE.TITLE end, CREDITS_FRAMES) and T.on_screen("PRESS START OR A"), "A leads back to the title")
 
   check(start_game(), "Start begins the game")
   check(u8("mph") == tuning("MPH_START"), "starts at " .. tuning("MPH_START") .. " MPH")
