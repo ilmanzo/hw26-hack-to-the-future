@@ -7,8 +7,11 @@
 // everything below the HUD scrolls and the main loop never waits for it. tests/smoke.lua asserts
 // the scroll lands on scanline 23.
 
-// Static text. Rendering must be off. in_room: the second row shows the
-// terminals hacked instead of the speed (2: the boss room, "BOSS" and its hit points instead of "HACK").
+#define HUD_RACE   0    // the second row shows the speed
+#define HUD_ROOM   1    // ... the terminals hacked
+#define HUD_BOSS   2    // ... "BOSS" and its hit points instead of "HACK"
+
+// Static text. Rendering must be off. in_room: HUD_RACE, HUD_ROOM or HUD_BOSS.
 void hud_draw_static(unsigned char in_room);
 
 // 5 digits of v into buf (no terminator).

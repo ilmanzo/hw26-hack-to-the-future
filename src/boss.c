@@ -19,14 +19,41 @@
 #define HEAD_W        8
 #define EYE_COL       14
 #define EYE_ROW       14
+#define EYE_SIZE      4     // tiles, each way
+#define EYE_INNER     2     // the shutter or the open eye in the middle: 2x2 tiles
+#define PAL_EYE       2     // attribute palettes: the eye (red and orange), the rest of the head
+#define PAL_HEAD      3
 
 // Background tiles (tools/build_chr.py): the ring of the eye in four pieces (top row, bottom row, left and right middle),
 // the shutter and the open eye (2x2 each), the head's metal.
 #define TILE_EYE_RING   0xc2
+#define TILE_EYE_RING_BOTTOM  (TILE_EYE_RING + 4)
+#define TILE_EYE_RING_LEFT    (TILE_EYE_RING + 8)
+#define TILE_EYE_RING_RIGHT   (TILE_EYE_RING + 10)
 #define TILE_EYE_SHUT   0xce
 #define TILE_EYE_OPEN   0xd2
 #define TILE_HEAD       0xd6
 #define TILE_HEAD_TOP   0xd7
+// The tongue: it leaves the snout at these x offsets from Geeko (right, left), 1 px below his top; its hitbox is TONGUE_BOX_H
+// high, TONGUE_BOX_DY below his top. The tip is drawn while the lash is out, not in its first and last TONGUE_EDGE_FRAMES.
+#define SNOUT_RIGHT_DX  15
+#define SNOUT_LEFT_DX   1
+#define TONGUE_DY       1
+#define TONGUE_BOX_DY   2
+#define TONGUE_BOX_H    6
+#define TONGUE_EDGE_FRAMES 3
+#define TONGUE_ATTR     3                          // palette 3: red and orange
+#define TONGUE_ATTR_L   (TONGUE_ATTR | OAM_FLIP_H)
+#define DEATH_FLASH_SHIFT 2                        // the backdrop flashes every 4 frames while the boss dies
+
+// Which of the room's foes are on, by bit: 0-1 the flame jets, 3 the floor flames, 2 the drone (the order of the foes in
+// assets/rooms.txt, row by row: jet, jet, drone, flames).
+#define FOES_JETS          0x03
+#define FOES_JETS_FLAMES   0x0b
+#define FOES_ALL           0x0f
+#define BOSS_ONE_THIRD     (BOSS_HP / 3)
+#define BOSS_TWO_THIRDS    (2 * BOSS_HP / 3)
+
 // Sprite tiles: the middle of the tongue and its tip, drawn pointing right (attribute 3: red and orange).
 #define TILE_TONGUE     0x40
 #define TILE_TONGUE_TIP 0x41
@@ -42,19 +69,19 @@ static unsigned char dying;             // frames of the death flashes left
 static unsigned char dead;              // they are over
 
 static void backdrop(unsigned char white) {
-    pal_col(0, white ? C_WHITE : room_bg_palette[4][0]);
+    pal_col(0, white ? C_WHITE : room_bg_palette[BOSS_EPOCH][0]);
 }
 
 // The 2x2 tiles in the middle of the eye, through the VRAM buffer (rendering is on).
 static void eye_show(unsigned char first) {
-    char row[2];
+    char row[EYE_INNER];
 
     row[0] = first;
     row[1] = first + 1;
-    multi_vram_buffer_horz(row, 2, NTADR_A(EYE_COL + 1, EYE_ROW + 1));
+    multi_vram_buffer_horz(row, EYE_INNER, NTADR_A(EYE_COL + 1, EYE_ROW + 1));
     row[0] = first + 2;
     row[1] = first + 3;
-    multi_vram_buffer_horz(row, 2, NTADR_A(EYE_COL + 1, EYE_ROW + 2));
+    multi_vram_buffer_horz(row, EYE_INNER, NTADR_A(EYE_COL + 1, EYE_ROW + 2));
 }
 
 void boss_load(void) {
@@ -69,14 +96,14 @@ void boss_load(void) {
     }
     for (r = HEAD_ROW0; r <= HEAD_ROW1; r += 2) {
         for (c = HEAD_COL; c < HEAD_COL + HEAD_W; c += 2) {
-            gfx_attr_set(c, r, (r >= EYE_ROW && r < EYE_ROW + 4 && c >= EYE_COL && c < EYE_COL + 4) ? 2 : 3);
+            gfx_attr_set(c, r, (r >= EYE_ROW && r < EYE_ROW + EYE_SIZE && c >= EYE_COL && c < EYE_COL + EYE_SIZE) ? PAL_EYE : PAL_HEAD);
         }
     }
-    gfx_block(EYE_COL, EYE_ROW, TILE_EYE_RING, 4, 1);
-    gfx_block(EYE_COL, EYE_ROW + 3, TILE_EYE_RING + 4, 4, 1);
-    gfx_block(EYE_COL, EYE_ROW + 1, TILE_EYE_RING + 8, 1, 2);
-    gfx_block(EYE_COL + 3, EYE_ROW + 1, TILE_EYE_RING + 10, 1, 2);
-    gfx_block(EYE_COL + 1, EYE_ROW + 1, TILE_EYE_SHUT, 2, 2);
+    gfx_block(EYE_COL, EYE_ROW, TILE_EYE_RING, EYE_SIZE, 1);
+    gfx_block(EYE_COL, EYE_ROW + EYE_SIZE - 1, TILE_EYE_RING_BOTTOM, EYE_SIZE, 1);
+    gfx_block(EYE_COL, EYE_ROW + 1, TILE_EYE_RING_LEFT, 1, EYE_INNER);
+    gfx_block(EYE_COL + EYE_SIZE - 1, EYE_ROW + 1, TILE_EYE_RING_RIGHT, 1, EYE_INNER);
+    gfx_block(EYE_COL + 1, EYE_ROW + 1, TILE_EYE_SHUT, EYE_INNER, EYE_INNER);
 }
 
 void boss_shield_down(void) {
@@ -87,10 +114,11 @@ void boss_shield_down(void) {
 
 // Does the lash reach the eye? The lash is a strip TONGUE_REACH wide in front of the snout, a few px thick.
 static unsigned char lash_hits_eye(void) {
-    int x0 = hero_facing_left() ? (int)hero_x() + 1 - TONGUE_REACH : (int)hero_x() + 15;
-    unsigned char y0 = hero_y() + 2;
+    int x0 = hero_facing_left() ? (int)hero_x() + SNOUT_LEFT_DX - TONGUE_REACH : (int)hero_x() + SNOUT_RIGHT_DX;
+    unsigned char y0 = hero_y() + TONGUE_BOX_DY;
 
-    return x0 < (EYE_COL + 4) * 8 && x0 + TONGUE_REACH > EYE_COL * 8 && y0 < (EYE_ROW + 4) * 8 && y0 + 6 > EYE_ROW * 8;
+    return x0 < (EYE_COL + EYE_SIZE) * TILE_PX && x0 + TONGUE_REACH > EYE_COL * TILE_PX &&
+           y0 < (EYE_ROW + EYE_SIZE) * TILE_PX && y0 + TONGUE_BOX_H > EYE_ROW * TILE_PX;
 }
 
 static void shut_eye(void) {
@@ -107,7 +135,7 @@ unsigned char boss_update(unsigned char pad_new, unsigned char at_terminal) {
             dead = 1;
             backdrop(0);
         } else {
-            backdrop((dying >> 2) & 1);
+            backdrop((dying >> DEATH_FLASH_SHIFT) & 1);
         }
     }
     if (tongue) --tongue;
@@ -149,19 +177,19 @@ unsigned char boss_update(unsigned char pad_new, unsigned char at_terminal) {
 
 void boss_draw(unsigned char hacking) {
     unsigned char p = TONGUE_FRAMES - tongue;       // 0 .. TONGUE_FRAMES - 1 while it lasts
-    unsigned char left = hero_facing_left(), tip = p >= 3 && p < TONGUE_FRAMES - 3;
-    unsigned char y = hero_y() + 1 - hero_lift(hacking);
-    int x = left ? (int)hero_x() + 1 - 8 : (int)hero_x() + 15;
+    unsigned char left = hero_facing_left(), tip = p >= TONGUE_EDGE_FRAMES && p < TONGUE_FRAMES - TONGUE_EDGE_FRAMES;
+    unsigned char y = hero_y() + TONGUE_DY - hero_lift(hacking);
+    int x = left ? (int)hero_x() + SNOUT_LEFT_DX - TILE_PX : (int)hero_x() + SNOUT_RIGHT_DX;
 
     if (!tongue || geeko_hidden()) return;          // it blinks out with him after a hit
-    if (x >= 0 && x < 248) oam_spr(x, y, TILE_TONGUE, left ? 0x43 : 3);
-    x += left ? -8 : 8;
-    if (tip && x >= 0 && x < 248) oam_spr(x, y, TILE_TONGUE_TIP, left ? 0x43 : 3);
+    if (x >= 0 && x < SCREEN_W - TILE_PX) oam_spr(x, y, TILE_TONGUE, left ? TONGUE_ATTR_L : TONGUE_ATTR);
+    x += left ? -TILE_PX : TILE_PX;
+    if (tip && x >= 0 && x < SCREEN_W - TILE_PX) oam_spr(x, y, TILE_TONGUE_TIP, left ? TONGUE_ATTR_L : TONGUE_ATTR);
 }
 
 unsigned char boss_foes(void) {
     if (!hp) return 0;
-    return hp > 2 * BOSS_HP / 3 ? 0x03 : hp > BOSS_HP / 3 ? 0x0b : 0x0f;   // two flame jets; + the floor flames; + the drone
+    return hp > BOSS_TWO_THIRDS ? FOES_JETS : hp > BOSS_ONE_THIRD ? FOES_JETS_FLAMES : FOES_ALL;
 }
 
 unsigned char boss_hp(void) { return hp; }

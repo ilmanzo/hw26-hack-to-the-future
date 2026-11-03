@@ -33,6 +33,9 @@ struct Geeko {
 #define GEEKO_CROUCH_Y   6
 #define GEEKO_CROUCH_H   10
 
+#define GEEKO_BLINK_SHIFT      2   // blinks out for 4 frames, back for 4, while invulnerable
+#define GEEKO_BOB_PHASE_SHIFT  2   // the bob's 256 phases pass in 64 frames
+
 // Jump if standing and A or Up was pressed this frame (plays the jump sound). Returns 1 if it did.
 unsigned char geeko_jump(struct Geeko *g, unsigned char pad_new);
 

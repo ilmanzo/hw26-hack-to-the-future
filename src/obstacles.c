@@ -1,6 +1,7 @@
 #include <neslib.h>
 #include <nesdoug.h>
 
+#include "game.h"
 #include "obstacles.h"
 #include "player.h"
 #include "progress.h"
@@ -12,6 +13,18 @@
 #define OBS_BUG            0
 #define OBS_CONE           1
 #define OBS_DRONE          2
+#define OBS_TYPES          3
+
+// Hitbox of an obstacle inside its 16x16 sprite; the drone's box (y+2..y+12) hits a standing Geeko, not a ducking one.
+#define OBS_BOX_X          2
+#define OBS_BOX_Y          2
+#define OBS_BOX_W          12
+#define OBS_BOX_H          14
+#define OBS_DRONE_BOX_H    10
+#define OBS_STAND_PX       1      // ground things stand this far above their lane
+#define OBS_SPAWN_X        (SCREEN_W - SPRITE_PX)   // enters at the right edge
+#define BUG_HALF_CYCLE     (BUG_CYCLE_FRAMES / 2)
+#define BUG_HOP_NORM       (BUG_HALF_CYCLE * BUG_HALF_CYCLE / 4)   // t * (half - t) is this at the top of the hop
 
 // First four fields must stay x, y, width, height: this struct is passed to nesdoug's
 // check_collision() through struct Box (see game.h).
@@ -34,7 +47,7 @@ static unsigned char spawn_timer = 0;   // frames until the next spawn
 void obstacles_reset(void) {
     unsigned char i;
 
-    spawn_timer = 40;
+    spawn_timer = OBS_FIRST_SPAWN_FRAMES;
     for (i = 0; i < MAX_OBSTACLES; ++i) {
         obstacles[i].active = 0;
     }
@@ -44,20 +57,20 @@ void obstacles_reset(void) {
 // only ever rises from there (its box must clear the crouched hitbox: lane + 6), the bug hops (64-frame
 // cycle: on the ground for 32 frames, then a parabola BUG_HOP_PX high).
 static void place(struct Obstacle *o) {
-    o->y = o->lane - 1;
+    o->y = o->lane - OBS_STAND_PX;
     if (o->type == OBS_DRONE) {
-        o->y = o->lane - 8 - tri_wave((unsigned char)(o->phase << 1), DRONE_BOB_PX);
+        o->y = o->lane - DRONE_LIFT_PX - tri_wave((unsigned char)(o->phase << 1), DRONE_BOB_PX);
     } else if (o->type == OBS_BUG) {
-        unsigned char t = o->phase & 63;
-        if (t >= 32) {
-            t -= 32;
-            o->y -= (unsigned int)t * (32 - t) * BUG_HOP_PX >> 8;
+        unsigned char t = o->phase & (BUG_CYCLE_FRAMES - 1);
+        if (t >= BUG_HALF_CYCLE) {
+            t -= BUG_HALF_CYCLE;
+            o->y -= (unsigned int)t * (BUG_HALF_CYCLE - t) * BUG_HOP_PX / BUG_HOP_NORM;
         }
     }
 }
 
 static void spawn(struct Obstacle *o) {
-    unsigned char r = rand8() % 3;
+    unsigned char r = rand8() % OBS_TYPES;
     int lane = (int)player_lane() + (int)(rand8() % (2 * LANE_AIM + 1)) - LANE_AIM;
 
     if (lane < LANE_TOP_Y) lane = LANE_TOP_Y;
@@ -66,17 +79,17 @@ static void spawn(struct Obstacle *o) {
     o->active = 1;
     o->hit = 0;
     o->scored = 0;
-    o->x = 240;
+    o->x = OBS_SPAWN_X;
     o->type = r;
-    o->width = 12;
+    o->width = OBS_BOX_W;
     o->lane = lane;
     o->phase = rand8();
-    o->height = (r == OBS_DRONE) ? 10 : 14;     // the drone's box y+2..y+12 hits a standing Geeko, not a ducking one
+    o->height = (r == OBS_DRONE) ? OBS_DRONE_BOX_H : OBS_BOX_H;
     place(o);
 
     // Random gap to next spawn
-    spawn_timer = 50 + (rand8() % 40) - (speed_px * 4);
-    if (spawn_timer < 35) spawn_timer = 35;
+    spawn_timer = OBS_GAP_BASE_FRAMES + (rand8() % OBS_GAP_SPREAD) - (speed_px * OBS_GAP_PER_SPEED);
+    if (spawn_timer < OBS_GAP_MIN_FRAMES) spawn_timer = OBS_GAP_MIN_FRAMES;
 }
 
 void obstacles_update(void) {
@@ -106,7 +119,7 @@ void obstacles_update(void) {
             ++obstacles[i].phase;
             place(&obstacles[i]);
             // Passed Geeko (right edge left of Geeko's x): a dodge unless it hit.
-            if (obstacles[i].active && !obstacles[i].scored && obstacles[i].x + 16 < GEEKO_X) {
+            if (obstacles[i].active && !obstacles[i].scored && obstacles[i].x + SPRITE_PX < GEEKO_X) {
                 obstacles[i].scored = 1;
                 if (!obstacles[i].hit) progress_dodge();
             }
@@ -120,8 +133,8 @@ unsigned char obstacles_hit(const struct Box *box) {
     for (i = 0; i < MAX_OBSTACLES; ++i) {
         if (obstacles[i].active) {
             struct Box obox;
-            obox.x = obstacles[i].x + 2;
-            obox.y = obstacles[i].y + 2;
+            obox.x = obstacles[i].x + OBS_BOX_X;
+            obox.y = obstacles[i].y + OBS_BOX_Y;
             obox.width = obstacles[i].width;
             obox.height = obstacles[i].height;
 

@@ -40,7 +40,7 @@ void map_show(unsigned char epoch) {
     gfx_wipe(3);                         // the HUD rows stay
 
     vram_adr(NTADR_A(12, 5));
-    vram_write("TIME MAP", 8);
+    VRAM_TEXT("TIME MAP");
 
     for (i = 0; i < NODES; ++i) {
         unsigned char col = node_col[i];
@@ -51,26 +51,26 @@ void map_show(unsigned char epoch) {
         gfx_block(col, NODE_ROW, node_tile(i, epoch), 2, 2);
         gfx_attr_set(col, NODE_ROW, i == NODES - 1 ? 2 : 1);
         vram_adr(NTADR_A(col - 1, NODE_ROW + 3));
-        vram_write(years[i], 4);
+        vram_write(years[i], sizeof years[i]);
     }
 
     vram_adr(NTADR_A(11, 17));
-    vram_write("NEXT STOP", 9);
+    VRAM_TEXT("NEXT STOP");
     vram_adr(NTADR_A(8, 19));
-    vram_write(names[epoch], 15);
+    vram_write(names[epoch], sizeof names[epoch]);
     vram_adr(NTADR_A(10, 24));
-    vram_write("PRESS A TO GO", 13);
+    VRAM_TEXT("PRESS A TO GO");
 #if DEV_LEVEL_SELECT
     vram_adr(NTADR_A(4, 26));
-    vram_write("LEFT/RIGHT: PICK A LEVEL", 24);
+    VRAM_TEXT("LEFT/RIGHT: PICK A LEVEL");
     vram_adr(NTADR_A(5, 27));
-    vram_write("A: RACE    SELECT: ROOM", 22);
+    VRAM_TEXT("A: RACE    SELECT: ROOM");
 #endif
     shown = epoch;
 
     gfx_attr_flush();
 
-    hud_draw_static(0);
+    hud_draw_static(HUD_RACE);
     ppu_on_all();
 }
 
@@ -87,7 +87,7 @@ void map_select(unsigned char epoch) {
             multi_vram_buffer_horz(tiles, 2, NTADR_A(node_col[i], NODE_ROW + y));
         }
     }
-    multi_vram_buffer_horz(names[epoch], 15, NTADR_A(8, 19));
+    multi_vram_buffer_horz(names[epoch], sizeof names[epoch], NTADR_A(8, 19));
     shown = epoch;
 }
 

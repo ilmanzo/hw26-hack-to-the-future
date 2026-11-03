@@ -43,6 +43,15 @@
 
 // Foes that move up and down (px). The race drone only ever rises above its flying line: lower, it would
 // hit a ducking Geeko (its box must clear the crouched hitbox, see obstacles.c).
+#define SPEED_BASE_PX        2      // race: px per frame the road scrolls at the start ...
+#define MPH_PER_SPEED_PX     25     // ... plus 1 px per frame for every this many MPH
+#define OBS_FIRST_SPAWN_FRAMES 40   // the first obstacle comes this long after the race starts
+#define OBS_GAP_BASE_FRAMES  50     // frames to the next obstacle: this, + a random 0..OBS_GAP_SPREAD-1 ...
+#define OBS_GAP_SPREAD       40
+#define OBS_GAP_PER_SPEED    4      // ... minus this per px of speed ...
+#define OBS_GAP_MIN_FRAMES   35     // ... never below this
+#define DRONE_LIFT_PX        8      // race drone: flies this far above its lane (its box must clear the crouched hitbox)
+#define BUG_CYCLE_FRAMES     64     // race bug: on the ground for the first half of this, then a hop
 #define DRONE_BOB_PX         12     // race drone: rises this far and back (a 128-frame cycle)
 #define BUG_HOP_PX           24     // race bug: hops this high, in the second half of every 64 frames
 #define ROOM_DRONE_BOB_PX    8      // room drone: rises this far above its patrol row and back

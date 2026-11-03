@@ -13,6 +13,17 @@
 #include "room.h"
 #include "sprites.h"
 
+// The two flames of the fire trail, behind the board (rows 10-15 of the sprite): x and y from Geeko; the far one flickers.
+#define FIRE_TRAIL_DX      12
+#define FIRE_TRAIL_DY      7
+#define FIRE_TRAIL2_DX     20
+#define FIRE_TRAIL2_DY     8
+#define FIRE_FLICKER_BIT   2
+
+// The hit shake takes the four corners in turn: bit 0 of the invulnerability counter shakes x, bit 1 y.
+#define SHAKE_X_BIT        1
+#define SHAKE_Y_BIT        2
+
 static unsigned char fire_trail_frame = 0;
 
 // 88 MPH fire trail behind the hoverboard; the second flame flickers.
@@ -20,9 +31,9 @@ static void fire_trail_draw(void) {
     unsigned char py = player_y() - player_lift();      // the trail follows the board
 
     ++fire_trail_frame;
-    oam_meta_spr(GEEKO_X - 12, py + 7, SprFireTrail);
-    if (fire_trail_frame & 2) {
-        oam_meta_spr(GEEKO_X - 20, py + 8, SprFireTrail);
+    oam_meta_spr(GEEKO_X - FIRE_TRAIL_DX, py + FIRE_TRAIL_DY, SprFireTrail);
+    if (fire_trail_frame & FIRE_FLICKER_BIT) {
+        oam_meta_spr(GEEKO_X - FIRE_TRAIL2_DX, py + FIRE_TRAIL2_DY, SprFireTrail);
     }
 }
 
@@ -55,21 +66,21 @@ void render_shake_update(unsigned char active) {
     unsigned char left = invuln > INVULN_FRAMES - SHAKE_FRAMES ? invuln - (INVULN_FRAMES - SHAKE_FRAMES) : 0;
     unsigned char amount = active ? (left * SHAKE_PX + SHAKE_FRAMES - 1) / SHAKE_FRAMES : 0;   // SHAKE_PX .. 1, 0 when over
 
-    shake_x = (invuln & 1) ? amount : 0;      // the four corners in turn: 0/0, x, y, x+y
-    shake_y = (invuln & 2) ? amount : 0;
+    shake_x = (invuln & SHAKE_X_BIT) ? amount : 0;      // the four corners in turn: 0/0, x, y, x+y
+    shake_y = (invuln & SHAKE_Y_BIT) ? amount : 0;
 }
 
-extern unsigned char OAM_BUF[256];            // neslib's sprite buffer: y, tile, attributes, x per sprite
+extern unsigned char OAM_BUF[OAM_SPRITES * OAM_ENTRY_BYTES];   // neslib's sprite buffer
 
 void render_shake_sprites(void) {
     unsigned char i;
 
     if (!shake_x && !shake_y) return;
-    for (i = 0; i < 64; ++i) {                // the background moved left and up: so do the sprites (not off the edge)
-        unsigned char *s = OAM_BUF + i * 4;
-        if (s[0] < 240 && s[0] >= shake_y && s[3] >= shake_x) {
-            s[0] -= shake_y;
-            s[3] -= shake_x;
+    for (i = 0; i < OAM_SPRITES; ++i) {       // the background moved left and up: so do the sprites (not off the edge)
+        unsigned char *s = OAM_BUF + i * OAM_ENTRY_BYTES;
+        if (s[OAM_Y] < OAM_Y_HIDDEN && s[OAM_Y] >= shake_y && s[OAM_X] >= shake_x) {
+            s[OAM_Y] -= shake_y;
+            s[OAM_X] -= shake_x;
         }
     }
 }

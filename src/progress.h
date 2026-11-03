@@ -40,7 +40,8 @@ unsigned char clock_tick(void);        // one frame (race or room): the clock an
 // Call once when the run ends: updates the hi-score.
 void progress_game_over(void);
 
-const char *rank_name(void);      // 13 characters, padded, from the score
+#define RANK_NAME_LEN 13
+const char *rank_name(void);      // RANK_NAME_LEN characters, padded, from the score
 const char *year_text(void);      // 4 characters, from year_idx
 unsigned int year_value(unsigned char idx);   // 1985, 1990, 2000, 2010, 2020
 

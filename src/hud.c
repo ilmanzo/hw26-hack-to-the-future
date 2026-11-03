@@ -3,9 +3,11 @@
 #include <mapper.h>
 
 #include "game.h"
+#include "gfx.h"
 #include "hud.h"
 #include "progress.h"
 
+#define YEAR_DIGITS        4
 #define HUD_IRQ_COUNT      22     // MMC3 scanline count: the handler's writes land on scanline 23
 
 // What the screen shows now, so hud_update() only writes changes (0xff: unknown, write it).
@@ -44,18 +46,18 @@ void hud_draw_static(unsigned char in_room) {
     // Stationary HUD in nametable rows 1 and 2. Digit columns used by hud_update():
     // clock 6-10, year 18-21, multiplier 25; speed 5-6 or hacked 6 / total 8, score 16-20, hi 25-29.
     vram_adr(NTADR_A(1, 1));
-    vram_write("TIME ", 5);
-    vram_write(clock, 5);
-    vram_write("  YEAR ", 7);
-    vram_write(year, 4);
-    vram_write("  X1", 4);
+    VRAM_TEXT("TIME ");
+    vram_write(clock, sizeof clock);
+    VRAM_TEXT("  YEAR ");
+    vram_write(year, YEAR_DIGITS);
+    VRAM_TEXT("  X1");
 
     vram_adr(NTADR_A(1, 2));
     if (in_room) {
-        vram_write(in_room > 1 ? "BOSS" : "HACK", 4);
-        vram_write(" 0/0   SCR:00000 HI:00000", 25);
+        vram_write(in_room == HUD_BOSS ? "BOSS" : "HACK", sizeof("BOSS") - 1);   // both are 4 characters
+        VRAM_TEXT(" 0/0   SCR:00000 HI:00000");
     } else {
-        vram_write("SPD:20MPH  SCR:00000 HI:00000", 29);
+        VRAM_TEXT("SPD:20MPH  SCR:00000 HI:00000");
     }
 
     last_secs = last_score = last_hi = 0xffff;
@@ -74,13 +76,13 @@ void hud_update(unsigned char in_room, unsigned char hacked, unsigned char total
     if (secs != last_secs) {
         last_secs = secs;
         clock_to_str(secs, buf_time);
-        multi_vram_buffer_horz(buf_time, 5, NTADR_A(6, 1));
+        multi_vram_buffer_horz(buf_time, sizeof buf_time, NTADR_A(6, 1));
     }
 
     if (mult != last_mult) {
         last_mult = mult;
         buf_one[0] = '0' + mult;
-        multi_vram_buffer_horz(buf_one, 1, NTADR_A(25, 1));
+        multi_vram_buffer_horz(buf_one, sizeof buf_one, NTADR_A(25, 1));
     }
 
     if (a != last_a || total != last_total) {
@@ -89,25 +91,25 @@ void hud_update(unsigned char in_room, unsigned char hacked, unsigned char total
         if (in_room) {
             buf_two[0] = '0' + hacked;
             buf_two[1] = '/';
-            multi_vram_buffer_horz(buf_two, 2, NTADR_A(6, 2));
+            multi_vram_buffer_horz(buf_two, sizeof buf_two, NTADR_A(6, 2));
             buf_one[0] = '0' + total;
-            multi_vram_buffer_horz(buf_one, 1, NTADR_A(8, 2));
+            multi_vram_buffer_horz(buf_one, sizeof buf_one, NTADR_A(8, 2));
         } else {
             num_to_str2(mph, buf_two);
-            multi_vram_buffer_horz(buf_two, 2, NTADR_A(5, 2));
+            multi_vram_buffer_horz(buf_two, sizeof buf_two, NTADR_A(5, 2));
         }
     }
 
     if (score != last_score) {
         last_score = score;
         hud_num5(score, buf_num);
-        multi_vram_buffer_horz(buf_num, 5, NTADR_A(16, 2));
+        multi_vram_buffer_horz(buf_num, sizeof buf_num, NTADR_A(16, 2));
     }
 
     if (hi_score != last_hi) {
         last_hi = hi_score;
         hud_num5(hi_score, buf_num);
-        multi_vram_buffer_horz(buf_num, 5, NTADR_A(25, 2));
+        multi_vram_buffer_horz(buf_num, sizeof buf_num, NTADR_A(25, 2));
     }
 }
 
@@ -141,10 +143,10 @@ void hud_scroll(unsigned char scrolling, unsigned char shake_x, unsigned char sh
 }
 
 void hud_year_show(unsigned int year) {
-    static char buf[4];
+    static char buf[YEAR_DIGITS];
     buf[0] = '0' + (year / 1000) % 10;
     buf[1] = '0' + (year / 100) % 10;
     buf[2] = '0' + (year / 10) % 10;
     buf[3] = '0' + year % 10;
-    multi_vram_buffer_horz(buf, 4, NTADR_A(18, 1));
+    multi_vram_buffer_horz(buf, sizeof buf, NTADR_A(18, 1));
 }

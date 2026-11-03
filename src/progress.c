@@ -1,15 +1,18 @@
+#include "game.h"
 #include "progress.h"
 #include "sfx.h"
 #include "tuning.h"
 
+#define SCORE_MAX 0xffff    // the score stops here instead of wrapping
+
 unsigned int  scroll_x = 0;
-unsigned char speed_px = 2;
+unsigned char speed_px = SPEED_BASE_PX;
 unsigned char mph = MPH_START;
 unsigned int  score = 0;
 unsigned int  hi_score = 0;
 unsigned int  dodges = 0;
 unsigned char mult = 1;
-unsigned int  time_left = GAME_TIME_S * 60u;
+unsigned int  time_left = GAME_TIME_S * FRAMES_PER_S;
 unsigned char invuln = 0;
 unsigned char epoch = 0;
 unsigned char year_idx = 0;
@@ -28,13 +31,13 @@ static unsigned char streak = 0;      // obstacles passed in a row
 #endif
 
 static void speed_update(void) {
-    speed_px = 2 + mph / 25;
+    speed_px = SPEED_BASE_PX + mph / MPH_PER_SPEED_PX;
 }
 
 void progress_reset(void) {
     score = 0;
     dodges = 0;
-    time_left = GAME_TIME_S * 60u;
+    time_left = GAME_TIME_S * FRAMES_PER_S;
     epoch = 0;
     year_idx = 0;
     race_start();
@@ -102,16 +105,16 @@ void progress_dodge(void) {
 }
 
 void score_add(unsigned int points) {
-    score = (unsigned int)(score + points) < score ? 0xffff : score + points;
+    score = (unsigned int)(score + points) < score ? SCORE_MAX : score + points;
 }
 
 void clock_add(unsigned char seconds) {
-    time_left += seconds * 60u;
-    if (time_left > TIME_MAX_S * 60u) time_left = TIME_MAX_S * 60u;
+    time_left += seconds * FRAMES_PER_S;
+    if (time_left > TIME_MAX_S * FRAMES_PER_S) time_left = TIME_MAX_S * FRAMES_PER_S;
 }
 
 void clock_sub(unsigned char seconds) {
-    unsigned int d = seconds * 60u;
+    unsigned int d = seconds * FRAMES_PER_S;
     time_left = time_left > d ? time_left - d : 0;
 }
 

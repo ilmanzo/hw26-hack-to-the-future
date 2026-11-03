@@ -1,9 +1,16 @@
 #include <neslib.h>
 #include <nesdoug.h>
 
+#include "game.h"
 #include "gfx.h"
 
-static unsigned char attr[64];    // the attribute table of nametable A: one byte per 4x4 tiles
+#define ATTR_COLS          8    // attribute bytes per row of the table
+#define ATTR_BLOCK_SHIFT   2    // a byte covers 4x4 tiles
+#define ATTR_BOTTOM_SHIFT  4    // bit of the bottom half of the byte (the top half is at 0) ...
+#define ATTR_RIGHT_SHIFT   2    // ... and of the right half of each
+#define ATTR_PAL_MASK      3
+
+static unsigned char attr[ATTR_BYTES];    // the attribute table of nametable A
 
 void gfx_screen_off(void) {
     ppu_off();
@@ -14,8 +21,8 @@ void gfx_wipe(unsigned char first_row) {
     unsigned char i;
 
     vram_adr(NTADR_A(0, first_row));
-    vram_fill(0, (30 - first_row) * 32);
-    for (i = 0; i < 64; ++i) attr[i] = 0;
+    vram_fill(0, (NT_ROWS - first_row) * NT_COLS);
+    for (i = 0; i < ATTR_BYTES; ++i) attr[i] = 0;
     gfx_attr_flush();
 }
 
@@ -29,13 +36,13 @@ void gfx_block(unsigned char col, unsigned char row, unsigned char first, unsign
 }
 
 void gfx_attr_set(unsigned char col, unsigned char row, unsigned char pal) {
-    unsigned char i = (row >> 2) * 8 + (col >> 2);
-    unsigned char shift = ((row >> 1) & 1) * 4 + ((col >> 1) & 1) * 2;
+    unsigned char i = (row >> ATTR_BLOCK_SHIFT) * ATTR_COLS + (col >> ATTR_BLOCK_SHIFT);
+    unsigned char shift = ((row >> 1) & 1) * ATTR_BOTTOM_SHIFT + ((col >> 1) & 1) * ATTR_RIGHT_SHIFT;
 
-    attr[i] = (attr[i] & ~(3 << shift)) | (pal << shift);
+    attr[i] = (attr[i] & ~(ATTR_PAL_MASK << shift)) | (pal << shift);
 }
 
 void gfx_attr_flush(void) {
-    vram_adr(0x23c0);
-    vram_write(attr, 64);
+    vram_adr(ATTR_TABLE_A);
+    vram_write(attr, ATTR_BYTES);
 }

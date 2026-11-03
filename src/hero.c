@@ -11,6 +11,7 @@
 #define H_HURT_VX   0x200
 #define H_HURT_VY   0x300
 #define H_HURT_FRAMES 10
+#define HERO_X_MAX  (SCREEN_W - SPRITE_PX)   // the rightmost x: the sprite stays on the screen
 
 static struct Geeko hero;
 static unsigned char hurt_timer;   // knocked back: D-pad ignored
@@ -18,8 +19,8 @@ static unsigned char bob_timer;    // frames, for the hover bob
 
 static unsigned char solid_column(unsigned char px, unsigned char top, unsigned char bottom) {
     unsigned char ty;
-    for (ty = top >> 3; ty <= bottom >> 3; ++ty) {
-        if (room_solid(px, ty << 3)) return 1;
+    for (ty = top >> TILE_SHIFT; ty <= bottom >> TILE_SHIFT; ++ty) {
+        if (room_solid(px, ty << TILE_SHIFT)) return 1;
     }
     return 0;
 }
@@ -29,8 +30,8 @@ static unsigned char solid_row(unsigned char left, unsigned char right, unsigned
 }
 
 void hero_reset(unsigned char row, unsigned char col) {
-    hero.x = (unsigned int)col * 8 << 8;
-    hero.y = (unsigned int)(row * 8 - 16) << 8;
+    hero.x = (unsigned int)col * TILE_PX << 8;
+    hero.y = (unsigned int)(row * TILE_PX - SPRITE_PX) << 8;
     hero.vx = hero.vy = 0;
     hero.facing_left = 0;
     hero.grounded = 1;
@@ -44,16 +45,16 @@ static void move_x(void) {
     unsigned char bottom = top + GEEKO_BOX_H - 1;
 
     if (hero.vx > 0) {
-        if (px > 240) { px = 240; hero.vx = 0; nx = (unsigned int)px << 8; }
+        if (px > HERO_X_MAX) { px = HERO_X_MAX; hero.vx = 0; nx = (unsigned int)px << 8; }
         else if (solid_column(px + GEEKO_BOX_X + GEEKO_BOX_W - 1, top, bottom)) {
-            px = ((px + GEEKO_BOX_X + GEEKO_BOX_W - 1) & 0xf8) - (GEEKO_BOX_X + GEEKO_BOX_W);
+            px = ((px + GEEKO_BOX_X + GEEKO_BOX_W - 1) & TILE_MASK) - (GEEKO_BOX_X + GEEKO_BOX_W);
             nx = (unsigned int)px << 8;
             hero.vx = 0;
         }
     } else if (hero.vx < 0) {
-        if (px > 240) { px = 0; hero.vx = 0; nx = 0; }   // wrapped below 0
+        if (px > HERO_X_MAX) { px = 0; hero.vx = 0; nx = 0; }   // wrapped below 0
         else if (solid_column(px + GEEKO_BOX_X, top, bottom)) {
-            px = (((px + GEEKO_BOX_X) & 0xf8) + 8) - GEEKO_BOX_X;
+            px = (((px + GEEKO_BOX_X) & TILE_MASK) + TILE_PX) - GEEKO_BOX_X;
             nx = (unsigned int)px << 8;
             hero.vx = 0;
         }
@@ -69,13 +70,13 @@ static void move_y(void) {
 
     if (hero.vy > 0) {
         if (solid_row(left, right, py + GEEKO_BOX_Y + GEEKO_BOX_H - 1)) {
-            py = ((py + GEEKO_BOX_Y + GEEKO_BOX_H - 1) & 0xf8) - 16;
+            py = ((py + GEEKO_BOX_Y + GEEKO_BOX_H - 1) & TILE_MASK) - SPRITE_PX;
             ny = (unsigned int)py << 8;
             hero.vy = 0;
         }
     } else if (hero.vy < 0) {
         if (solid_row(left, right, py + GEEKO_BOX_Y)) {
-            py = (((py + GEEKO_BOX_Y) & 0xf8) + 8) - GEEKO_BOX_Y;
+            py = (((py + GEEKO_BOX_Y) & TILE_MASK) + TILE_PX) - GEEKO_BOX_Y;
             ny = (unsigned int)py << 8;
             hero.vy = 0;
         }
@@ -107,12 +108,12 @@ void hero_update(unsigned char pad, unsigned char pad_new, unsigned char hacking
     // Standing on something? (a pixel row below the feet)
     left = (hero.x >> 8) + GEEKO_BOX_X;
     right = left + GEEKO_BOX_W - 1;
-    hero.grounded = hero.vy >= 0 && solid_row(left, right, (hero.y >> 8) + 16);
+    hero.grounded = hero.vy >= 0 && solid_row(left, right, (hero.y >> 8) + SPRITE_PX);
 }
 
 void hero_knock(unsigned char foe_x) {
     hurt_timer = H_HURT_FRAMES;
-    hero.vx = (hero.x >> 8) + 8 < foe_x ? -H_HURT_VX : H_HURT_VX;
+    hero.vx = (hero.x >> 8) + SPRITE_PX / 2 < foe_x ? -H_HURT_VX : H_HURT_VX;
     hero.vy = -H_HURT_VY;
     hero.grounded = 0;
 }

@@ -59,11 +59,11 @@ void geeko_box(const struct Geeko *g, unsigned char crouched, struct Box *box) {
 }
 
 unsigned char geeko_hidden(void) {
-    return invuln && ((invuln >> 2) & 1);
+    return invuln && ((invuln >> GEEKO_BLINK_SHIFT) & 1);
 }
 
 unsigned char geeko_bob(unsigned char tick) {
-    return tri_wave((unsigned char)(tick << 2), GEEKO_BOB_PX + 1);
+    return tri_wave((unsigned char)(tick << GEEKO_BOB_PHASE_SHIFT), GEEKO_BOB_PX + 1);
 }
 
 void geeko_draw(const struct Geeko *g, unsigned char crouched, unsigned char lift) {

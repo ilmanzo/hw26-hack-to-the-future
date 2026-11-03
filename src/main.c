@@ -17,6 +17,7 @@
 #include <nesdoug.h>
 #include <mapper.h>
 
+#include "game.h"
 #include "gfx.h"
 #include "hero.h"
 #include "hud.h"
@@ -47,6 +48,13 @@
 #define SCENE_BLANK        2   // none: cards, the ending
 
 #define WARP_FLASH_FRAMES  30   // brightening; then as long again (plus a bit) to fade back
+#define WARP_FADE_STEP_FRAMES 8  // neslib brightness steps (BRIGHT_NORMAL 4 .. BRIGHT_MAX 8) change this often
+#define WARP_FADE_OUT_FRAMES 32  // the fade back lasts this long
+#define WARP_YEAR_STEP_MASK 3    // the HUD year rolls every 4 frames
+#define BRIGHT_NORMAL      4     // neslib pal_bright(): 4 is the palette as defined, 8 white
+#define BRIGHT_MAX         8
+#define MAP_TIMER_MAX      255   // the map's frame counter stops here
+#define CHR_BANK_REGS      6     // the MMC3's CHR bank registers 0-5
 
 // ROM image: 64 KB of PRG (the MMC3 linker script needs more than 32), one 8 KB tileset.
 MAPPER_PRG_ROM_KB(64);
@@ -71,7 +79,7 @@ static void race_begin(void) {
     pal_bg(race_bg_palette[epoch]);
     background_draw(NTADR_A(0, 0));
     background_draw(NTADR_B(0, 0)); // Second nametable for seamless scroll
-    hud_draw_static(0);
+    hud_draw_static(HUD_RACE);
     ppu_on_all();
 }
 
@@ -95,7 +103,7 @@ static void session_start(void) {
 
 // The year of the room of era `epoch` (the street before it shows the era's own); the boss stays in 2020.
 static unsigned char room_year(void) {
-    return epoch < 4 ? epoch + 1 : epoch;
+    return epoch < BOSS_EPOCH ? epoch + 1 : epoch;
 }
 
 // Draw the briefing of the part about to start, the street race or the room; the caller sets the state.
@@ -108,7 +116,7 @@ static void brief_draw(unsigned char to_room) {
 
 static void room_begin(void) {
     year_idx = room_year();
-    sfx_music(epoch >= 4 ? MUSIC_BOSS : (epoch & 1) ? MUSIC_ROOM2 : MUSIC_ROOM);   // the rooms alternate by era
+    sfx_music(epoch >= BOSS_EPOCH ? MUSIC_BOSS : (epoch & 1) ? MUSIC_ROOM2 : MUSIC_ROOM);   // the rooms alternate by era
     room_load(epoch);
     ppu_on_all();
     scene = SCENE_ROOM;
@@ -158,18 +166,18 @@ static void state_playing(unsigned char pad, unsigned char pad_new) {
 static void state_warp(void) {
     ++warp_timer;
     if (warp_timer < WARP_FLASH_FRAMES) {
-        pal_bright(4 + warp_timer / 8);
-        if ((warp_timer & 3) == 0) {
+        pal_bright(BRIGHT_NORMAL + warp_timer / WARP_FADE_STEP_FRAMES);
+        if ((warp_timer & WARP_YEAR_STEP_MASK) == 0) {
             unsigned int from = year_value(epoch), to = year_value(epoch + 1);
             hud_year_show(from + (to - from) * warp_timer / WARP_FLASH_FRAMES);
         }
     } else if (warp_timer == WARP_FLASH_FRAMES) {
-        pal_bright(8);
+        pal_bright(BRIGHT_MAX);
         brief_draw(1);
     } else {
-        pal_bright(8 - (warp_timer - WARP_FLASH_FRAMES) / 8);
-        if (warp_timer >= WARP_FLASH_FRAMES + 32) {
-            pal_bright(4);
+        pal_bright(BRIGHT_MAX - (warp_timer - WARP_FLASH_FRAMES) / WARP_FADE_STEP_FRAMES);
+        if (warp_timer >= WARP_FLASH_FRAMES + WARP_FADE_OUT_FRAMES) {
+            pal_bright(BRIGHT_NORMAL);
             game_state = STATE_BRIEF_ROOM;
         }
     }
@@ -193,11 +201,11 @@ static void state_room(unsigned char pad, unsigned char pad_new) {
 
 static void state_result(unsigned char pad_new) {
     if (pad_new & (PAD_START | PAD_A)) {
-        if (epoch >= 4) {   // the boss room was the last
+        if (epoch >= BOSS_EPOCH) {   // the boss room was the last
             scene = SCENE_BLANK;
             game_over_begin(1);
         } else {
-            ++epoch;        // the next era; epoch 4 is the boss
+            ++epoch;        // the next era; BOSS_EPOCH is the boss
             map_begin();
         }
     }
@@ -206,7 +214,7 @@ static void state_result(unsigned char pad_new) {
 // Leave the map for the era `epoch`: the briefing of its race, or (the cheat) of its room. The boss has no race.
 // After the boss room the game ends with TO BE CONTINUED.
 static void map_leave(unsigned char to_room) {
-    if (epoch >= 4) to_room = 1;
+    if (epoch >= BOSS_EPOCH) to_room = 1;
     brief_draw(to_room);
     game_state = to_room ? STATE_BRIEF_ROOM : STATE_BRIEF_RACE;
 }
@@ -214,11 +222,11 @@ static void map_leave(unsigned char to_room) {
 // The map stays MAP_FRAMES (A or Start skips it after MAP_SKIP_FRAMES), then the briefing of the race comes. With
 // DEV_LEVEL_SELECT, LEFT/RIGHT move the selection (and stop the timeout) and SELECT starts the room.
 static void state_map(unsigned char pad_new) {
-    if (map_timer < 255) ++map_timer;     // stays on the map as long as the cheat's picker wants
+    if (map_timer < MAP_TIMER_MAX) ++map_timer;     // stays on the map as long as the cheat's picker wants
     hud_update(0, 0, 0);
 #if DEV_LEVEL_SELECT
     if (pad_new & (PAD_LEFT | PAD_RIGHT)) {
-        if ((pad_new & PAD_RIGHT) && epoch < 4) ++epoch;
+        if ((pad_new & PAD_RIGHT) && epoch < BOSS_EPOCH) ++epoch;
         if ((pad_new & PAD_LEFT) && epoch > 0) --epoch;
         year_idx = epoch;
         map_select(epoch);
@@ -258,7 +266,7 @@ static void state_gameover(unsigned char pad_new) {
 // units 4-7 as two 2 KB banks. PRG mode 0, bank 0 at $8000. Vertical mirroring: the two nametables
 // sit side by side for the scroll. Then the HUD's scanline IRQ.
 static void mapper_init(void) {
-    static const unsigned char chr_banks[6] = { 4, 6, 0, 1, 2, 3 };   // registers 0-5
+    static const unsigned char chr_banks[CHR_BANK_REGS] = { 4, 6, 0, 1, 2, 3 };
     unsigned char i;
 
     disable_irq();
@@ -266,7 +274,7 @@ static void mapper_init(void) {
     set_prg_mode(PRG_MODE_0);
     set_chr_a12_inversion(CHR_A12_INVERT);
     set_prg_8000(0);
-    for (i = 0; i < 6; ++i) set_chr_bank(i, chr_banks[i]);
+    for (i = 0; i < CHR_BANK_REGS; ++i) set_chr_bank(i, chr_banks[i]);
     set_mirroring(MIRROR_VERTICAL);
     hud_irq_init();
 }

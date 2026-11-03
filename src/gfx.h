@@ -3,6 +3,12 @@
 
 // PPU drawing helpers shared by the room, the time map and the cards. Rendering must be off.
 
+#define ATTR_TABLE_A       0x23c0   // the attribute table of nametable A ...
+#define ATTR_BYTES         64       // ... one byte per 4x4 tiles (8 per row), a palette (2 bits) per 2x2 tiles in it
+
+// vram_write() of a string literal, its length counted by the compiler (not by hand).
+#define VRAM_TEXT(s)       vram_write((s), sizeof(s) - 1)
+
 // Turn rendering off before drawing a whole screen. Writes still queued in the VRAM buffer (the HUD
 // numbers of the last frame) are flushed first, so they cannot land on top of the new screen later.
 void gfx_screen_off(void);
