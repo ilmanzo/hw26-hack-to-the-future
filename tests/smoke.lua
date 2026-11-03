@@ -133,6 +133,7 @@ local function hud_top() return T.nt_text(HUD_COL, HUD_TOP_ROW, HUD_TOP_LEN) end
 local function hud_row() return T.nt_text(HUD_COL, HUD_LOWER_ROW, HUD_LOWER_LEN) end
 local function shows(col, row, text) return T.nt_text(col, row, #text) == text end
 -- The top HUD row rebuilt from its own pieces for a year: the layout, whatever the clock and multiplier say.
+local ROOM_1_YEAR = 1990     -- the first room is in 1990
 local function hud_top_for(year)
   return T.nt_text(HUD_COL, HUD_TOP_ROW, HUD_LABEL_LEN) .. T.nt_text(HUD_CLOCK_COL, HUD_TOP_ROW, HUD_CLOCK_LEN)
          .. "  YEAR " .. year .. "  X" .. T.nt_text(HUD_MULT_COL, HUD_TOP_ROW, 1)
@@ -512,7 +513,7 @@ local function body()
   check(wait_until(function() return u8("game_state") == STATE.BRIEF_ROOM end, WARP_FRAMES), "the warp ends on the room briefing")
   wait(REACT_FRAMES)
   check(shows(BRIEF_COL, BRIEF_ROW, BRIEF_TITLE) and shows(BRIEF_HINT_COL, BRIEF_HINT_ROW, BRIEF_HINT), "the room briefing is up (found '" .. T.nt_text(BRIEF_COL, BRIEF_ROW, #BRIEF_TITLE) .. "')")
-  check(hud_top() == hud_top_for(1990) and shows(HUD_COL, HUD_LOWER_ROW, ROOM_HACK_LABEL),
+  check(hud_top() == hud_top_for(ROOM_1_YEAR) and shows(HUD_COL, HUD_LOWER_ROW, ROOM_HACK_LABEL),
         "the HUD on the briefing is the room's, in 1990 (found '" .. hud_top() .. "' / '" .. T.nt_text(HUD_COL, HUD_LOWER_ROW, #ROOM_HACK_TEXT) .. "')")
   check(T.palette(0) == BLACK, "the briefing has a black background")
   local left = u16("time_left")
@@ -521,7 +522,7 @@ local function body()
   check(T.start_room(), "A on the room briefing starts the room")
   wait(REACT_FRAMES)
   check(T.palette(0) == BLACK, "a room has a black background (background colour " .. hex(T.palette(0)) .. ")")
-  check(hud_top() == hud_top_for(1990),
+  check(hud_top() == hud_top_for(ROOM_1_YEAR),
         "the HUD shows the room's year, 1990 (found '" .. hud_top() .. "')")
   check(shows(HUD_COL, HUD_LOWER_ROW, ROOM_HACK_TEXT), "the HUD shows the terminals to hack")
   T.shot("warp-room")

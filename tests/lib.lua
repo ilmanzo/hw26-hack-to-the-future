@@ -7,6 +7,8 @@
 local T = {}
 local ROOT = os.getenv("ROOT") or "."
 T.ROOT = ROOT
+local HEX = 16
+local EXIT_OK, EXIT_FAILED, EXIT_ERROR = 0, 1, 2   -- the runner's exit codes
 T.RAM = emu.memType.nesInternalRam
 T.PPU = emu.memType.nesPpuMemory   -- pattern tables at $0000, nametable A at $2000
 T.OAM = emu.memType.nesSpriteRam
@@ -15,10 +17,10 @@ T.STATE = {TITLE = 0, PLAYING = 1, GAMEOVER = 2, WARP = 3, ROOM = 4, RESULT = 5,
 
 T.sym = {}
 local mlb = io.open(ROOT .. "/hacktothefuture.mlb")
-if not mlb then print("ERROR cannot open " .. ROOT .. "/hacktothefuture.mlb"); emu.stop(2); return T end
+if not mlb then print("ERROR cannot open " .. ROOT .. "/hacktothefuture.mlb"); emu.stop(EXIT_ERROR); return T end
 for line in mlb:lines() do
   local lo, name = line:match("^R:(%x+)[-%x]*:(%S+)$")
-  if lo then T.sym[name] = tonumber(lo, 16) end
+  if lo then T.sym[name] = tonumber(lo, HEX) end
 end
 mlb:close()
 local sym, RAM = T.sym, T.RAM
@@ -32,6 +34,9 @@ local SPRITE_PATTERN_BASE = 0x1000                    -- sprites use pattern tab
 local PPU_SCROLL = 0x2005                             -- the scroll register the NMI writes in vblank
 local VBLANK_FIRST_SCANLINE = 240
 local SIGN_BIT, WORD = 0x8000, 0x10000                -- a signed 16 bit field
+local BYTE_RADIX = 256                            -- a 16 bit value in RAM is low byte + BYTE_RADIX * high byte
+local SECS_PER_MIN = 60
+local FIELD_X, FIELD_Y, FIELD_VX, FIELD_VY, FIELD_GROUNDED, FIELD_FACING_LEFT = 0, 1, 2, 3, 4, 5   -- src/geeko.h struct Geeko, in order
 
 -- Numbers shared by the test files (each file takes what it needs: local X = T.X). The ones from src/tuning.h are read with
 -- T.tuning(); GROUND_Y and GEEKO_X are read from src/game.h the same way.
@@ -77,9 +82,9 @@ local function field_addr(name)                        -- "player.1": the label,
 end
 local function addr(name) return assert(sym[name] or sym[name .. ".0"] or field_addr(name), "no symbol " .. name) end
 function T.u8(name)    return emu.read(addr(name), RAM) end
-function T.u16(name)   return T.u8(name) + 256 * emu.read(addr(name) + 1, RAM) end
+function T.u16(name)   return T.u8(name) + BYTE_RADIX * emu.read(addr(name) + 1, RAM) end
 function T.poke(a, v)  emu.write(a, v, RAM) end
-function T.poke16(name, v) emu.write(addr(name), v % 256, RAM); emu.write(addr(name) + 1, v // 256, RAM) end
+function T.poke16(name, v) emu.write(addr(name), v % BYTE_RADIX, RAM); emu.write(addr(name) + 1, v // BYTE_RADIX, RAM) end
 
 local tuning = {}
 local th = io.open(ROOT .. "/src/tuning.h")
@@ -91,7 +96,7 @@ if th then
   th:close()
 end
 -- The clock as the HUD shows it at the start of a game ("TIME 08:00"), from GAME_TIME_S.
-function T.full_clock() local s = T.tuning("GAME_TIME_S"); return string.format("TIME %02d:%02d", s // 60, s % 60) end
+function T.full_clock() local s = T.tuning("GAME_TIME_S"); return string.format("TIME %02d:%02d", s // SECS_PER_MIN, s % SECS_PER_MIN) end
 
 function T.tuning(name)
   assert(tuning[name], "no numeric #define " .. name .. " in src/tuning.h")
@@ -105,15 +110,15 @@ end
 -- T.geeko("player") is the race, T.geeko("hero") a room. x and y are 8.8 fixed point.
 function T.geeko(name)
   local function addr(i) return field_addr(name .. "." .. i) end
-  local function rd16(i) local a = addr(i); return a and emu.read(a, RAM) + 256 * emu.read(a + 1, RAM) end
+  local function rd16(i) local a = addr(i); return a and emu.read(a, RAM) + BYTE_RADIX * emu.read(a + 1, RAM) end
   local function rd8(i) local a = addr(i); return a and emu.read(a, RAM) end
   local function signed(v) return v and (v >= SIGN_BIT and v - WORD or v) end
-  local function wr16(i, v) local a = addr(i); emu.write(a, v % 256, RAM); emu.write(a + 1, v // 256, RAM) end
+  local function wr16(i, v) local a = addr(i); emu.write(a, v % BYTE_RADIX, RAM); emu.write(a + 1, v // BYTE_RADIX, RAM) end
   return {
-    x = function() return rd16(0) end, y = function() return rd16(1) end,
-    vx = function() return signed(rd16(2)) end, vy = function() return signed(rd16(3)) end,
-    grounded = function() return rd8(4) end, facing_left = function() return rd8(5) end,
-    teleport = function(px, py) wr16(0, math.floor(px * FP_ONE)); wr16(1, math.floor(py * FP_ONE)); wr16(2, 0); wr16(3, 0) end,
+    x = function() return rd16(FIELD_X) end, y = function() return rd16(FIELD_Y) end,
+    vx = function() return signed(rd16(FIELD_VX)) end, vy = function() return signed(rd16(FIELD_VY)) end,
+    grounded = function() return rd8(FIELD_GROUNDED) end, facing_left = function() return rd8(FIELD_FACING_LEFT) end,
+    teleport = function(px, py) wr16(FIELD_X, math.floor(px * FP_ONE)); wr16(FIELD_Y, math.floor(py * FP_ONE)); wr16(FIELD_VX, 0); wr16(FIELD_VY, 0) end,
   }
 end
 
@@ -364,7 +369,7 @@ function T.run(body, max_frames)
   local function finish()
     done = true
     print(T.failures == 0 and "ALL PASSED" or (T.failures .. " FAILED"))
-    emu.stop(T.failures == 0 and 0 or 1)
+    emu.stop(T.failures == 0 and EXIT_OK or EXIT_FAILED)
   end
   emu.addEventCallback(function() emu.setInput(held, 0) end, emu.eventType.inputPolled)
   emu.addEventCallback(function()
@@ -372,7 +377,7 @@ function T.run(body, max_frames)
     T.frame = T.frame + 1
     if T.frame > max_frames then T.check(false, "watchdog: test did not finish in " .. max_frames .. " frames"); return finish() end
     local ok, err = coroutine.resume(co)
-    if not ok then print("ERROR " .. tostring(err)); return emu.stop(2) end
+    if not ok then print("ERROR " .. tostring(err)); return emu.stop(EXIT_ERROR) end
     if coroutine.status(co) == "dead" then finish() end
   end, emu.eventType.endFrame)
 end

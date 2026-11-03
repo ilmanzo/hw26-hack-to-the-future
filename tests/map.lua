@@ -17,6 +17,8 @@ local STREET_ERAS = 4                    -- eras that have a race (the boss has 
 local NODE_WAITING, NODE_DONE, NODE_BOSS = "a8", "ac", "b0"   -- the first tile of a node, as hex
 local SCREEN_COLS = 32
 local TITLE_ROW, CAPTION_ROW, STOP_ROW = 5, 17, 19   -- "TIME MAP", "NEXT STOP" and the era's name: all centred
+local FIRST_YEAR, LAST_YEAR = "1990", "2054"      -- the labels of the first and the last node
+local PICKED_ERA = 2                                -- the era the picker is moved to (RIGHT twice)
 local YEAR_ROW = 13                                  -- the years, one tile left of the first and the last node
 local HINT_ROW, HINT = 26, "LEFT/RIGHT: PICK A LEVEL"   -- the level-select cheat's keys, centred
 
@@ -87,7 +89,7 @@ local function body()
   check(reach(STATE.MAP), "Start on the title screen shows the time map")
   wait(REACT_FRAMES)
   check(at_centre(TITLE_ROW, #"TIME MAP") == "TIME MAP" and at_centre(CAPTION_ROW, #"NEXT STOP") == "NEXT STOP", "the map has its title and caption")
-  check(T.nt_text(NODE_COL[1] - 1, YEAR_ROW, 4) == "1990" and T.nt_text(NODE_COL[BOSS_NODE] - 1, YEAR_ROW, 4) == "2054", "the eras are labelled with their years")
+  check(T.nt_text(NODE_COL[1] - 1, YEAR_ROW, #FIRST_YEAR) == FIRST_YEAR and T.nt_text(NODE_COL[BOSS_NODE] - 1, YEAR_ROW, #LAST_YEAR) == LAST_YEAR, "the eras are labelled with their years")
   check(at_centre(STOP_ROW, #"UNIX LABS") == "UNIX LABS", "the next stop is named (found '" .. at_centre(STOP_ROW, #"UNIX LABS") .. "')")
   check(nodes() == nodes_after(0), "no era done yet, the boss at the end (" .. nodes() .. ")")
   check(T.palette(BACKDROP_ENTRY) == BLACK, "the map has a black background")
@@ -142,7 +144,7 @@ local function body()
   wait(REACT_FRAMES)
   check(nodes() == nodes_after(1), "the first era is done (" .. nodes() .. ")")
   check(at_centre(STOP_ROW, #" DOT-COM FARM  ") == " DOT-COM FARM  ", "the next stop is the 2000 era")
-  check(geeko_frames_over(2, BLINK_WINDOW) >= BLINK_MIN, "Geeko blinks over the second era")
+  check(geeko_frames_over(PICKED_ERA, BLINK_WINDOW) >= BLINK_MIN, "Geeko blinks over the second era")
   T.shot("map-2")
 
   -- The boss has no race: its map leads to the briefing of its room, and the game ends with TO BE CONTINUED after the
@@ -175,12 +177,12 @@ local function body()
   tap("right")
   check(u8("epoch") == 1 and nodes() == nodes_after(1), "RIGHT picks the second era (" .. nodes() .. ")")
   check(at_centre(STOP_ROW, #" DOT-COM FARM  ") == " DOT-COM FARM  ", "the caption follows (found '" .. at_centre(STOP_ROW, #" DOT-COM FARM  ") .. "')")
-  check(geeko_frames_over(2, BLINK_WINDOW) >= BLINK_MIN, "Geeko blinks over the picked era")
+  check(geeko_frames_over(PICKED_ERA, BLINK_WINDOW) >= BLINK_MIN, "Geeko blinks over the picked era")
   for _ = 1, BOSS_EPOCH do tap("right") end    -- more than enough: it stops at the boss
   check(u8("epoch") == BOSS_EPOCH and nodes() == nodes_after(BOSS_EPOCH), "RIGHT stops at the boss (epoch " .. u8("epoch") .. ")")
   tap("left")
   tap("left")
-  check(u8("epoch") == 2 and nodes() == nodes_after(2), "LEFT goes back (" .. nodes() .. ")")
+  check(u8("epoch") == PICKED_ERA and nodes() == nodes_after(PICKED_ERA), "LEFT goes back (" .. nodes() .. ")")
   check(wait_until(function() return u8("game_state") ~= STATE.MAP end, tuning("MAP_FRAMES") + MAP_PICK_MARGIN) == false, "a picked level does not time out")
   T.shot("map-pick")
   press({a = true}, TAP_FRAMES)

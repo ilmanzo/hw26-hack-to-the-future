@@ -103,8 +103,8 @@ local function room_info(n)
 end
 
 local hero = T.geeko("hero")
-local function hx() return hero.x() / 256 end
-local function hy() return hero.y() / 256 end
+local function hx() return hero.x() / FP_ONE end
+local function hy() return hero.y() / FP_ONE end
 local function ghost() poke(sym.invuln, GHOST_FRAMES) end          -- no hit counts while it is set
 
 -- y, tile and x of OAM sprite i (y is OAM_Y_HIDDEN or more if it is off screen).

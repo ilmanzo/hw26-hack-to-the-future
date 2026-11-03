@@ -9,10 +9,10 @@ local sym, u8, u16, poke, check = T.sym, T.u8, T.u16, T.poke, T.check
 local wait, press, wait_until, tuning, STATE = T.wait, T.press, T.wait_until, T.tuning, T.STATE
 
 local hero = T.geeko("hero")
-local function hx() return hero.x() / 256 end
-local function hy() return hero.y() / 256 end
+local function hx() return hero.x() / FP_ONE end
+local function hy() return hero.y() / FP_ONE end
 local teleport = hero.teleport
-local function foe_x() return u16("foe_x") / 256 end
+local function foe_x() return u16("foe_x") / FP_ONE end
 local function term_prog(i) return emu.read(sym.term_prog + i, T.RAM) end
 
 -- Background tiles (src/room.c, the 1990 skin): the floor's lit edge and body, a terminal's top-left (waiting, hacked) and
