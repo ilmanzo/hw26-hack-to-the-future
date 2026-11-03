@@ -4,11 +4,88 @@
 -- generated assets/rooms.h): the HUD, the era's palette, where Geeko starts, every foe moving as designed
 -- and hurting, and every terminal hackable and the gate opening. Room 1 is tests/room.lua.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
+local TILE_PX, HUD_COL, HUD_BAR_ROW, OAM_SPRITES, OAM_ENTRY_BYTES, OAM_Y_HIDDEN, OAM_TILE, OAM_X, BYTE_MAX, MAX_SPRITES_PER_LINE, FLOOR_Y, FP_ONE, BOOT_FRAMES, REACT_FRAMES, STATE_FRAMES = T.TILE_PX, T.HUD_COL, T.HUD_BAR_ROW, T.OAM_SPRITES, T.OAM_ENTRY_BYTES, T.OAM_Y_HIDDEN, T.OAM_TILE, T.OAM_X, T.BYTE_MAX, T.MAX_SPRITES_PER_LINE, T.FLOOR_Y, T.FP_ONE, T.BOOT_FRAMES, T.REACT_FRAMES, T.STATE_FRAMES
 local sym, u8, u16, poke, check = T.sym, T.u8, T.u16, T.poke, T.check
 local wait, press, wait_until, tuning, STATE = T.wait, T.press, T.wait_until, T.tuning, T.STATE
 
 local ROOT = os.getenv("ROOT") or "."
 local rooms_h = assert(io.open(ROOT .. "/assets/rooms.h")):read("a")
+
+-- Background tiles (src/room.c): the floor's lit edge and body, the laser's emitter and beam (blank while it is off), the
+-- sparking machine's top-left and lower-right tile and the sparks.
+local FLOOR_TOP, FLOOR_BODY = 0xc0, 0xc1
+local EMITTER, BEAM_ON, BEAM_OFF = 0xf8, 0xf9, 0
+local MACHINE_TL, MACHINE_BR, SPARKS = 0xfb, 0xfe, 0xfa
+local TERM_BR_OFFSET = 3          -- a terminal's bottom-right tile is this far on from its top-left one
+
+-- Tile coordinates and sizes.
+local SPRITE_PX = 16              -- Geeko and the foes are 16x16
+local FLOOR_COL, FLOOR_ROW = 0, 26
+local TERM_TOP_DY, TERM_BOTTOM_DY = 2, 1      -- a terminal's top and bottom tile row, this many rows above its stand row
+local SPARK_MACHINE_DROP = 1                  -- the machine's lower tile row is below its first
+local SPARK_COLUMN_DY = 2                     -- the sparks start this many rows below the machine
+
+-- The HUD and the result card, in tiles.
+local HUD_CLOCK_ROW = 1
+local HUD_CLOCK_LEN, HUD_BAR_LEN = 25, 8
+local HACK_DIGIT_COL = 6          -- the digit in "HACK 0/2"
+local CARD_COL, CARD_TERMS_ROW, CARD_TERMS_LEN = 8, 9, 13     -- "TERMINALS 2/2"
+
+-- Palette RAM entries: the brick, and a terminal's frame, waiting screen and hacked screen.
+local PAL_BRICK, PAL_FRAME, PAL_WAITING, PAL_HACKED = 2, 5, 6, 7
+local HACKED_COLOUR = 0x2a        -- the green
+
+-- OAM: 64 sprites of 4 bytes (y, tile, attributes, x); y at 240 or more is off screen.
+
+-- Eras (1 = 2000 ... 3 = 2020); the first room is room 1 (tests/room.lua).
+local FIRST_ERA, LAST_ERA = 1, 3
+local FIRST_ROOM_EPOCH = 1
+
+-- Where Geeko stands (px) to meet a foe, and what the foes' paths are checked against.
+local SHELF_Y = 128               -- under the first ceiling tile
+local BOT_SHELF_Y = 160           -- on the shelf of the bots
+local SPARK_STAND_Y = 96          -- under the sparking machine
+local BUG_HIT_X = 130             -- the bug walks over this spot
+local FOE_HIT_DX = 4              -- stand this far in from a patrol's left end
+local BOT_HIT_DX = 8
+local CEILING_LAND_MIN_Y, CEILING_LAND_MAX_Y = 112, 128     -- a ceiling tile lands on the shelf below
+local SPARK_SAFE_COLS = 3         -- the left of the third terminal's zone, this many tiles from the sparks
+local POS_TOL_PX = 2              -- the default tolerance of near()
+local PATH_TOL_PX = 4             -- of the walked length (the bots: BOT_PATH_TOL_PX)
+local BOT_PATH_TOL_PX = 5
+
+-- The laser blinks 60 frames on and 60 off, the sparks 40 frames of 120.
+local BEAM_ON_MIN, BEAM_ON_MAX, BEAM_OFF_MIN = 110, 160, 80     -- of LASER_SAMPLE_FRAMES: about half
+local QUIET_FRAMES = 4            -- the beam has been blank this many frames in a row: off, not blinking
+
+-- Frames to wait.
+local TAP_FRAMES = 2              -- a button held long enough to register
+local MAP_READY_FRAMES = 25       -- the map takes SELECT (it ignores buttons for MAP_SKIP_FRAMES first)
+local GHOST_FRAMES = 200          -- invuln, so that no hit counts
+local SPRITE_SCAN_FRAMES = 300    -- watching the sprites per scanline
+local HACK_TIMEOUT_MARGIN = 10    -- on top of the era's hack frames, before a hack wait gives up
+local GATE_FRAMES = 20            -- touching the open gate ends the room
+local BUG_WATCH_FRAMES = 200
+local POPUP_WATCH_FRAMES = 140    -- a popup cycle is 128 frames
+local HOOK_WATCH_FRAMES = 140
+local HOOK_HIT_FRAMES = 140
+local CEILING_WATCH_FRAMES = 260
+local CEILING_FALL_FRAMES = 200   -- until a ceiling tile is falling
+local CEILING_HIT_FRAMES = 50
+local BUG_HIT_FRAMES = 140
+local PADLOCK_WATCH_FRAMES = 200
+local PADLOCK_HIT_FRAMES = 150
+local LASER_SAMPLE_FRAMES = 240   -- two laser cycles
+local BEAM_WAIT_FRAMES = 130      -- until the beam is on
+local BEAM_OFF_WAIT_FRAMES = 200  -- until it is off
+local BEAM_HIT_FRAMES = 25        -- it may only be blinking: 20 frames until it is on
+local BEAM_SAFE_FRAMES = 25
+local SPARKS_WAIT_FRAMES = 130    -- until the sparks are on
+local SPARKS_HIT_FRAMES = 25
+local SPARKS_SAFE_FRAMES = 125    -- a whole spark cycle (120 frames)
+local BOT_WATCH_FRAMES = 260
+local BOT_HIT_FRAMES = 200
+local MAX_RUN_FRAMES = 12000
 
 -- Room n (0-based) from the generated header: terminals {row, col}, the gate, the start and the foes.
 local function room_info(n)
@@ -28,19 +105,25 @@ end
 local hero = T.geeko("hero")
 local function hx() return hero.x() / 256 end
 local function hy() return hero.y() / 256 end
-local function ghost() poke(sym.invuln, 200) end          -- no hit counts while it is set
+local function ghost() poke(sym.invuln, GHOST_FRAMES) end          -- no hit counts while it is set
+
+-- y, tile and x of OAM sprite i (y is OAM_Y_HIDDEN or more if it is off screen).
+local function sprite(i)
+  local a = i * OAM_ENTRY_BYTES
+  return emu.read(a, T.OAM), emu.read(a + OAM_TILE, T.OAM), emu.read(a + OAM_X, T.OAM)
+end
 
 -- Min and max OAM x and y of every sprite with this first tile over n frames, and the path length of the
 -- first one in x (what a patrol walks).
 local function watch(tile, n)
-  local r = {xlo = 255, xhi = 0, ylo = 255, yhi = 0, seen = 0, path = 0}
+  local r = {xlo = BYTE_MAX, xhi = 0, ylo = BYTE_MAX, yhi = 0, seen = 0, path = 0}
   local last
   for _ = 1, n do
     ghost()
     local first = true
-    for i = 0, 63 do
-      if emu.read(i * 4, T.OAM) < 240 and emu.read(i * 4 + 1, T.OAM) == tile then
-        local x, y = emu.read(i * 4 + 3, T.OAM), emu.read(i * 4, T.OAM)
+    for i = 0, OAM_SPRITES - 1 do
+      local y, t, x = sprite(i)
+      if y < OAM_Y_HIDDEN and t == tile then
         r.xlo, r.xhi, r.ylo, r.yhi, r.seen = math.min(r.xlo, x), math.max(r.xhi, x), math.min(r.ylo, y), math.max(r.yhi, y), r.seen + 1
         if first then
           if last then r.path = r.path + math.abs(x - last) end
@@ -52,7 +135,7 @@ local function watch(tile, n)
   end
   return r
 end
-local function near(v, want, tol) return math.abs(v - want) <= (tol or 2) end
+local function near(v, want, tol) return math.abs(v - want) <= (tol or POS_TOL_PX) end
 
 -- Put Geeko somewhere (px) with no hit pending, and say whether a hit lands within n frames.
 local function hit_within(x, y, n)
@@ -84,107 +167,113 @@ local function nt(c, r) return T.nt_tile(c, r) end
 local foe_tests = {
   [1] = function(info)
     local bug = foes_of(info, "BUG")[1]
-    local r = watch(TILE.BUG, 200)
-    check(near(r.xlo, bug.c0 * 8) and near(r.xhi, (bug.c1 + 1) * 8 - 16), "the bug patrols its path (x " .. r.xlo .. ".." .. r.xhi .. ")")
-    check(near(r.path, 200 * tuning("ROOM_FAST_SPEED") / 256, 4), "the bug walks fast: " .. r.path .. " px in 200 frames")
+    local r = watch(TILE.BUG, BUG_WATCH_FRAMES)
+    check(near(r.xlo, bug.c0 * TILE_PX) and near(r.xhi, (bug.c1 + 1) * TILE_PX - SPRITE_PX), "the bug patrols its path (x " .. r.xlo .. ".." .. r.xhi .. ")")
+    check(near(r.path, BUG_WATCH_FRAMES * tuning("ROOM_FAST_SPEED") / FP_ONE, PATH_TOL_PX), "the bug walks fast: " .. r.path .. " px in " .. BUG_WATCH_FRAMES .. " frames")
     local pop = foes_of(info, "POPUP")[1]
-    r = watch(TILE.POPUP, 140)
-    check(near(r.ylo, pop.row * 8 - tuning("ROOM_POPUP_PX")) and near(r.yhi, pop.row * 8 + tuning("ROOM_POPUP_PX")) and r.xlo == r.xhi,
+    r = watch(TILE.POPUP, POPUP_WATCH_FRAMES)
+    check(near(r.ylo, pop.row * TILE_PX - tuning("ROOM_POPUP_PX")) and near(r.yhi, pop.row * TILE_PX + tuning("ROOM_POPUP_PX")) and r.xlo == r.xhi,
           "the popup bobs up and down on its column (y " .. r.ylo .. ".." .. r.yhi .. ")")
     -- the ceiling tiles: a shadow first, then the tile falls and lands
     local shadow, falling, land = false, false, nil
     local tile_foe = foes_of(info, "CEILING")[1]
-    for _ = 1, 260 do
+    for _ = 1, CEILING_WATCH_FRAMES do
       ghost()
       wait(1)
-      for i = 0, 63 do
-        if emu.read(i * 4, T.OAM) < 240 then
-          local tile, x, y = emu.read(i * 4 + 1, T.OAM), emu.read(i * 4 + 3, T.OAM), emu.read(i * 4, T.OAM)
-          if tile == TILE.SHADOW and x == tile_foe.c0 * 8 then shadow = true end
-          if tile == TILE.CEILING and x == tile_foe.c0 * 8 then falling = true; land = math.max(land or 0, y) end
+      for i = 0, OAM_SPRITES - 1 do
+        local y, tile, x = sprite(i)
+        if y < OAM_Y_HIDDEN then
+          if tile == TILE.SHADOW and x == tile_foe.c0 * TILE_PX then shadow = true end
+          if tile == TILE.CEILING and x == tile_foe.c0 * TILE_PX then falling = true; land = math.max(land or 0, y) end
         end
       end
     end
     check(shadow and falling, "a ceiling tile shows its shadow, then falls")
-    check(land and land >= 112 and land <= 128, "it lands on the shelf below (last y " .. tostring(land) .. ")")
+    check(land and land >= CEILING_LAND_MIN_Y and land <= CEILING_LAND_MAX_Y, "it lands on the shelf below (last y " .. tostring(land) .. ")")
     -- it hurts while it falls: stand under the first ceiling tile when it comes down
-    wait_until(function() ghost(); for i = 0, 63 do if emu.read(i * 4 + 1, T.OAM) == TILE.CEILING and emu.read(i * 4 + 3, T.OAM) == tile_foe.c0 * 8 and emu.read(i * 4, T.OAM) < 240 then return true end end end, 200)
-    check(hit_within(tile_foe.c0 * 8, 128, 50), "a falling ceiling tile hurts Geeko")
-    check(hit_within(130, 192, 140), "the bug hurts Geeko (it walks over his spot)")
+    wait_until(function()
+      ghost()
+      for i = 0, OAM_SPRITES - 1 do
+        local y, tile, x = sprite(i)
+        if tile == TILE.CEILING and x == tile_foe.c0 * TILE_PX and y < OAM_Y_HIDDEN then return true end
+      end
+    end, CEILING_FALL_FRAMES)
+    check(hit_within(tile_foe.c0 * TILE_PX, SHELF_Y, CEILING_HIT_FRAMES), "a falling ceiling tile hurts Geeko")
+    check(hit_within(BUG_HIT_X, FLOOR_Y, BUG_HIT_FRAMES), "the bug hurts Geeko (it walks over his spot)")
   end,
   [2] = function(info)
     local spark, pad, laser = foes_of(info, "SPARK")[1], foes_of(info, "PADLOCK")[1], foes_of(info, "LASER")[1]
-    local r = watch(TILE.PADLOCK, 200)
-    check(near(r.xlo, pad.c0 * 8) and near(r.xhi, (pad.c1 + 1) * 8 - 16), "the padlock patrols its path (x " .. r.xlo .. ".." .. r.xhi .. ")")
-    check(near(r.path, 200 * tuning("ROOM_SLOW_SPEED") / 256, 4), "the padlock walks slowly: " .. r.path .. " px in 200 frames")
-    check(hit_within(pad.c0 * 8 + 4, 192, 150), "the padlock hurts Geeko")
+    local r = watch(TILE.PADLOCK, PADLOCK_WATCH_FRAMES)
+    check(near(r.xlo, pad.c0 * TILE_PX) and near(r.xhi, (pad.c1 + 1) * TILE_PX - SPRITE_PX), "the padlock patrols its path (x " .. r.xlo .. ".." .. r.xhi .. ")")
+    check(near(r.path, PADLOCK_WATCH_FRAMES * tuning("ROOM_SLOW_SPEED") / FP_ONE, PATH_TOL_PX), "the padlock walks slowly: " .. r.path .. " px in " .. PADLOCK_WATCH_FRAMES .. " frames")
+    check(hit_within(pad.c0 * TILE_PX + FOE_HIT_DX, FLOOR_Y, PADLOCK_HIT_FRAMES), "the padlock hurts Geeko")
     -- the laser: emitters always, the beam 60 frames on and 60 off
     local mid = (laser.c0 + laser.c1) // 2
-    check(nt(laser.c0, laser.row) == 0xF8 and nt(laser.c1, laser.row) == 0xF8, "the laser has an emitter at each end")
+    check(nt(laser.c0, laser.row) == EMITTER and nt(laser.c1, laser.row) == EMITTER, "the laser has an emitter at each end")
     local on, off = 0, 0
-    for _ = 1, 240 do
+    for _ = 1, LASER_SAMPLE_FRAMES do
       ghost(); wait(1)
-      if nt(mid, laser.row) == 0xF9 then on = on + 1 else off = off + 1 end
+      if nt(mid, laser.row) == BEAM_ON then on = on + 1 else off = off + 1 end
     end
-    check(on >= 110 and on <= 160 and off >= 80, "the beam is on about half of the time (" .. on .. " of 240 frames)")
-    wait_until(function() ghost(); return nt(mid, laser.row) == 0xF9 end, 130)
-    check(hit_within(mid * 8, 192, 25), "the beam hurts Geeko")      -- it may only be blinking: 20 frames until it is on
+    check(on >= BEAM_ON_MIN and on <= BEAM_ON_MAX and off >= BEAM_OFF_MIN, "the beam is on about half of the time (" .. on .. " of " .. LASER_SAMPLE_FRAMES .. " frames)")
+    wait_until(function() ghost(); return nt(mid, laser.row) == BEAM_ON end, BEAM_WAIT_FRAMES)
+    check(hit_within(mid * TILE_PX, laser.row * TILE_PX, BEAM_HIT_FRAMES), "the beam hurts Geeko")      -- Geeko is put in the beam's row; it may only be blinking: 20 frames until it is on
     local zeros = 0
-    wait_until(function() ghost(); zeros = nt(mid, laser.row) == 0 and zeros + 1 or 0; return zeros >= 4 end, 200)   -- off, not blinking
-    check(safe_for(mid * 8, 192, 25), "the beam is harmless while it is off")
+    wait_until(function() ghost(); zeros = nt(mid, laser.row) == BEAM_OFF and zeros + 1 or 0; return zeros >= QUIET_FRAMES end, BEAM_OFF_WAIT_FRAMES)   -- off, not blinking
+    check(safe_for(mid * TILE_PX, laser.row * TILE_PX, BEAM_SAFE_FRAMES), "the beam is harmless while it is off")
     -- the sparks: a column under the machine, 40 frames of 120; the left of the third terminal's zone is safe
-    local srow = spark.row + 2
-    check(nt(spark.c0, spark.row) == 0xFB and nt(spark.c0 + 1, spark.row + 1) == 0xFE, "the sparking machine hangs from the ceiling")
-    wait_until(function() ghost(); return nt(spark.c0, srow) == 0xFA end, 130)
-    check(hit_within(spark.c0 * 8 + 4, 96, 25), "the sparks hurt Geeko under the machine")
-    check(safe_for((spark.c0 - 3) * 8, 96, 125), "the left of the terminal's zone, 3 tiles from the sparks, is safe for a whole cycle")
+    local srow = spark.row + SPARK_COLUMN_DY
+    check(nt(spark.c0, spark.row) == MACHINE_TL and nt(spark.c0 + 1, spark.row + SPARK_MACHINE_DROP) == MACHINE_BR, "the sparking machine hangs from the ceiling")
+    wait_until(function() ghost(); return nt(spark.c0, srow) == SPARKS end, SPARKS_WAIT_FRAMES)
+    check(hit_within(spark.c0 * TILE_PX + FOE_HIT_DX, SPARK_STAND_Y, SPARKS_HIT_FRAMES), "the sparks hurt Geeko under the machine")
+    check(safe_for((spark.c0 - SPARK_SAFE_COLS) * TILE_PX, SPARK_STAND_Y, SPARKS_SAFE_FRAMES), "the left of the terminal's zone, 3 tiles from the sparks, is safe for a whole cycle")
   end,
   [3] = function(info)
     local bots, hook = foes_of(info, "BOT"), foes_of(info, "HOOK")[1]
-    local r = watch(TILE.BOT, 260)
-    check(near(r.xlo, bots[1].c0 * 8) and near(r.xhi, (bots[2].c1 + 1) * 8 - 16), "the two bots patrol their paths (x " .. r.xlo .. ".." .. r.xhi .. ")")
-    check(near(r.path, 260 * tuning("ROOM_BOT_SPEED") / 256, 5), "a bot walks " .. r.path .. " px in 260 frames")
-    check(hit_within(bots[1].c0 * 8 + 8, 160, 200), "a bot hurts Geeko")
-    r = watch(TILE.HOOK, 140)
-    check(near(r.ylo, hook.row * 8 - tuning("ROOM_HOOK_PX")) and near(r.yhi, hook.row * 8 + tuning("ROOM_HOOK_PX")) and r.xlo == r.xhi,
+    local r = watch(TILE.BOT, BOT_WATCH_FRAMES)
+    check(near(r.xlo, bots[1].c0 * TILE_PX) and near(r.xhi, (bots[2].c1 + 1) * TILE_PX - SPRITE_PX), "the two bots patrol their paths (x " .. r.xlo .. ".." .. r.xhi .. ")")
+    check(near(r.path, BOT_WATCH_FRAMES * tuning("ROOM_BOT_SPEED") / FP_ONE, BOT_PATH_TOL_PX), "a bot walks " .. r.path .. " px in " .. BOT_WATCH_FRAMES .. " frames")
+    check(hit_within(bots[1].c0 * TILE_PX + BOT_HIT_DX, BOT_SHELF_Y, BOT_HIT_FRAMES), "a bot hurts Geeko")
+    r = watch(TILE.HOOK, HOOK_WATCH_FRAMES)
+    check(near(r.ylo, hook.row * TILE_PX - tuning("ROOM_HOOK_PX")) and near(r.yhi, hook.row * TILE_PX + tuning("ROOM_HOOK_PX")) and r.xlo == r.xhi,
           "the hook bobs up and down on its column (y " .. r.ylo .. ".." .. r.yhi .. ")")
-    check(hit_within(hook.c0 * 8, 192, 140), "the hook hurts Geeko on the floor under it")
+    check(hit_within(hook.c0 * TILE_PX, FLOOR_Y, HOOK_HIT_FRAMES), "the hook hurts Geeko on the floor under it")
   end,
 }
 
 local function finish_room(era, info)
-  local max = tuning(HACK[era]) + 10
-  local function hacked() return tonumber(T.nt_text(6, 2, 1)) end
+  local max = tuning(HACK[era]) + HACK_TIMEOUT_MARGIN
+  local function hacked() return tonumber(T.nt_text(HACK_DIGIT_COL, HUD_BAR_ROW, 1)) end
   for k, t in ipairs(info.terms) do
-    hero.teleport(t[2] * 8, t[1] * 8 - 16)
-    wait(3)
+    hero.teleport(t[2] * TILE_PX, t[1] * TILE_PX - SPRITE_PX)
+    wait(REACT_FRAMES)
     T.hold({b = true})
     for _ = 1, max do ghost(); wait(1); if hacked() == k then break end end
     T.hold({})
     check(hacked() == k, "terminal " .. k .. " of " .. #info.terms .. " at row " .. t[1] .. " col " .. t[2] .. " gets hacked")
   end
-  hero.teleport(info.gate.col * 8, info.gate.row * 8 - 16)      -- Geeko stops at x 240: the gate at the right edge is reached from there
-  check(wait_until(function() ghost(); return u8("game_state") == STATE.RESULT end, 20), "the open gate ends the room")
-  wait(3)
-  check(T.nt_text(8, 9, 13) == "TERMINALS " .. #info.terms .. "/" .. #info.terms, "the card shows " .. #info.terms .. "/" .. #info.terms .. " terminals")
+  hero.teleport(info.gate.col * TILE_PX, info.gate.row * TILE_PX - SPRITE_PX)      -- Geeko stops at x 240: the gate at the right edge is reached from there
+  check(wait_until(function() ghost(); return u8("game_state") == STATE.RESULT end, GATE_FRAMES), "the open gate ends the room")
+  wait(REACT_FRAMES)
+  check(T.nt_text(CARD_COL, CARD_TERMS_ROW, CARD_TERMS_LEN) == "TERMINALS " .. #info.terms .. "/" .. #info.terms, "the card shows " .. #info.terms .. "/" .. #info.terms .. " terminals")
 end
 
 local function room_test(era)
   local info = room_info(era)
   check(T.start_room(), "room " .. (era + 1) .. " starts")
-  wait(3)
+  wait(REACT_FRAMES)
   local total = #info.terms
-  check(T.nt_text(1, 1, 25):find("YEAR " .. YEAR[era], 1, true) ~= nil, "the HUD shows " .. YEAR[era])
-  check(T.nt_text(1, 2, 8) == "HACK 0/" .. total, "the HUD shows HACK 0/" .. total)
-  check(T.palette(2) == PALETTE2[era], "the brick has the era's palette (" .. string.format("%02x", T.palette(2)) .. ")")
+  check(T.nt_text(HUD_COL, HUD_CLOCK_ROW, HUD_CLOCK_LEN):find("YEAR " .. YEAR[era], 1, true) ~= nil, "the HUD shows " .. YEAR[era])
+  check(T.nt_text(HUD_COL, HUD_BAR_ROW, HUD_BAR_LEN) == "HACK 0/" .. total, "the HUD shows HACK 0/" .. total)
+  check(T.palette(PAL_BRICK) == PALETTE2[era], "the brick has the era's palette (" .. string.format("%02x", T.palette(PAL_BRICK)) .. ")")
   local t = info.terms[1]
-  check(nt(t[2], t[1] - 2) == LOOK[era] and nt(t[2] + 1, t[1] - 1) == LOOK[era] + 3, "the terminals look like the era's (tile " .. string.format("%02x", nt(t[2], t[1] - 2)) .. ")")
-  check(T.palette(5) == SCREEN[era][1] and T.palette(6) == SCREEN[era][2] and T.palette(7) == 0x2a, "their colours: frame, waiting screen, green when hacked (" .. string.format("%02x %02x %02x", T.palette(5), T.palette(6), T.palette(7)) .. ")")
-  check(nt(0, 26) == 0xC0 and nt(0, 27) == 0xC1, "the floor is drawn: a lit edge on top of the body")
-  check(hx() == info.start.col * 8 and hy() == info.start.row * 8 - 16, "Geeko starts at row " .. info.start.row .. " col " .. info.start.col)
+  check(nt(t[2], t[1] - TERM_TOP_DY) == LOOK[era] and nt(t[2] + 1, t[1] - TERM_BOTTOM_DY) == LOOK[era] + TERM_BR_OFFSET, "the terminals look like the era's (tile " .. string.format("%02x", nt(t[2], t[1] - TERM_TOP_DY)) .. ")")
+  check(T.palette(PAL_FRAME) == SCREEN[era][1] and T.palette(PAL_WAITING) == SCREEN[era][2] and T.palette(PAL_HACKED) == HACKED_COLOUR, "their colours: frame, waiting screen, green when hacked (" .. string.format("%02x %02x %02x", T.palette(PAL_FRAME), T.palette(PAL_WAITING), T.palette(PAL_HACKED)) .. ")")
+  check(nt(FLOOR_COL, FLOOR_ROW) == FLOOR_TOP and nt(FLOOR_COL, FLOOR_ROW + 1) == FLOOR_BODY, "the floor is drawn: a lit edge on top of the body")
+  check(hx() == info.start.col * TILE_PX and hy() == info.start.row * TILE_PX - SPRITE_PX, "Geeko starts at row " .. info.start.row .. " col " .. info.start.col)
   local worst = 0
-  for _ = 1, 300 do ghost(); wait(1); worst = math.max(worst, T.max_sprites_per_scanline()) end
-  check(worst <= 8, "at most 8 sprites on a scanline (" .. worst .. ")")
+  for _ = 1, SPRITE_SCAN_FRAMES do ghost(); wait(1); worst = math.max(worst, T.max_sprites_per_scanline()) end
+  check(worst <= MAX_SPRITES_PER_LINE, "at most 8 sprites on a scanline (" .. worst .. ")")
   foe_tests[era](info)
   poke(sym.invuln, 0)
   finish_room(era, info)
@@ -192,18 +281,18 @@ end
 
 local function body()
   if not (T.needs("DEV_INVULNERABLE", 0) and T.needs("DEV_LEVEL_SELECT", 1)) then return end
-  wait(30)
-  check(T.enter_room(1), "the cheat starts the room of 2000")
-  for era = 1, 3 do
+  wait(BOOT_FRAMES)
+  check(T.enter_room(FIRST_ROOM_EPOCH), "the cheat starts the room of 2000")
+  for era = FIRST_ERA, LAST_ERA do
     room_test(era)
-    if era < 3 then
-      press({a = true}, 2)
-      check(wait_until(function() return u8("game_state") == STATE.MAP end, 10), "the card leads to the map")
-      wait(25)
-      press({select = true}, 2)
+    if era < LAST_ERA then
+      press({a = true}, TAP_FRAMES)
+      check(wait_until(function() return u8("game_state") == STATE.MAP end, STATE_FRAMES), "the card leads to the map")
+      wait(MAP_READY_FRAMES)
+      press({select = true}, TAP_FRAMES)
     end
   end
   T.shot("rooms-done")
 end
 
-T.run(body, 12000)
+T.run(body, MAX_RUN_FRAMES)

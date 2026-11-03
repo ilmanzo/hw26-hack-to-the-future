@@ -22,6 +22,53 @@ for line in mlb:lines() do
 end
 mlb:close()
 local sym, RAM = T.sym, T.RAM
+
+-- Hardware and layout numbers the helpers below rely on.
+local NT_BASE, NT_COLS, NT_ROWS = 0x2000, 32, 30     -- nametable A
+local HUD_ROWS = 3                                    -- the HUD fills rows 0-2
+local TEXT_TILE_FIRST, TEXT_TILE_LAST = 0x21, 0x5f    -- text tiles: tile index == ASCII (space is 0x20: blank)
+local TILE_BYTES, TILE_PLANE_BYTES = 16, 8            -- one 8x8 tile in the pattern table: two bit planes of 8 bytes
+local SPRITE_PATTERN_BASE = 0x1000                    -- sprites use pattern table 1
+local PPU_SCROLL = 0x2005                             -- the scroll register the NMI writes in vblank
+local VBLANK_FIRST_SCANLINE = 240
+local SIGN_BIT, WORD = 0x8000, 0x10000                -- a signed 16 bit field
+
+-- Numbers shared by the test files (each file takes what it needs: local X = T.X). The ones from src/tuning.h are read with
+-- T.tuning(); GROUND_Y and GEEKO_X are read from src/game.h the same way.
+T.TILE_PX = 8
+T.FP_ONE = 256                                    -- 1 px in 8.8 fixed point
+T.FRAMES_PER_S = 60
+T.BYTE_MAX = 255
+T.OAM_SPRITES, T.OAM_ENTRY_BYTES, T.OAM_Y_HIDDEN = 64, 4, 240   -- entry: y, tile, attributes, x; y at 240 or more is off screen
+T.OAM_TILE, T.OAM_X = 1, 3                        -- offsets of the tile number and of x in an entry
+T.MAX_SPRITES_PER_LINE = 8                        -- the PPU draws no more than this many on a scanline
+T.GEEKO_TILE = 0x00                               -- the top-left tile of Geeko's sprite
+T.HUD_COL, T.HUD_BAR_ROW = 1, 2                   -- the HUD's second row starts here
+T.FLOOR_Y = 192                                   -- Geeko's top y when he stands on a room's floor (row 26)
+T.OBS_STAND_PX = 1                                -- src/obstacles.c: ground things stand this far above their lane
+T.BUG_H = 14                                      -- the race bug's hitbox height (src/obstacles.c OBS_BOX_H)
+T.ROOM_DRONE_Y = 184                              -- the 1990 room's drone: its patrol row (23) in pixels ...
+T.ABOVE_DRONE_PX = 10                             -- ... and how far above it Geeko is put to land on it
+T.BOOT_FRAMES = 30                                -- the game is up after this many frames
+T.REACT_FRAMES = 3                                -- the game has reacted to a screen change, a button or a teleport
+T.STATE_FRAMES = 10                               -- a change of game_state
+local game_h = io.open(ROOT .. "/src/game.h")
+if game_h then
+  for line in game_h:lines() do
+    local name, val = line:match("^#define%s+([%w_]+)%s+(%d+)")
+    if name == "GROUND_Y" or name == "GEEKO_X" then T[name] = tonumber(val) end
+  end
+  game_h:close()
+end
+assert(T.GROUND_Y and T.GEEKO_X, "GROUND_Y and GEEKO_X not found in src/game.h")
+local TILE_PX, FP_ONE, OAM_SPRITES, OAM_ENTRY_BYTES, OAM_Y_HIDDEN, OAM_TILE = T.TILE_PX, T.FP_ONE, T.OAM_SPRITES, T.OAM_ENTRY_BYTES, T.OAM_Y_HIDDEN, T.OAM_TILE
+local REACT_FRAMES, STATE_FRAMES, FLOOR_Y, OBS_STAND_PX = T.REACT_FRAMES, T.STATE_FRAMES, T.FLOOR_Y, T.OBS_STAND_PX
+
+-- Frames to wait.
+local TAP_FRAMES = 2              -- a button held long enough to register
+local TAP_LONG_FRAMES = 3         -- a longer tap (Start, on the title and the map)
+local ROOM_LOAD_FRAMES = 30       -- loading a room takes up to ~10 frames
+local BRIEF_WAIT_FRAMES = 120     -- a warp or a map timeout until a briefing
 -- The compiler may split a one-element-used array into name.0 (see T.geeko): accept both.
 local GEEKO_OFFSET = {[0] = 0, 2, 4, 6, 8, 9}     -- byte offsets in struct Geeko, for a build that keeps it whole (-Oz)
 local function field_addr(name)                        -- "player.1": the label, or the whole struct's label plus the offset
@@ -60,13 +107,13 @@ function T.geeko(name)
   local function addr(i) return field_addr(name .. "." .. i) end
   local function rd16(i) local a = addr(i); return a and emu.read(a, RAM) + 256 * emu.read(a + 1, RAM) end
   local function rd8(i) local a = addr(i); return a and emu.read(a, RAM) end
-  local function signed(v) return v and (v >= 32768 and v - 65536 or v) end
+  local function signed(v) return v and (v >= SIGN_BIT and v - WORD or v) end
   local function wr16(i, v) local a = addr(i); emu.write(a, v % 256, RAM); emu.write(a + 1, v // 256, RAM) end
   return {
     x = function() return rd16(0) end, y = function() return rd16(1) end,
     vx = function() return signed(rd16(2)) end, vy = function() return signed(rd16(3)) end,
     grounded = function() return rd8(4) end, facing_left = function() return rd8(5) end,
-    teleport = function(px, py) wr16(0, math.floor(px * 256)); wr16(1, math.floor(py * 256)); wr16(2, 0); wr16(3, 0) end,
+    teleport = function(px, py) wr16(0, math.floor(px * FP_ONE)); wr16(1, math.floor(py * FP_ONE)); wr16(2, 0); wr16(3, 0) end,
   }
 end
 
@@ -91,8 +138,8 @@ end
 -- screen shake changes. T.vblank_scroll() returns x, y.
 local scroll_prev, scroll_last = 0, 0
 emu.addMemoryCallback(function(_, value)
-  if emu.getState()["ppu.scanline"] >= 240 then scroll_prev, scroll_last = scroll_last, value end
-end, emu.callbackType.write, 0x2005, 0x2005)
+  if emu.getState()["ppu.scanline"] >= VBLANK_FIRST_SCANLINE then scroll_prev, scroll_last = scroll_last, value end
+end, emu.callbackType.write, PPU_SCROLL, PPU_SCROLL)
 function T.vblank_scroll() return scroll_prev, scroll_last end
 
 -- Which APU channels are really sounding right now, read from the emulated APU state (a channel
@@ -112,28 +159,28 @@ end
 -- Text on nametable A at (col, row), len characters.
 function T.nt_text(col, row, len)
   local c = {}
-  for i = 0, len - 1 do c[#c + 1] = string.char(emu.read(0x2000 + row * 32 + col + i, T.PPU)) end
+  for i = 0, len - 1 do c[#c + 1] = string.char(emu.read(NT_BASE + row * NT_COLS + col + i, T.PPU)) end
   return table.concat(c)
 end
 -- Whether text appears on a row of nametable A (rows 3-29, below the HUD).
 function T.on_screen(text)
-  for row = 3, 29 do
-    if T.nt_text(0, row, 32):find(text, 1, true) then return true end
+  for row = HUD_ROWS, NT_ROWS - 1 do
+    if T.nt_text(0, row, NT_COLS):find(text, 1, true) then return true end
   end
   return false
 end
-function T.nt_tile(col, row) return emu.read(0x2000 + row * 32 + col, T.PPU) end
+function T.nt_tile(col, row) return emu.read(NT_BASE + row * NT_COLS + col, T.PPU) end
 
 -- Characters on screen that have no glyph: text tiles (0x21..0x5F, tile index == ASCII) whose
 -- pattern in the BG pattern table is blank. Returns them as a string.
 function T.blank_glyphs()
   local bad = {}
-  for i = 0, 959 do
-    local t = emu.read(0x2000 + i, T.PPU)
-    if t > 0x20 and t < 0x60 then
+  for i = 0, NT_COLS * NT_ROWS - 1 do
+    local t = emu.read(NT_BASE + i, T.PPU)
+    if t >= TEXT_TILE_FIRST and t <= TEXT_TILE_LAST then
       local blank = true
-      for b = 0, 15 do
-        if emu.read(t * 16 + b, T.PPU) ~= 0 then blank = false; break end
+      for b = 0, TILE_BYTES - 1 do
+        if emu.read(t * TILE_BYTES + b, T.PPU) ~= 0 then blank = false; break end
       end
       if blank then bad[#bad + 1] = string.char(t) end
     end
@@ -145,10 +192,10 @@ end
 -- and drops the rest in OAM order, so more than 8 means something vanishes.
 function T.max_sprites_per_scanline()
   local count, max = {}, 0
-  for i = 0, 63 do
-    local y = emu.read(i * 4, T.OAM)
-    if y < 240 then
-      for line = y + 1, y + 8 do
+  for i = 0, OAM_SPRITES - 1 do
+    local y = emu.read(i * OAM_ENTRY_BYTES, T.OAM)
+    if y < OAM_Y_HIDDEN then
+      for line = y + 1, y + TILE_PX do
         count[line] = (count[line] or 0) + 1
         if count[line] > max then max = count[line] end
       end
@@ -181,33 +228,35 @@ end
 -- Race helpers. start_race: on the street briefing, press A and wait for the race. start_game: press Start
 -- (or another button), skip the time map, then start_race.
 function T.start_race()
-  if not T.wait_until(function() return T.u8("game_state") == T.STATE.BRIEF_RACE end, 10) then return false end
-  T.wait(3)
-  T.press({a = true}, 2)
-  return T.wait_until(function() return T.u8("game_state") == T.STATE.PLAYING end, 10)
+  if not T.wait_until(function() return T.u8("game_state") == T.STATE.BRIEF_RACE end, STATE_FRAMES) then return false end
+  T.wait(REACT_FRAMES)
+  T.press({a = true}, TAP_FRAMES)
+  return T.wait_until(function() return T.u8("game_state") == T.STATE.PLAYING end, STATE_FRAMES)
 end
 
 function T.start_game(button)
-  T.press({[button or "start"] = true}, 3)
-  if not T.wait_until(function() return T.u8("game_state") == T.STATE.MAP end, 10) then return false end
-  T.wait(T.tuning("MAP_SKIP_FRAMES") + 2)
-  T.press({a = true}, 2)
+  T.press({[button or "start"] = true}, TAP_LONG_FRAMES)
+  if not T.wait_until(function() return T.u8("game_state") == T.STATE.MAP end, STATE_FRAMES) then return false end
+  T.wait(T.tuning("MAP_SKIP_FRAMES") + TAP_FRAMES)
+  T.press({a = true}, TAP_FRAMES)
   return T.start_race()
 end
 
 -- Obstacles (struct Obstacle in obstacles.c: x, y, width, height, type, active, hit, scored, lane, phase;
--- 10 bytes). y is the sprite's top; the lane is what the game places it by (ground things 1 px above it, the
--- drone 8 px), and phase 0 is the bug on the ground and the drone at its lowest.
+-- 10 bytes). y is the sprite's top; the lane is what the game places it by (ground things OBS_STAND_PX above it, the
+-- drone DRONE_LIFT_PX), and phase 0 is the bug on the ground and the drone at its lowest.
 T.OBS_SIZE, T.OBS_BUG, T.OBS_CONE, T.OBS_DRONE = 10, 0, 1, 2
+local OBS_WIDTH = 12              -- src/obstacles.c OBS_BOX_W
+local NO_SPAWN_FRAMES = 255       -- the spawn timer's longest value
 function T.set_obstacle(slot, x, y, h, typ)
-  T.poke(sym.spawn_timer, 255)  -- no random spawns while the test is in control
-  local lane = y + (typ == T.OBS_DRONE and 8 or 1)
-  for i, v in ipairs({x, y, 12, h, typ, 1, 0, 0, lane, 0}) do T.poke(sym.obstacles + slot * T.OBS_SIZE + i - 1, v) end
+  T.poke(sym.spawn_timer, NO_SPAWN_FRAMES)  -- no random spawns while the test is in control
+  local lane = y + (typ == T.OBS_DRONE and T.tuning("DRONE_LIFT_PX") or OBS_STAND_PX)
+  for i, v in ipairs({x, y, OBS_WIDTH, h, typ, 1, 0, 0, lane, 0}) do T.poke(sym.obstacles + slot * T.OBS_SIZE + i - 1, v) end
 end
--- The first OAM slot (0..63) that holds this tile, or nil.
+-- The first OAM slot that holds this tile, or nil.
 function T.oam_index(tile)
-  for i = 0, 63 do
-    if emu.read(i * 4, T.OAM) < 240 and emu.read(i * 4 + 1, T.OAM) == tile then return i end
+  for i = 0, OAM_SPRITES - 1 do
+    if emu.read(i * OAM_ENTRY_BYTES, T.OAM) < OAM_Y_HIDDEN and emu.read(i * OAM_ENTRY_BYTES + OAM_TILE, T.OAM) == tile then return i end
   end
 end
 -- The lowest screen line that has a sprite pixel on it (an 8x8 tile at OAM y shows its rows on y+1 .. y+8; blank
@@ -215,12 +264,12 @@ end
 T.VISIBLE_BOTTOM = 231
 function T.lowest_sprite_line()
   local low = 0
-  for i = 0, 63 do
-    local y, tile = emu.read(i * 4, T.OAM), emu.read(i * 4 + 1, T.OAM)
-    if y < 240 then
-      for r = 7, 0, -1 do
-        local a = 0x1000 + tile * 16 + r      -- sprites use pattern table 1
-        if emu.read(a, T.PPU) | emu.read(a + 8, T.PPU) ~= 0 then low = math.max(low, y + 1 + r); break end
+  for i = 0, OAM_SPRITES - 1 do
+    local y, tile = emu.read(i * OAM_ENTRY_BYTES, T.OAM), emu.read(i * OAM_ENTRY_BYTES + OAM_TILE, T.OAM)
+    if y < OAM_Y_HIDDEN then
+      for r = TILE_PX - 1, 0, -1 do
+        local a = SPRITE_PATTERN_BASE + tile * TILE_BYTES + r
+        if emu.read(a, T.PPU) | emu.read(a + TILE_PLANE_BYTES, T.PPU) ~= 0 then low = math.max(low, y + 1 + r); break end
       end
     end
   end
@@ -230,24 +279,25 @@ end
 -- with the pad); Geeko lands in it.
 function T.set_lane(l)
   T.poke(sym.player_ground, l)
-  T.poke16("player.1", l * 256)
+  T.poke16("player.1", l * FP_ONE)
 end
 -- Plant obstacle 0 right on top of the race's Geeko.
+local PLANT_X = 46             -- overlaps Geeko's box (his x is 36, src/game.h GEEKO_X)
 function T.plant(typ, y, h)
-  T.set_obstacle(0, 46, y, h, typ)
-  T.wait(2)
+  T.set_obstacle(0, PLANT_X, y, h, typ)
+  T.wait(TAP_FRAMES)
 end
 
 -- On the room briefing (it follows the warp, or the cheat's SELECT on the map; a room already running
 -- counts): press A and wait for the room.
 function T.start_room()
   local function state() return T.u8("game_state") end
-  if not T.wait_until(function() return state() == T.STATE.BRIEF_ROOM or state() == T.STATE.ROOM end, 120) then return false end
+  if not T.wait_until(function() return state() == T.STATE.BRIEF_ROOM or state() == T.STATE.ROOM end, BRIEF_WAIT_FRAMES) then return false end
   if state() == T.STATE.BRIEF_ROOM then
-    T.wait(3)
-    T.press({a = true}, 2)
+    T.wait(REACT_FRAMES)
+    T.press({a = true}, TAP_FRAMES)
   end
-  return T.wait_until(function() return state() == T.STATE.ROOM end, 30)    -- loading a room takes up to ~10 frames
+  return T.wait_until(function() return state() == T.STATE.ROOM end, ROOM_LOAD_FRAMES)
 end
 
 -- Room helpers. The level-select cheat (DEV_LEVEL_SELECT in src/tuning.h) is how the tests reach a
@@ -255,15 +305,15 @@ end
 -- the title), RIGHT picks the era, SELECT shows its room briefing, A starts the room.
 function T.open_map()
   T.poke(sym.game_state, T.STATE.TITLE)
-  T.press({start = true}, 3)
-  return T.wait_until(function() return T.u8("game_state") == T.STATE.MAP end, 10)
+  T.press({start = true}, TAP_LONG_FRAMES)
+  return T.wait_until(function() return T.u8("game_state") == T.STATE.MAP end, STATE_FRAMES)
 end
 
 function T.enter_room(epoch)
   assert(T.tuning("DEV_LEVEL_SELECT") == 1, "this test needs DEV_LEVEL_SELECT 1 in src/tuning.h")
   if not T.open_map() then return false end
-  for _ = 1, epoch or 0 do T.press({right = true}, 2); T.wait(2) end
-  T.press({select = true}, 2)
+  for _ = 1, epoch or 0 do T.press({right = true}, TAP_FRAMES); T.wait(TAP_FRAMES) end
+  T.press({select = true}, TAP_FRAMES)
   return T.start_room()
 end
 
@@ -276,28 +326,33 @@ end
 
 -- Hack both terminals of room 1 by teleporting Geeko next to them (the HUD digit counts them), then
 -- put Geeko in the open gate. Returns once the result card is up.
+local ROOM1_TERMINALS = { { 200, 160 }, { 128, 128 } }       -- x, y of Geeko beside each terminal of room 1
+local ROOM1_GATE_X = 4
+local HACKED_COUNT_COL, HACKED_COUNT_ROW = 6, 2              -- the HUD digit that counts the hacked terminals
+local HACK_MARGIN_FRAMES = 10                                -- on top of the hack time
 function T.finish_room()
   local hero = T.geeko("hero")
-  local max = T.tuning("HACK_FRAMES_2020") + 10        -- the longest era
-  local function hacked() return T.nt_text(6, 2, 1) end
-  hero.teleport(200, 160); T.wait(3)
-  T.hold_b_until(function() return hacked() == "1" end, max)
-  hero.teleport(128, 128); T.wait(3)
-  T.hold_b_until(function() return hacked() == "2" end, max)
-  hero.teleport(4, 192)
-  local ok = T.wait_until(function() return T.u8("game_state") == T.STATE.RESULT end, 10)
-  T.wait(3)
+  local max = T.tuning("HACK_FRAMES_2020") + HACK_MARGIN_FRAMES        -- the longest era
+  local function hacked() return T.nt_text(HACKED_COUNT_COL, HACKED_COUNT_ROW, 1) end
+  for n, spot in ipairs(ROOM1_TERMINALS) do
+    hero.teleport(spot[1], spot[2]); T.wait(REACT_FRAMES)
+    T.hold_b_until(function() return hacked() == tostring(n) end, max)
+  end
+  hero.teleport(ROOM1_GATE_X, FLOOR_Y)
+  local ok = T.wait_until(function() return T.u8("game_state") == T.STATE.RESULT end, STATE_FRAMES)
+  T.wait(REACT_FRAMES)
   return ok
 end
 
 -- The boss room (era 4): the boss has no hit points left at once, its death flashes run, and Geeko goes into the open
 -- gate. Returns once the result card is up.
+local BOSS_GATE_X = 240                                    -- the gate at the right edge, columns 30-31
 function T.finish_boss()
   T.poke(T.sym.hp, 0)
-  T.wait(T.tuning("BOSS_DEATH_FRAMES") + 10)
-  T.geeko("hero").teleport(240, 192)
-  local ok = T.wait_until(function() return T.u8("game_state") == T.STATE.RESULT end, 10)
-  T.wait(3)
+  T.wait(T.tuning("BOSS_DEATH_FRAMES") + HACK_MARGIN_FRAMES)
+  T.geeko("hero").teleport(BOSS_GATE_X, FLOOR_Y)
+  local ok = T.wait_until(function() return T.u8("game_state") == T.STATE.RESULT end, STATE_FRAMES)
+  T.wait(REACT_FRAMES)
   return ok
 end
 

@@ -3,33 +3,78 @@
 -- the terminals coming back, the foes ramping up, the death and the gate. Needs DEV_LEVEL_SELECT 1 and DEV_INVULNERABLE 0.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
 local u8, u16, check, wait, press, wait_until, STATE = T.u8, T.u16, T.check, T.wait, T.press, T.wait_until, T.STATE
+local TILE_PX, HUD_COL, HUD_BAR_ROW, FLOOR_Y, GEEKO_TILE, BOOT_FRAMES, REACT_FRAMES, STATE_FRAMES, FRAMES_PER_S = T.TILE_PX, T.HUD_COL, T.HUD_BAR_ROW, T.FLOOR_Y, T.GEEKO_TILE, T.BOOT_FRAMES, T.REACT_FRAMES, T.STATE_FRAMES, T.FRAMES_PER_S
 
--- Background tiles (src/boss.c, src/room.c): the middle of the eye at (15, 15), a terminal's top-left at (2, 20) and
--- (28, 20), the gate's top-left at (30, 23).
+-- Background tiles (src/boss.c, src/room.c): the middle of the eye, a terminal's top-left, the gate's top-left.
 local EYE_SHUT, EYE_OPEN, TERM_IDLE, TERM_DONE, GATE_SHUT, GATE_OPEN = 0xce, 0xd2, 0xeb, 0xef, 0x98, 0x9e   -- the boss has the 2020 terminals
-local function eye() return T.nt_tile(15, 15) end
-local function bar() return T.nt_text(1, 2, 8) end
-local function terminals() return T.nt_tile(2, 20) .. "," .. T.nt_tile(28, 20) end
+local EYE_MID_COL, EYE_MID_ROW = 15, 15
+local TERM_LEFT_COL, TERM_RIGHT_COL, TERM_ROW = 2, 28, 20
+local GATE_COL, GATE_ROW = 30, 23
+
+-- The HUD and the briefing, in tiles.
+local BOSS_LABEL, BAR_LEN = "BOSS", 8
+local YEAR_ROW, YEAR_LEN, YEAR_TEXT = 1, 25, "YEAR 2020"
+local BRIEF_COL, BRIEF_ROW, BRIEF_TITLE = 9, 4, "LEVEL 5: BOSS"
+
+-- The room (assets/rooms.txt): x is the left of Geeko's box, y the top; the floor is row 26, the terminals stand on row 22.
+local BOSS_EPOCH = 4
+local LEFT_TERM_X, RIGHT_TERM_X, TERM_STAND_Y = TERM_LEFT_COL * TILE_PX, TERM_RIGHT_COL * TILE_PX, 160
+local LEFT_PLATFORM_X, RIGHT_PLATFORM_X, PLATFORM_Y = 88, 152, 128    -- the high platforms, level with the eye
+local FLOOR_LEFT_X = 48       -- on the floor, out of reach of the flame jets
+local GATE_X = GATE_COL * TILE_PX
+
+-- Which foes are on (src/boss.c boss_foes()): bit 0-1 the flame jets, bit 3 the floor flames, bit 2 the drone.
+local MASK_JETS, MASK_JETS_AND_FLAMES, MASK_ALL, MASK_NONE = 3, 11, 15, 0
+
+-- Sprite tiles: Geeko's top-left and the tongue; the tongue is drawn this many px below the top of Geeko.
+local TONGUE_TILE, TONGUE_DY = 0x40, 1
+
+-- Frames to wait.
+local TAP_FRAMES = 2              -- a button held long enough to register
+local TURN_TAP_FRAMES = 1         -- ... to turn Geeko without walking
+local TELEPORT_FRAMES = 2         -- after a teleport, Geeko is in place
+local SETTLE_FRAMES = 5
+local TURN_FRAMES = 12            -- Geeko has turned and stopped
+local LICK_RESOLVE_FRAMES = 30    -- a lick has taken its hit point (or not)
+local LICK_MARGIN_FRAMES = 4      -- on top of TONGUE_WAIT_FRAMES
+local TIMEOUT_MARGIN_FRAMES = 20  -- on top of the game's own timer, before a wait gives up
+local BOB_STEP_FRAMES, BOB_PHASES = 11, 5   -- Geeko's hover bob: lick at that many different phases of it
+local SPRITE_SAMPLE_FRAMES = 20
+local BOSS_MAP_STEPS = 4          -- RIGHT presses from the first map node to the boss's
+local MAX_RUN_FRAMES = 6000
+
+local function eye() return T.nt_tile(EYE_MID_COL, EYE_MID_ROW) end
+local function boss_bar(hp) return BOSS_LABEL .. " " .. hp .. "/" .. T.tuning("BOSS_HP") end
+local function bar() return T.nt_text(HUD_COL, HUD_BAR_ROW, BAR_LEN) end
+local function terminals() return T.nt_tile(TERM_LEFT_COL, TERM_ROW) .. "," .. T.nt_tile(TERM_RIGHT_COL, TERM_ROW) end
+
+-- The floor flames, the boss room's laser (assets/rooms.txt row 24, skins[1] in src/room.c): a vent at each end, flames between.
+local FLAME_ROW, VENT_LEFT_COL, VENT_RIGHT_COL = 24, 12, 27
+local VENT_TILE, FLAME_TILE = 0xa5, 0xff
+local FLAME_MID_COL = (VENT_LEFT_COL + VENT_RIGHT_COL) // 2
+local FLOOR_CLEAR_X = 130     -- on the floor, clear of both flame jets (columns 10 and 20)
+local FLOOR_DROP_Y = 176      -- a short drop above the floor
+local FALL_FRAMES = 5         -- Geeko lands this soon after the teleport
 
 local hero
 -- Geeko on the high platform at the head's left, facing right, or at its right, facing left (the eye is 4 tiles wide in
 -- the middle: the tongue reaches it from either platform, not from the floor).
 local function on_platform(side)
-  if side == "left" then hero.teleport(88, 128) else hero.teleport(152, 128) end
-  wait(2)
-  press({[side == "left" and "right" or "left"] = true}, 1)    -- turn to face the head
-  wait(12)
+  if side == "left" then hero.teleport(LEFT_PLATFORM_X, PLATFORM_Y) else hero.teleport(RIGHT_PLATFORM_X, PLATFORM_Y) end
+  wait(TELEPORT_FRAMES)
+  press({[side == "left" and "right" or "left"] = true}, TURN_TAP_FRAMES)    -- turn to face the head
+  wait(TURN_FRAMES)
 end
 
 local function lick()
-  press({b = true}, 2)
-  wait(T.tuning("TONGUE_WAIT_FRAMES") + 4)
+  press({b = true}, TAP_FRAMES)
+  wait(T.tuning("TONGUE_WAIT_FRAMES") + LICK_MARGIN_FRAMES)
 end
 
 local function hack(terminal_x)
-  hero.teleport(terminal_x, 160)
-  wait(3)
-  return T.hold_b_until(function() return eye() == EYE_OPEN end, T.tuning("HACK_FRAMES_BOSS") + 20)
+  hero.teleport(terminal_x, TERM_STAND_Y)
+  wait(REACT_FRAMES)
+  return T.hold_b_until(function() return eye() == EYE_OPEN end, T.tuning("HACK_FRAMES_BOSS") + TIMEOUT_MARGIN_FRAMES)
 end
 
 -- One opening: hack a terminal, then lick the eye `hits` times from a platform.
@@ -47,102 +92,114 @@ end
 
 local function body()
   if not (T.needs("DEV_LEVEL_SELECT", 1) and T.needs("DEV_INVULNERABLE", 0)) then return end
-  wait(30)
+  wait(BOOT_FRAMES)
   local hits = T.tuning("BOSS_HITS_PER_WINDOW")
   local hp = T.tuning("BOSS_HP")
 
   -- The briefing (SELECT on the boss's map), then the room.
   check(T.open_map(), "open the map")
-  for _ = 1, 4 do press({right = true}, 2); wait(3) end
-  press({select = true}, 2)
-  check(wait_until(function() return u8("game_state") == STATE.BRIEF_ROOM end, 10), "SELECT on the boss map shows the briefing")
-  wait(3)
-  check(T.nt_text(9, 4, 13) == "LEVEL 5: BOSS" and T.nt_text(1, 2, 4) == "BOSS", "the briefing says boss, not room (found '" .. T.nt_text(9, 4, 13) .. "')")
+  for _ = 1, BOSS_MAP_STEPS do press({right = true}, TAP_FRAMES); wait(REACT_FRAMES) end
+  press({select = true}, TAP_FRAMES)
+  check(wait_until(function() return u8("game_state") == STATE.BRIEF_ROOM end, STATE_FRAMES), "SELECT on the boss map shows the briefing")
+  wait(REACT_FRAMES)
+  local title = T.nt_text(BRIEF_COL, BRIEF_ROW, #BRIEF_TITLE)
+  check(title == BRIEF_TITLE and T.nt_text(HUD_COL, HUD_BAR_ROW, #BOSS_LABEL) == BOSS_LABEL, "the briefing says boss, not room (found '" .. title .. "')")
   check(T.on_screen("HACK A TERMINAL: EYE OPENS") and T.on_screen("THEN TAP B TO LICK THE EYE"), "the briefing explains the fight")
   check(T.on_screen(T.tuning("BOSS_HITS_PER_WINDOW") .. " HITS SHUT THE EYE AGAIN") and T.on_screen(T.tuning("BOSS_HP") .. " HITS BEAT THE MAINFRAME"), "... with the numbers of tuning.h")
   check(T.blank_glyphs() == "", "every character of the briefing has a glyph (blank: '" .. T.blank_glyphs() .. "')")
   T.shot("brief-boss")
   check(T.start_room(), "A on the briefing starts the boss room")
-  wait(5)
+  wait(SETTLE_FRAMES)
   hero = T.geeko("hero")
-  check(u8("epoch") == 4 and T.nt_text(1, 1, 25):find("YEAR 2020", 1, true) ~= nil, "the boss room is in 2020")
-  check(bar() == "BOSS " .. hp .. "/" .. hp, "the HUD shows the boss's hit points (found '" .. bar() .. "')")
-  check(eye() == EYE_SHUT and T.nt_tile(30, 23) == GATE_SHUT and terminals() == TERM_IDLE .. "," .. TERM_IDLE, "the eye is shut, the gate shut, both terminals waiting")
-  check(u8("foe_mask") == 3, "round 1: only the two flame jets are active (mask " .. u8("foe_mask") .. ")")
+  check(u8("epoch") == BOSS_EPOCH and T.nt_text(HUD_COL, YEAR_ROW, YEAR_LEN):find(YEAR_TEXT, 1, true) ~= nil, "the boss room is in 2020")
+  check(bar() == boss_bar(hp), "the HUD shows the boss's hit points (found '" .. bar() .. "')")
+  check(eye() == EYE_SHUT and T.nt_tile(GATE_COL, GATE_ROW) == GATE_SHUT and terminals() == TERM_IDLE .. "," .. TERM_IDLE, "the eye is shut, the gate shut, both terminals waiting")
+  check(u8("foe_mask") == MASK_JETS, "round 1: only the two flame jets are active (mask " .. u8("foe_mask") .. ")")
   T.shot("boss-room")
 
   -- Away from a terminal B licks; at one it hacks. With the eye shut a lick takes nothing.
-  hero.teleport(16, 160); wait(3)
-  press({b = true}, 2)
+  hero.teleport(LEFT_TERM_X, TERM_STAND_Y); wait(REACT_FRAMES)
+  press({b = true}, TAP_FRAMES)
   check(u8("tongue") == 0, "B at a terminal hacks, it does not lick")
-  wait(5)
+  wait(SETTLE_FRAMES)
   on_platform("left")
-  press({b = true}, 2)
+  press({b = true}, TAP_FRAMES)
   check(u8("tongue") > 0, "B away from a terminal licks")
-  wait(30)
-  check(u8("hp") == hp and bar() == "BOSS " .. hp .. "/" .. hp, "a lick at a shut eye takes nothing")
+  wait(LICK_RESOLVE_FRAMES)
+  check(u8("hp") == hp and bar() == boss_bar(hp), "a lick at a shut eye takes nothing")
 
-  -- The tongue rides the hover bob: at every phase of it, it stays 1 px below the top of Geeko's sprite. On the floor, out
+  -- The tongue rides the hover bob: at every phase of it, it stays TONGUE_DY px below the top of Geeko's sprite. On the floor, out
   -- of reach of the flame jets (they would knock Geeko away and blink him out).
-  wait_until(function() return u8("invuln") == 0 end, 200)      -- not blinking after an earlier hit
-  hero.teleport(48, 192)
-  wait(2)
-  press({right = true}, 1)
-  wait(12)
+  wait_until(function() return u8("invuln") == 0 end, T.tuning("INVULN_FRAMES") + TIMEOUT_MARGIN_FRAMES)      -- not blinking after an earlier hit
+  hero.teleport(FLOOR_LEFT_X, FLOOR_Y)
+  wait(TELEPORT_FRAMES)
+  press({right = true}, TURN_TAP_FRAMES)
+  wait(TURN_FRAMES)
   local follows, seen, heights = true, {}, {}
-  for _, delay in ipairs({0, 11, 22, 33, 44}) do
-    wait(delay)
-    press({b = true}, 2)
-    wait(3)
-    local tongue_i, geeko_i = T.oam_index(0x40), T.oam_index(0x00)
+  for phase = 0, BOB_PHASES - 1 do
+    wait(phase * BOB_STEP_FRAMES)
+    press({b = true}, TAP_FRAMES)
+    wait(REACT_FRAMES)
+    local tongue_i, geeko_i = T.oam_index(TONGUE_TILE), T.oam_index(GEEKO_TILE)
     local d = tongue_i and geeko_i and emu.read(tongue_i * 4, T.OAM) - emu.read(geeko_i * 4, T.OAM)
     seen[#seen + 1] = tostring(d)
     heights[geeko_i and emu.read(geeko_i * 4, T.OAM) or 0] = true
-    follows = follows and d == 1
+    follows = follows and d == TONGUE_DY
     wait(T.tuning("TONGUE_WAIT_FRAMES"))
   end
   local n = 0
   for _ in pairs(heights) do n = n + 1 end
   check(n > 1, "Geeko really bobs over those phases (" .. n .. " heights)")
-  check(follows, "the tongue follows the bob (its offset from Geeko's top, over 5 phases: " .. table.concat(seen, " ") .. ")")
+  check(follows, "the tongue follows the bob (its offset from Geeko's top, over " .. BOB_PHASES .. " phases: " .. table.concat(seen, " ") .. ")")
 
   -- Opening 1 (the left terminal, from the left platform): hits 1-3 shut the eye, the terminals come back, the laser joins.
-  round(16, "left", hits, hp)
+  round(LEFT_TERM_X, "left", hits, hp)
   hp = hp - hits
   check(eye() == EYE_SHUT, "the eye shuts after " .. hits .. " hits")
   check(terminals() == TERM_IDLE .. "," .. TERM_IDLE, "the terminals come back when the eye shuts")
-  check(bar() == "BOSS " .. hp .. "/" .. T.tuning("BOSS_HP"), "the HUD counts down (found '" .. bar() .. "')")
-  check(u8("foe_mask") == 11, "round 2: the floor flames join the jets (mask " .. u8("foe_mask") .. ")")
+  check(bar() == boss_bar(hp), "the HUD counts down (found '" .. bar() .. "')")
+  check(u8("foe_mask") == MASK_JETS_AND_FLAMES, "round 2: the floor flames join the jets (mask " .. u8("foe_mask") .. ")")
   T.shot("boss-eye-shut")
 
+  -- The floor flames: drawn between the vents, and they burn Geeko.
+  check(T.nt_tile(VENT_LEFT_COL, FLAME_ROW) == VENT_TILE and T.nt_tile(VENT_RIGHT_COL, FLAME_ROW) == VENT_TILE, "the floor flames have a vent at each end")
+  local cycle = T.tuning("ROOM_FOE_CYCLE")
+  check(wait_until(function() return T.nt_tile(FLAME_MID_COL, FLAME_ROW) == FLAME_TILE end, cycle + FALL_FRAMES), "the floor flames are drawn between the vents")
+  wait_until(function() return u8("invuln") == 0 end, T.tuning("INVULN_FRAMES") + FALL_FRAMES)    -- a jet may have burned Geeko during the licks
+  hero.teleport(FLOOR_CLEAR_X, FLOOR_DROP_Y)
+  local t0 = u16("time_left")
+  wait(T.tuning("FOE_WARN_FRAMES") + FALL_FRAMES)       -- the flames may only blink at first
+  local lost = t0 - u16("time_left")
+  check(lost >= T.tuning("ROOM_HIT_TIME_PENALTY_S") * FRAMES_PER_S, "the floor flames burn Geeko (time lost: " .. lost .. " frames)")
+
   -- Opening 2 (the right terminal, from the right platform): the drone joins.
-  round(224, "right", hits, hp)
+  round(RIGHT_TERM_X, "right", hits, hp)
   hp = hp - hits
-  check(eye() == EYE_SHUT and u8("foe_mask") == 15, "round 3: the drone joins (mask " .. u8("foe_mask") .. ")")
+  check(eye() == EYE_SHUT and u8("foe_mask") == MASK_ALL, "round 3: the drone joins (mask " .. u8("foe_mask") .. ")")
 
   -- The eye closes by itself when nobody licks it.
-  check(hack(16), "hack again")
-  check(wait_until(function() return eye() == EYE_SHUT end, T.tuning("BOSS_OPEN_FRAMES") + 20), "an unused opening ends by itself after BOSS_OPEN_FRAMES")
+  check(hack(LEFT_TERM_X), "hack again")
+  check(wait_until(function() return eye() == EYE_SHUT end, T.tuning("BOSS_OPEN_FRAMES") + TIMEOUT_MARGIN_FRAMES), "an unused opening ends by itself after BOSS_OPEN_FRAMES")
   check(u8("hp") == hp, "nothing was lost meanwhile")
 
   -- Sprites per scanline with everything on and the tongue out.
   on_platform("left")
   local worst = 0
-  press({b = true}, 2)
-  for _ = 1, 20 do worst = math.max(worst, T.max_sprites_per_scanline()); wait(1) end
+  press({b = true}, TAP_FRAMES)
+  for _ = 1, SPRITE_SAMPLE_FRAMES do worst = math.max(worst, T.max_sprites_per_scanline()); wait(1) end
   print("INFO  boss room, all foes and the tongue: " .. worst .. " sprites on the busiest scanline")
   wait(T.tuning("TONGUE_WAIT_FRAMES"))
 
   -- Opening 3: the last hits. The boss is beaten: the eye shuts, the foes go, the gate opens after the death flashes.
-  round(16, "left", hits, hp)
-  check(bar() == "BOSS 0/" .. T.tuning("BOSS_HP"), "no hit points left (found '" .. bar() .. "')")
-  wait(3)
-  check(u8("foe_mask") == 0 and eye() == EYE_SHUT, "the foes are off and the eye shuts")
-  check(T.nt_tile(30, 23) == GATE_SHUT, "the gate stays shut while the boss dies")
-  check(wait_until(function() return T.nt_tile(30, 23) == GATE_OPEN end, T.tuning("BOSS_DEATH_FRAMES") + 20), "the gate opens after the death flashes")
+  round(LEFT_TERM_X, "left", hits, hp)
+  check(bar() == boss_bar(0), "no hit points left (found '" .. bar() .. "')")
+  wait(REACT_FRAMES)
+  check(u8("foe_mask") == MASK_NONE and eye() == EYE_SHUT, "the foes are off and the eye shuts")
+  check(T.nt_tile(GATE_COL, GATE_ROW) == GATE_SHUT, "the gate stays shut while the boss dies")
+  check(wait_until(function() return T.nt_tile(GATE_COL, GATE_ROW) == GATE_OPEN end, T.tuning("BOSS_DEATH_FRAMES") + TIMEOUT_MARGIN_FRAMES), "the gate opens after the death flashes")
   T.shot("boss-beaten")
-  hero.teleport(240, 192)
-  check(wait_until(function() return u8("game_state") == STATE.RESULT end, 10), "the gate ends the room")
+  hero.teleport(GATE_X, FLOOR_Y)
+  check(wait_until(function() return u8("game_state") == STATE.RESULT end, STATE_FRAMES), "the gate ends the room")
 end
 
-T.run(body, 6000)
+T.run(body, MAX_RUN_FRAMES)
