@@ -39,8 +39,7 @@ void map_show(unsigned char epoch) {
 
     gfx_wipe(3);                         // the HUD rows stay
 
-    vram_adr(NTADR_A(12, 5));
-    VRAM_TEXT("TIME MAP");
+    TEXT_AT(12, 5, "TIME MAP");
 
     for (i = 0; i < NODES; ++i) {
         unsigned char col = node_col[i];
@@ -54,17 +53,13 @@ void map_show(unsigned char epoch) {
         vram_write(years[i], sizeof years[i]);
     }
 
-    vram_adr(NTADR_A(11, 17));
-    VRAM_TEXT("NEXT STOP");
+    TEXT_AT(11, 17, "NEXT STOP");
     vram_adr(NTADR_A(8, 19));
     vram_write(names[epoch], sizeof names[epoch]);
-    vram_adr(NTADR_A(10, 24));
-    VRAM_TEXT("PRESS A TO GO");
+    TEXT_AT(10, 24, "PRESS A TO GO");
 #if DEV_LEVEL_SELECT
-    vram_adr(NTADR_A(4, 26));
-    VRAM_TEXT("LEFT/RIGHT: PICK A LEVEL");
-    vram_adr(NTADR_A(5, 27));
-    VRAM_TEXT("A: RACE    SELECT: ROOM");
+    TEXT_AT(4, 26, "LEFT/RIGHT: PICK A LEVEL");
+    TEXT_AT(5, 27, "A: RACE    SELECT: ROOM");
 #endif
     shown = epoch;
 

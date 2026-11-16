@@ -12,7 +12,7 @@ local hero = T.geeko("hero")
 local function hx() return hero.x() / FP_ONE end
 local function hy() return hero.y() / FP_ONE end
 local teleport = hero.teleport
-local function foe_x() return u16("foe_x") / FP_ONE end
+local function foe_x(i) return T.foe_x(i) / FP_ONE end      -- foe 0 patrols the middle shelf, foe 1 the floor
 local function term_prog(i) return emu.read(sym.term_prog + i, T.RAM) end
 
 -- Background tiles (src/room.c, the 1990 skin): the floor's lit edge and body, a terminal's top-left (waiting, hacked) and
@@ -45,8 +45,9 @@ local START_X = 80                                -- column 10
 local NEAR_DRONE_X = 120                          -- the drone patrols the floor from 112 on
 local LOW_SHELF_Y, MID_SHELF_Y = 160, 128         -- Geeko's y on the left and right shelves, and on the middle one
 local UNDER_PLATFORM_X, ABOVE_PLATFORM_Y = 40, 100    -- the platform on row 22, columns 3-9, overhead / a drop onto it
-local DRONE_ROW_Y, DRONE_DROP_PX = 184, 10        -- Geeko falls from this far above the drone's row: overlap
+local DRONE_ROW_Y, DRONE_DROP_PX = 192, 10        -- Geeko falls from this far above the drone's row: overlap
 local RIGHT_TERM_X, MID_TERM_X = 200, 128         -- standing in the hack zone of the right / middle terminal
+local HITBOX_W = 12                            -- Geeko's and a foe's box (geeko.h, room.c)
 local GATE_TOUCH_X = 4                            -- next to the open gate
 
 -- OAM (struct of 4 bytes per sprite: y, tile, attributes, x): the sprites that carry Geeko and the drone.
@@ -70,17 +71,17 @@ local BOT_MAX_SECONDS = 60                        -- the bot's route takes less 
 
 -- The bot's route (part 2): where it walks to, how it jumps, how close is close enough.
 local BOT_START_X, LEFT_SHELF_EDGE_X = 4, 64      -- left of the left shelf; its right edge
-local MID_SHELF_EDGE_X = 150                      -- the middle shelf's right edge: walk off it
 local BOT_RIGHT_TERM_X = 208                      -- inside the right terminal's zone
-local RIGHT_SHELF_EDGE_X = 186                    -- the right shelf's left side, where the jump back starts
 local DROP_LANDED_X = 190                         -- it has dropped onto the right shelf
+local BOT_HOP_START_X = 100                      -- back up on the middle shelf: a run-up for the hop
+local HOP_LEAD_PX = 24                            -- the bot jumps when the drone is this close ahead (hitbox edge to hitbox edge)
+local HOP_HOLD_FRAMES = 34                        -- A held through the whole jump
 local WALK_TOL_PX, EDGE_TOL_PX = 3, 2
 local WALK_DEFAULT_FRAMES = 240
 local STOPPED_SPEED = 0.3                         -- px per frame
 local BRAKE_PX_PER_V2 = 8                         -- braking distance is about this times the speed squared
 local LOW_JUMP_AIR, LOW_JUMP_GLIDE = 30, 10       -- A held for this many frames, then the direction alone: up to the left shelf
-local MID_JUMP_AIR, MID_JUMP_GLIDE = 36, 20       -- ... to the middle shelf
-local BACK_JUMP_AIR, BACK_JUMP_GLIDE = 36, 4      -- ... from the right shelf back to the middle one
+local MID_JUMP_AIR, MID_JUMP_GLIDE = 36, 0        -- ... to the middle shelf
 
 
 local HACK_FRAMES = tuning("HACK_FRAMES_1990")
@@ -202,7 +203,7 @@ local function body()
 
   -- The drone: a touch costs time, knocks Geeko back, starts the invulnerability.
   wait(TELEPORT_FRAMES)
-  teleport(foe_x(), DRONE_ROW_Y - DRONE_DROP_PX)    -- falls onto the drone's row: overlap
+  teleport(foe_x(T.FLOOR_DRONE), DRONE_ROW_Y - DRONE_DROP_PX)    -- falls onto the drone's row: overlap
   local t0 = u16("time_left")
   wait(HIT_REACT_FRAMES)
   check(u8("invuln") > 0 or u8("hit_taken") == 1, "touching the drone is a hit")
@@ -300,9 +301,27 @@ local function body()
   wait(REACT_FRAMES)
   local frame0 = T.frame
 
-  -- Route: left shelf, up to the middle shelf (terminal 1), across to the right shelf (terminal 2),
-  -- back up-left to the middle shelf, off its left edge, down and left to the gate. The drone patrols
-  -- the floor between columns 14 and 22 and never meets Geeko on this route.
+  -- Route: left shelf, up to the middle shelf (terminal 1), across to the right shelf (terminal 2) past the
+  -- drone that patrols the right end of the middle shelf (a hop over it), off the right shelf's right edge,
+  -- then left along the floor past the floor drone (another hop) to the gate.
+  local function hop_walk(dir, foe, done, max)    -- walk in dir; jump over foe when it is close ahead
+    local air = 0
+    for _ = 1, max do
+      if done() then T.hold({}); return true end
+      local gap = dir == "right" and foe_x(foe) - hx() - HITBOX_W or hx() - foe_x(foe) - HITBOX_W
+      if air > 0 then
+        air = air - 1
+        T.hold({a = true, [dir] = true})
+      elseif hero.grounded() == 1 and gap > 0 and gap < HOP_LEAD_PX then
+        air = HOP_HOLD_FRAMES
+        T.hold({a = true, [dir] = true})
+      else
+        T.hold({[dir] = true})
+      end
+      wait(1)
+    end
+    T.hold({}); return false
+  end
   local function jump(dir, air, glide)      -- hold A and a direction, then glide on with the direction only
     T.hold({a = true, [dir] = true}); wait(air)
     T.hold({[dir] = true}); wait(glide)
@@ -317,23 +336,22 @@ local function body()
   check(walk_to(MID_TERM_X, WALK_TOL_PX, BOT_WALK_FRAMES), "bot: walks to terminal 1")
   check(hold_b_until(function() return hacked() == "1" end, HACK_FRAMES + BOT_HACK_MARGIN), "bot: hacks terminal 1")
 
-  check(walk_to(MID_SHELF_EDGE_X, WALK_TOL_PX, BOT_WALK_FRAMES), "bot: walks towards the middle shelf's right edge")
-  T.hold({right = true})                    -- walk off the edge: 32 px down onto the right shelf
-  wait_until(function() return on_surface(LOW_SHELF_Y) end, BOT_DROP_FRAMES)
-  T.hold({}); wait(BOT_SETTLE_FRAMES)
+  check(walk_to(BOT_HOP_START_X, WALK_TOL_PX, BOT_WALK_FRAMES), "bot: backs up for a run at the shelf drone")
+  check(hop_walk("right", 0, function() return on_surface(LOW_SHELF_Y) and hx() >= DROP_LANDED_X end, BOT_ROUTE_FRAMES),
+        "bot: hops over the shelf drone and walks off the edge")
+  wait(BOT_SETTLE_FRAMES)
   check(on_surface(LOW_SHELF_Y) and hx() >= DROP_LANDED_X, "bot: drops onto the right shelf (x " .. hx() .. ", y " .. hy() .. ")")
   check(walk_to(BOT_RIGHT_TERM_X, WALK_TOL_PX, BOT_WALK_FRAMES), "bot: walks to terminal 2")
   check(hold_b_until(function() return hacked() == tostring(TERMS) end, HACK_FRAMES + BOT_HACK_MARGIN), "bot: hacks terminal 2")
   wait(REACT_FRAMES)
   check(T.nt_tile(GATE_COL, GATE_TOP_ROW) == GATE_OPEN_TL, "bot: the gate is open")
 
-  check(walk_to(RIGHT_SHELF_EDGE_X, EDGE_TOL_PX, BOT_WALK_FRAMES), "bot: walks to the right shelf's edge")
-  jump("left", BACK_JUMP_AIR, BACK_JUMP_GLIDE)
-  check(on_surface(MID_SHELF_Y), "bot: jumps back onto the middle shelf (x " .. hx() .. ", y " .. hy() .. ")")
-
-  T.hold({left = true})
-  check(wait_until(function() return u8("game_state") == STATE.RESULT end, BOT_ROUTE_FRAMES), "bot: reaches the gate")
-  T.hold({})
+  T.hold({right = true})                    -- off the right edge, down to the floor
+  wait_until(function() return on_surface(FLOOR_Y) end, BOT_DROP_FRAMES)
+  T.hold({}); wait(BOT_SETTLE_FRAMES)
+  check(on_surface(FLOOR_Y), "bot: drops onto the floor (x " .. hx() .. ")")
+  check(hop_walk("left", T.FLOOR_DRONE, function() return u8("game_state") == STATE.RESULT end, BOT_ROUTE_FRAMES),
+        "bot: hops over the floor drone and reaches the gate")
   local elapsed = T.frame - frame0
   print(string.format("INFO  bot playthrough: %d frames (%.1f s), %s", elapsed, elapsed / FRAMES_PER_S,
         u8("hit_taken") == 1 and "hit at least once" or "no hits"))

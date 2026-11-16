@@ -52,7 +52,7 @@ T.HUD_COL, T.HUD_BAR_ROW = 1, 2                   -- the HUD's second row starts
 T.FLOOR_Y = 192                                   -- Geeko's top y when he stands on a room's floor (row 26)
 T.OBS_STAND_PX = 1                                -- src/obstacles.c: ground things stand this far above their lane
 T.BUG_H = 14                                      -- the race bug's hitbox height (src/obstacles.c OBS_BOX_H)
-T.ROOM_DRONE_Y = 184                              -- the 1990 room's drone: its patrol row (23) in pixels ...
+T.ROOM_DRONE_Y = 192                              -- the 1990 room's floor drone (foe 1; foe 0 patrols the middle shelf): its patrol row (24) in pixels ...
 T.ABOVE_DRONE_PX = 10                             -- ... and how far above it Geeko is put to land on it
 T.BOOT_FRAMES = 30                                -- the game is up after this many frames
 T.REACT_FRAMES = 3                                -- the game has reacted to a screen change, a button or a teleport
@@ -83,6 +83,8 @@ end
 local function addr(name) return assert(sym[name] or sym[name .. ".0"] or field_addr(name), "no symbol " .. name) end
 function T.u8(name)    return emu.read(addr(name), RAM) end
 function T.u16(name)   return T.u8(name) + BYTE_RADIX * emu.read(addr(name) + 1, RAM) end
+T.FLOOR_DRONE = 1
+function T.foe_x(i)    local a = addr("foe_x") + 2 * i; return emu.read(a, RAM) + BYTE_RADIX * emu.read(a + 1, RAM) end
 function T.poke(a, v)  emu.write(a, v, RAM) end
 function T.poke16(name, v) emu.write(addr(name), v % BYTE_RADIX, RAM); emu.write(addr(name) + 1, v // BYTE_RADIX, RAM) end
 

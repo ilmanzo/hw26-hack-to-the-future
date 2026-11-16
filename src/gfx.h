@@ -9,6 +9,9 @@
 // vram_write() of a string literal, its length counted by the compiler (not by hand).
 #define VRAM_TEXT(s)       vram_write((s), sizeof(s) - 1)
 
+// A string literal at tile (x, y) of nametable A. Rendering must be off.
+#define TEXT_AT(x, y, s)   do { vram_adr(NTADR_A(x, y)); VRAM_TEXT(s); } while (0)
+
 // Turn rendering off before drawing a whole screen. Writes still queued in the VRAM buffer (the HUD
 // numbers of the last frame) are flushed first, so they cannot land on top of the new screen later.
 void gfx_screen_off(void);

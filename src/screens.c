@@ -19,6 +19,19 @@
 #define RACE_TIME_CHARS    4      // "M:SS"
 #define TERMINALS_CHARS    3      // "N/M"
 
+// The cold screens (everything but background_draw) are code in bank 4, next to the boss music (assets/audio.s),
+// to keep the fixed region free: the public functions at the end switch to it and back. The NMI's music engine
+// restores whatever bank it found, so it may interrupt. Banked code must not switch the $8000 bank itself and
+// leave it switched: background_draw puts the bank back.
+#define SCREENS_BANK       4
+#define BANKED             __attribute__((noinline, section(".prg_rom_4.text")))
+#define IN_SCREENS_BANK(call) do { \
+        unsigned char old_bank = get_prg_8000(); \
+        set_prg_8000(SCREENS_BANK); \
+        call; \
+        set_prg_8000(old_bank); \
+    } while (0)
+
 #define STR_(x)            #x
 #define STR(x)             STR_(x)   // a tuning.h number as text, so the briefing cannot drift from it
 
@@ -26,16 +39,18 @@
 // blank, the street fills rows 4..29. `base_addr` is NTADR_A(0, 0) or NTADR_B(0, 0).
 void background_draw(unsigned int base_addr) {
     unsigned char nt = (base_addr >> 10) & 1;
+    unsigned char old_bank = get_prg_8000();
 
     vram_adr(base_addr);
     vram_fill(TILE_EMPTY, 4 * 32);
-    set_prg_8000(STREET_BANK);           // the street tables are not in the fixed region (the music engine switches back and forth itself)
+    set_prg_8000(STREET_BANK);           // the street tables are not in the fixed region
     vram_write(street_nt[nt], sizeof street_nt[nt]);
     vram_adr(base_addr + 0x3c0);
     vram_write(street_attr[nt], sizeof street_attr[nt]);
+    set_prg_8000(old_bank);
 }
 
-void title_screen_draw(void) {
+static BANKED void title_screen_draw_b(void) {
     ppu_off();
 
     // Clear Nametable 0
@@ -52,113 +67,85 @@ void title_screen_draw(void) {
     vram_fill(0, 40);
 
     // Title Banners (font tiles are indexed by ASCII; see tools/build_chr.py for the glyphs)
-    vram_adr(NTADR_A(7, 4));
-    VRAM_TEXT("HACK TO THE FUTURE");
+    TEXT_AT(7, 4, "HACK TO THE FUTURE");
 
-    vram_adr(NTADR_A(9, 6));
-    VRAM_TEXT("GEEKO MCFLY '85");
+    TEXT_AT(4, 6, "OPENSUSE HACK WEEK 26");
 
-    vram_adr(NTADR_A(4, 8));
-    VRAM_TEXT("OPENSUSE HACK WEEK 26");
+    TEXT_AT(8, 12, "SELECT: CREDITS");
 
-    vram_adr(NTADR_A(2, 11));
-    VRAM_TEXT("\"WHERE WE GO, NO ROADS!\"");
+    TEXT_AT(2, 9, "\"WHERE WE GO, NO ROADS!\"");
 
-    vram_adr(NTADR_A(8, 16));
-    VRAM_TEXT("PRESS START OR A");
+    TEXT_AT(8, 14, "PRESS START OR A");
 
-    vram_adr(NTADR_A(7, 18));
-    VRAM_TEXT("A: JUMP    B: DUCK");
+    TEXT_AT(7, 16, "A: JUMP    B: DUCK");
 
-    vram_adr(NTADR_A(8, 19));
-    VRAM_TEXT("UP/DOWN: MOVE");
-
-    vram_adr(NTADR_A(8, 14));
-    VRAM_TEXT("SELECT: CREDITS");
+    TEXT_AT(8, 17, "UP/DOWN: MOVE");
 
     ppu_on_all();
 }
 
-void game_over_show(unsigned char finished) {
+static BANKED void game_over_show_b(unsigned char finished) {
     static char buf[5];
 
     // Rendering off: this is more text than the VRAM buffer can flush in one vblank.
     gfx_screen_off();
     if (finished) gfx_wipe(3);           // came from the map: wipe it (the HUD stays)
     if (finished) {
-        vram_adr(NTADR_A(8, 6));
-        VRAM_TEXT("TO BE CONTINUED");
+        TEXT_AT(8, 6, "TO BE CONTINUED");
     } else {
-        vram_adr(NTADR_A(11, 6));
-        VRAM_TEXT("GAME OVER");
+        TEXT_AT(11, 6, "GAME OVER");
     }
-    vram_adr(NTADR_A(10, 8));
-    VRAM_TEXT("SCORE ");
+    TEXT_AT(10, 8, "SCORE ");
     hud_num5(score, buf);
     vram_write(buf, sizeof buf);
-    vram_adr(NTADR_A(7, 9));
-    VRAM_TEXT("RANK ");
+    TEXT_AT(7, 9, "RANK ");
     vram_write(rank_name(), RANK_NAME_LEN);
-    vram_adr(NTADR_A(7, 11));
-    VRAM_TEXT("PRESS A TO RESTART");
+    TEXT_AT(7, 11, "PRESS A TO RESTART");
     ppu_on_all();
 }
 
-void result_card_draw(unsigned char clean, unsigned char hacked, unsigned char total) {
+static BANKED void result_card_draw_b(unsigned char clean, unsigned char hacked, unsigned char total) {
     static char buf[5];
     unsigned int secs = race_frames / FRAMES_PER_S;
 
     gfx_screen_off();
     gfx_wipe(3);                         // the HUD rows stay
 
-    vram_adr(NTADR_A(8, 6));
-    VRAM_TEXT("INSTALL COMPLETE");
+    TEXT_AT(8, 6, "INSTALL COMPLETE");
 
-    vram_adr(NTADR_A(8, 8));
-    VRAM_TEXT("RACE TIME ");
+    TEXT_AT(8, 8, "RACE TIME ");
     buf[0] = '0' + secs / 60;
     buf[1] = ':';
     buf[2] = '0' + (secs % 60) / 10;
     buf[3] = '0' + secs % 10;
     vram_write(buf, RACE_TIME_CHARS);
 
-    vram_adr(NTADR_A(8, 9));
-    VRAM_TEXT("TERMINALS ");
+    TEXT_AT(8, 9, "TERMINALS ");
     buf[0] = '0' + hacked;
     buf[1] = '/';
     buf[2] = '0' + total;
     vram_write(buf, TERMINALS_CHARS);
 
-    vram_adr(NTADR_A(8, 10));
     if (clean) {
-        VRAM_TEXT("CLEAN ROOM BONUS");
+        TEXT_AT(8, 10, "CLEAN ROOM BONUS");
     } else {
-        VRAM_TEXT("HIT: NO BONUS");
+        TEXT_AT(8, 10, "HIT: NO BONUS");
     }
 
-    vram_adr(NTADR_A(8, 12));
-    VRAM_TEXT("SCORE ");
+    TEXT_AT(8, 12, "SCORE ");
     hud_num5(score, buf);
     vram_write(buf, sizeof buf);
 
-    vram_adr(NTADR_A(8, 13));
-    VRAM_TEXT("RANK  ");
+    TEXT_AT(8, 13, "RANK  ");
     vram_write(rank_name(), RANK_NAME_LEN);
 
-    vram_adr(NTADR_A(6, 16));
-    VRAM_TEXT("PRESS A TO CONTINUE");
+    TEXT_AT(6, 16, "PRESS A TO CONTINUE");
 
     ppu_on_all();
 }
 
-// Text at (col, row), its length counted by the compiler.
-static void put(unsigned char col, unsigned char row, const char *s) {
-    vram_adr(NTADR_A(col, row));
-    vram_write(s, strlen(s));
-}
-
 // One line per row; keep in step with the README's credits (the CC-BY 3.0 ones are a licence duty).
-static const char credits_text[] =
+static const char credits_text[] __attribute__((section(".prg_rom_4.rodata"))) =
     "CREDITS\n"
     "\n"
     "MUSIC BY SHIRU8BIT, CC-BY 3.0\n"
@@ -176,7 +163,7 @@ static const char credits_text[] =
     "CC-BY 3.0: CREATIVECOMMONS.ORG/\n"
     "LICENSES/BY/3.0";
 
-void credits_show(void) {
+static BANKED void credits_show_b(void) {
     const char *p = credits_text;
     unsigned char row = CREDITS_ROW, n;
 
@@ -192,11 +179,11 @@ void credits_show(void) {
         if (*p) ++p;                     // the line break
         ++row;
     }
-    put(8, 25, "PRESS A OR START");
+    TEXT_AT(8, 25, "PRESS A OR START");
     ppu_on_all();
 }
 
-void brief_show(unsigned char epoch, unsigned char room) {
+static BANKED void brief_show_b(unsigned char epoch, unsigned char room) {
     static char head[16];
 
     gfx_screen_off();
@@ -206,40 +193,49 @@ void brief_show(unsigned char epoch, unsigned char room) {
     strcpy(head, room ? "LEVEL _: ROOM" : "LEVEL _: STREET");
     head[6] = '1' + epoch;
     if (room && epoch >= 4) strcpy(head + 9, "BOSS");
-    put(room ? 9 : 8, 4, head);
+    vram_adr(NTADR_A(room ? 9 : 8, 4));
+    vram_write(head, strlen(head));
 
     if (room && epoch >= 4) {
-        put(2, 7,  "HACK A TERMINAL: EYE OPENS");
-        put(2, 8,  "THEN TAP B TO LICK THE EYE");
-        put(2, 10, "D-PAD: RUN    A: JUMP");
-        put(2, 12, STR(BOSS_HITS_PER_WINDOW) " HITS SHUT THE EYE AGAIN");
-        put(2, 13, STR(BOSS_HP) " HITS BEAT THE MAINFRAME");
-        put(2, 15, "FOE HIT: -" STR(ROOM_HIT_TIME_PENALTY_S) " SEC, NO BONUS");
+        TEXT_AT(2, 7, "HACK A TERMINAL: EYE OPENS");
+        TEXT_AT(2, 8, "THEN TAP B TO LICK THE EYE");
+        TEXT_AT(2, 10, "D-PAD: RUN    A: JUMP");
+        TEXT_AT(2, 12, STR(BOSS_HITS_PER_WINDOW) " HITS SHUT THE EYE AGAIN");
+        TEXT_AT(2, 13, STR(BOSS_HP) " HITS BEAT THE MAINFRAME");
+        TEXT_AT(2, 15, "FOE HIT: -" STR(ROOM_HIT_TIME_PENALTY_S) " SEC, NO BONUS");
         hud_draw_static(HUD_BOSS);              // BOSS, not HACK
         hud_update(1, 0, 0);
     } else if (room) {
-        put(2, 7,  "HACK ALL TERMINALS");
-        put(2, 8,  "THEN REACH THE OPEN GATE");
-        put(2, 10, "D-PAD: RUN    A: JUMP");
-        put(2, 11, "STAND AT A TERMINAL AND");
-        put(2, 12, "HOLD B TO HACK IT");
-        put(2, 14, "HACKED: +" STR(TERMINAL_POINTS) " PTS, +" STR(HACK_TIME_BONUS_S) " SEC");
-        put(2, 15, "CLEAN ROOM: +" STR(CLEAN_ROOM_POINTS) " PTS");
-        put(2, 16, "FOE HIT: -" STR(ROOM_HIT_TIME_PENALTY_S) " SEC, NO BONUS");
+        TEXT_AT(2, 7, "HACK ALL TERMINALS");
+        TEXT_AT(2, 8, "THEN REACH THE OPEN GATE");
+        TEXT_AT(2, 10, "D-PAD: RUN    A: JUMP");
+        TEXT_AT(2, 11, "STAND AT A TERMINAL AND");
+        TEXT_AT(2, 12, "HOLD B TO HACK IT");
+        TEXT_AT(2, 14, "HACKED: +" STR(TERMINAL_POINTS) " PTS, +" STR(HACK_TIME_BONUS_S) " SEC");
+        TEXT_AT(2, 15, "CLEAN ROOM: +" STR(CLEAN_ROOM_POINTS) " PTS");
+        TEXT_AT(2, 16, "FOE HIT: -" STR(ROOM_HIT_TIME_PENALTY_S) " SEC, NO BONUS");
         hud_draw_static(HUD_ROOM);              // HACK, not SPD, and the room's year
         hud_update(1, 0, 0);
     } else {
-        put(2, 7,  "REACH " STR(MPH_WARP) " MPH TO TIME WARP");
-        put(2, 9,  "UP/DOWN: CHANGE LANE");
-        put(2, 10, "A: JUMP    B: DUCK");
-        put(2, 11, "HOLD RIGHT: GO FASTER");
-        put(2, 13, "CRASH: -" STR(CRASH_MPH_LOSS) " MPH, -" STR(HIT_TIME_PENALTY_S) " SEC");
-        put(2, 15, "DODGE: +" STR(DODGE_POINTS) " PTS EACH");
-        put(2, 16, "KEEP DODGING: SCORE UP TO X" STR(MULT_MAX));
-        put(2, 17, "A CRASH RESETS THE BONUS");
+        TEXT_AT(2, 7, "REACH " STR(MPH_WARP) " MPH TO TIME WARP");
+        TEXT_AT(2, 9, "UP/DOWN: CHANGE LANE");
+        TEXT_AT(2, 10, "A: JUMP    B: DUCK");
+        TEXT_AT(2, 11, "HOLD RIGHT: GO FASTER");
+        TEXT_AT(2, 13, "CRASH: -" STR(CRASH_MPH_LOSS) " MPH, -" STR(HIT_TIME_PENALTY_S) " SEC");
+        TEXT_AT(2, 15, "DODGE: +" STR(DODGE_POINTS) " PTS EACH");
+        TEXT_AT(2, 16, "KEEP DODGING: SCORE UP TO X" STR(MULT_MAX));
+        TEXT_AT(2, 17, "A CRASH RESETS THE BONUS");
     }
-    put(2, 20, "CLOCK AT ZERO: GAME OVER");
-    put(8, 25, "PRESS A OR START");
+    TEXT_AT(2, 20, "CLOCK AT ZERO: GAME OVER");
+    TEXT_AT(8, 25, "PRESS A OR START");
 
     ppu_on_all();
 }
+
+void title_screen_draw(void) { IN_SCREENS_BANK(title_screen_draw_b()); }
+void game_over_show(unsigned char finished) { IN_SCREENS_BANK(game_over_show_b(finished)); }
+void result_card_draw(unsigned char clean, unsigned char hacked, unsigned char total) {
+    IN_SCREENS_BANK(result_card_draw_b(clean, hacked, total));
+}
+void credits_show(void) { IN_SCREENS_BANK(credits_show_b()); }
+void brief_show(unsigned char epoch, unsigned char room) { IN_SCREENS_BANK(brief_show_b(epoch, room)); }

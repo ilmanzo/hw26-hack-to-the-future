@@ -68,7 +68,7 @@ local function body()
     check(drawn >= BLINK_MIN and drawn <= BLINK_MAX, "invulnerability ON: Geeko blinks (drawn in " .. drawn .. " of " .. BLINK_FRAMES .. " frames)")
     if tuning("DEV_LEVEL_SELECT") == 1 then
       check(T.enter_room(), "enter room 1")
-      T.geeko("hero").teleport(T.u16("foe_x") / FP_ONE, ROOM_DRONE_Y - ABOVE_DRONE_PX)
+      T.geeko("hero").teleport(T.foe_x(T.FLOOR_DRONE) / FP_ONE, ROOM_DRONE_Y - ABOVE_DRONE_PX)
       t0 = u16("time_left")
       wait(DRONE_FRAMES)
       check(t0 - u16("time_left") <= DRONE_CLOCK_SLACK_FRAMES, "invulnerability ON: the drone costs no time")
