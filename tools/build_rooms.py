@@ -8,6 +8,7 @@ Only rooms the game can play are emitted: the ones with a gate. Every room is ch
 a platform out of the jump's range stops the build.
 """
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,6 +18,14 @@ FOE_TYPES = {"d": "FOE_DRONE", "b": "FOE_BUG", "p": "FOE_POPUP", "c": "FOE_CEILI
              "s": "FOE_SPARK", "k": "FOE_PADLOCK", "h": "FOE_HOOK", "o": "FOE_BOT"}      # ids 1, 2, ... in this order
 
 
+def room_c_limit(name):
+    """MAX_FOES / MAX_TERMS of src/room.c: the size of its per-room arrays."""
+    m = re.search(rf"#define\s+{name}\s+(\d+)", open(os.path.join(check_rooms.ROOT, "src", "room.c")).read())
+    if not m:
+        sys.exit(f"build_rooms.py: cannot find {name} in src/room.c (renamed? update the pattern)")
+    return int(m.group(1))
+
+
 def playable(room):
     return room.gate is not None
 
@@ -24,7 +33,11 @@ def playable(room):
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "assets/rooms.h"
     rooms = [r for r in check_rooms.ROOMS if playable(r)]
+    max_foes, max_terms = room_c_limit("MAX_FOES"), room_c_limit("MAX_TERMS")
     for r in rooms:
+        if len(r.foes) > max_foes or len(r.terminals) > max_terms:
+            sys.exit(f"build_rooms.py: room '{r.name}' has {len(r.foes)} foes and {len(r.terminals)} terminals, "
+                     f"src/room.c holds at most {max_foes} and {max_terms}")
         bad = r.problems()
         if bad and os.environ.get("NO_REACH_CHECK"):    # experiment switch: warn, build anyway
             print(f"build_rooms.py: WARNING room '{r.name}' has platforms out of reach (ignored):\n  " + "\n  ".join(bad))

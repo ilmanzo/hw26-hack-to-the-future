@@ -18,7 +18,6 @@ import sys
 W, H = 32, 30
 FLOOR = 26          # top row of the floor
 MARGIN = 8          # px of safety on every limit
-DROP_GAP = 6        # tiles: widest gap for a drop onto a lower surface
 RUN_PX = 2          # px/frame a jump across a gap is sized for: GEEKO_RUN_MAX is 2 (1 = "no run-up needed")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -114,7 +113,7 @@ class Room:
             if a0 < b0 or a1 > b1:
                 return None
             return 1, "it is right above and covers it: there is no column to jump from"
-        reach = max_gap(rise) if rise >= 0 else DROP_GAP
+        reach = max_gap(max(rise, 0))          # a drop falls longer than a level jump: at least as far
         if not overlap and gap > reach:
             how = f"a jump up {rise}" if rise > 0 else "a jump across" if rise == 0 else "a drop"
             return gap - reach, f"it is {gap} tiles away, {how} covers {reach}"
@@ -353,6 +352,8 @@ def selftest():
     assert len(far) == 1 and "9 tiles away" in far[0] and "terminal 1" in far[0], far
     high = Room("t", [FL, (22, 22, 4, 8), (14, 14, 6, 10)], terminals=[(22, 6)], gate=None, start=(26, 2)).problems()
     assert len(high) == 1 and "8 tiles higher" in high[0], high
+    drop = Room("t", [(26, 29, 0, 6), (27, 29, 15, 20)], terminals=[(27, 16)], gate=None, start=(26, 2)).problems()
+    assert not drop, f"a drop of 1 row covers a level jump's gap of 8: {drop}"
 
     # the file format: every room reads back as it prints, and the mistakes are named
     for room in ROOMS:

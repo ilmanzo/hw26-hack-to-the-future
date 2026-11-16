@@ -36,6 +36,7 @@ static const unsigned char skins[2][4] = { { 0xf8, 0xf9, 0xfa, 0xfb }, { 0xa5, 0
 #define MAX_TERMS        6
 #define MAX_FOES         4
 #define EPOCHS           (BOSS_EPOCH + 1)
+_Static_assert(N_ROOMS == EPOCHS, "assets/rooms.txt: one playable room (with a gate) per era, in order");
 #define FOE_TYPES        10                // the FOE_* ids of assets/rooms.h, 0 unused
 
 // Attribute palettes of the room's tiles (src/palettes.h): terminals, gate and the laser or flames (red, orange),

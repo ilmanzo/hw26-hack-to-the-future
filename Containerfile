@@ -1,4 +1,4 @@
-FROM registry.suse.com/bci/bci-base:latest
+FROM registry.suse.com/bci/bci-base:15.7
 
 # Version and checksum must change together (sha256 of llvm-mos-linux.tar.xz for that release).
 ARG LLVM_MOS_VERSION=v23.3.0
