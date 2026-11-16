@@ -59,7 +59,7 @@
 
 // ROM image: 64 KB of PRG (the MMC3 linker script needs more than 32), one 8 KB tileset.
 MAPPER_PRG_ROM_KB(64);
-MAPPER_CHR_ROM_KB(8);
+MAPPER_CHR_ROM_KB(16);
 
 static unsigned char game_state = STATE_TITLE;
 static unsigned char scene = SCENE_BLANK;   // SCENE_*; none on the title screen
@@ -304,7 +304,6 @@ int main(void) {
     sfx_init();
     ppu_off();
 
-    pal_bg(race_bg_palette[0]);
     pal_spr(spr_palette);
 
     bank_spr(1); // Use CHR pattern table 1 for sprites

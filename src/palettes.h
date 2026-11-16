@@ -22,7 +22,7 @@
 // (assets/street.txt) in other colours, black behind all of them. Sub-palette numbers are the attribute values
 // in street.txt: 0 is the road and the HUD text (the same in every era: a dark grey road, so that Geeko stands out;
 // light grey lane marks, white text); 1 is the sky (its third colour) and the buildings that are teal in 1990; 2 the
-// yellow ones; 3 the red ones. The title screen uses 1990's. Do not use $0D, $1D, $2D or $3D: neslib's brightness
+// yellow ones; 3 the red ones. Do not use $0D, $1D, $2D or $3D: neslib's brightness
 // table changes them ($2D shows as $10).
 #define RACE_PAL_ROAD C_BLACK, 0x00, 0x10, C_WHITE
 static const unsigned char race_bg_palette[4][16] = {
@@ -46,6 +46,15 @@ static const unsigned char room_bg_palette[5][16] = {
     { C_BLACK, C_ELECTRIC_BLU, 0x2c, C_WHITE, C_BLACK, C_WHITE, 0x21, TERM_GREEN, ROOM_PAL_2_3 },       // 2010: cyan, white laptop
     { C_BLACK, 0x0a, 0x1a, 0x2a, C_BLACK, C_DARK_GRAY, 0x24, TERM_GREEN, ROOM_PAL_2_3 },                // 2020: green, glass screen
     { 0x03, 0x02, 0x13, C_WHITE, C_BLACK, C_DARK_GRAY, 0x24, TERM_GREEN, ROOM_PAL_2_3 }                 // boss: violet, with brick of dark blue and purple
+};
+
+// The shared screens, coloured after the Hack Week 26 artwork (concept-art/hw26/). The map, briefings, credits, result
+// card and TO BE CONTINUED are the blueprint: green lines on dark teal (sub-palette 0 is the text and the HUD; 1 and 2
+// are the map's nodes, as room_bg_palette[0]). The title's palette comes with its picture (assets/title.h).
+#define HW_TEAL        0x0c
+#define HW_LINE        0x2a
+static const unsigned char screen_bg_palette[16] = {
+    HW_TEAL, 0x06, C_FIRE_RED, HW_LINE, C_BLACK, 0x37, 0x11, TERM_GREEN, ROOM_PAL_2_3
 };
 
 // Sprite Palette (4 sub-palettes of 4 colors each)

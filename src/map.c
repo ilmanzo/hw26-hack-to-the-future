@@ -35,7 +35,7 @@ void map_show(unsigned char epoch) {
     unsigned char i;
 
     gfx_screen_off();
-    pal_bg(room_bg_palette[0]);
+    pal_bg(screen_bg_palette);
 
     gfx_wipe(3);                         // the HUD rows stay
 

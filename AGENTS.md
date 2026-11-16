@@ -19,6 +19,7 @@ python3 tools/check_rooms.py [-v]   # read assets/rooms.txt, check every platfor
 ## Keep in sync
 
 * Art is ASCII in `tools/build_chr.py`; `src/` uses the tile ids as numbers. The race street is `assets/street.txt`, turned into tiles by `tools/street.py`. Edit those, not `graphics.chr`.
+* The title picture is `assets/title_geeko.png` (96x112, NES colours of `tools/title_art.py`, at most 3 colours plus the teal backdrop per 16x16 block, at most 128 tiles); `make` turns it into `assets/title.chr` (CHR units 8-9, swapped in for tiles 0x80-0xFF by the title, put back by `gfx_screen_off()`) and `assets/title.h` (map, attributes, palette).
 * Rooms are drawn as ASCII in `assets/rooms.txt` (format at its top); `make` turns the playable ones into `assets/rooms.h`.
 * Geeko is `assets/geeko.png`: 16 px wide, riding pose over ducking pose, each 16x16 = 2x2 tiles row-major (`sprites.h` assumes that layout). Colours and accepted formats: `tools/pngart.py`.
 * The credits screen (`credits_text` in `screens.c`) names every track and art pack of the README's credits; `tests/smoke.lua` checks the CC-BY 3.0 tracks against the README.

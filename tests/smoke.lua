@@ -183,6 +183,7 @@ local function body()
   check(u8("music_playing") == INTRO_TRACK, "the title screen plays the intro track (track " .. u8("music_playing") .. ")")
   local blank = T.blank_glyphs()
   check(blank == "", "every character on the title screen has a glyph (blank: '" .. blank .. "')")
+  check(T.bg_hi_tile_from("assets/title.chr", 0), "the title switches in the CHR banks of its picture")
   T.shot("title")
 
   -- The credits (SELECT on the title): every CC-BY 3.0 track of the README's credits is named, with the
@@ -191,6 +192,7 @@ local function body()
   press({select = true}, TAP_FRAMES)
   check(wait_until(function() return u8("game_state") == STATE.CREDITS end, CREDITS_FRAMES), "SELECT on the title shows the credits")
   wait(REACT_FRAMES)
+  check(T.bg_hi_tile_from("assets/graphics.chr", 0x800), "leaving the title puts the game's CHR banks back")
   local readme = assert(io.open((os.getenv("ROOT") or ".") .. "/README.md")):read("a")
   local by_count = 0
   for title in readme:gmatch('"([^"]+)" by [^,\n]+, CC%-BY 3%.0') do
@@ -536,7 +538,7 @@ local function body()
   check(shows(BRIEF_COL, BRIEF_ROW, BRIEF_TITLE) and shows(BRIEF_HINT_COL, BRIEF_HINT_ROW, BRIEF_HINT), "the room briefing is up (found '" .. T.nt_text(BRIEF_COL, BRIEF_ROW, #BRIEF_TITLE) .. "')")
   check(hud_top() == hud_top_for(ROOM_1_YEAR) and shows(HUD_COL, HUD_LOWER_ROW, ROOM_HACK_LABEL),
         "the HUD on the briefing is the room's, in 1990 (found '" .. hud_top() .. "' / '" .. T.nt_text(HUD_COL, HUD_LOWER_ROW, #ROOM_HACK_TEXT) .. "')")
-  check(T.palette(0) == BLACK, "the briefing has a black background")
+  check(T.palette(0) == T.SCREEN_BACKDROP, "the briefing has the Hack Week teal background")
   local left = u16("time_left")
   wait(BRIEF_WAIT_FRAMES)
   check(u8("game_state") == STATE.BRIEF_ROOM and u16("time_left") == left, "the room briefing waits and the clock stands still")

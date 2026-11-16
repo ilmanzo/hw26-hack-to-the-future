@@ -92,7 +92,7 @@ local function body()
   check(T.nt_text(NODE_COL[1] - 1, YEAR_ROW, #FIRST_YEAR) == FIRST_YEAR and T.nt_text(NODE_COL[BOSS_NODE] - 1, YEAR_ROW, #LAST_YEAR) == LAST_YEAR, "the eras are labelled with their years")
   check(at_centre(STOP_ROW, #"UNIX LABS") == "UNIX LABS", "the next stop is named (found '" .. at_centre(STOP_ROW, #"UNIX LABS") .. "')")
   check(nodes() == nodes_after(0), "no era done yet, the boss at the end (" .. nodes() .. ")")
-  check(T.palette(BACKDROP_ENTRY) == BLACK, "the map has a black background")
+  check(T.palette(BACKDROP_ENTRY) == T.SCREEN_BACKDROP, "the map has the Hack Week teal background")
   check(hud() == T.full_clock() .. "  YEAR 1985  X1", "the HUD stays on the map (found '" .. hud() .. "')")
   T.shot("map")
 

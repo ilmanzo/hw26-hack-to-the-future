@@ -5,6 +5,8 @@
 assets/graphics.chr
 assets/rooms.h
 assets/street.h
+assets/title.chr
+assets/title.h
 __pycache__/
 
 # test output (screenshots)
@@ -15,6 +17,7 @@ tests/out/
 *.jpg
 *.jpeg
 !assets/geeko.png
+!assets/title_geeko.png
 
 # music candidates: the renders are re-downloadable (see music-candidates/CREDITS.md); modules and credits are kept
 music-candidates/**/*.mp3

@@ -10,6 +10,8 @@ TARGET = hacktothefuture.nes
 CHR_ROM = assets/graphics.chr
 ROOMS_H = assets/rooms.h
 STREET_H = assets/street.h
+TITLE_CHR = assets/title.chr
+TITLE_H = assets/title.h
 
 SRCS = $(wildcard src/*.c) assets/chr-rom.s assets/audio.s
 AUDIO = $(wildcard assets/audio/*.s assets/audio/*.dmc)
@@ -31,7 +33,12 @@ $(ROOMS_H): tools/build_rooms.py tools/check_rooms.py assets/rooms.txt src/geeko
 $(STREET_H): tools/street.py assets/street.txt
 	$(PYTHON) tools/street.py $(STREET_H)
 
-$(TARGET): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(AUDIO)
+# one run writes both (make 4.2 in the container has no grouped targets)
+$(TITLE_CHR): tools/title_art.py assets/title_geeko.png
+	$(PYTHON) tools/title_art.py $(TITLE_CHR) $(TITLE_H)
+$(TITLE_H): $(TITLE_CHR)
+
+$(TARGET): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H) $(AUDIO)
 	@command -v $(CC) >/dev/null || { echo "$(CC) not found: install llvm-mos (PATH or CC=<path>), or use 'make podman'"; exit 1; }
 	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDFLAGS)
 	@echo "[SUCCESS] Built $(TARGET) for NES MMC3"
@@ -42,7 +49,7 @@ podman:
 	podman run --rm -v "$(CURDIR)":/src:Z llvm-mos make
 
 clean:
-	rm -f $(TARGET) $(CHR_ROM) $(ROOMS_H) $(STREET_H)
+	rm -f $(TARGET) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H)
 
 # Needs a built ROM (make, or make podman). Exit code 0 = all passed.
 TESTS = tests/smoke.lua tests/room.lua tests/rooms.lua tests/map.lua tests/sprites.lua tests/cheats.lua tests/music.lua tests/boss.lua
@@ -50,6 +57,7 @@ TESTS = tests/smoke.lua tests/room.lua tests/rooms.lua tests/map.lua tests/sprit
 test:
 	@test -f $(TARGET) || { echo "build $(TARGET) first"; exit 1; }
 	$(PYTHON) tools/pngart.py --selftest
+	$(PYTHON) tools/title_art.py --selftest
 	$(PYTHON) tools/check_rooms.py
 	mkdir -p tests/out
 	@for t in $(TESTS); do \

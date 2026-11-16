@@ -213,6 +213,20 @@ end
 
 -- A palette RAM entry ($3F00-$3F1F); entry 0 is the background colour.
 function T.palette(i) return emu.read(i, emu.memType.nesPaletteRam) end
+-- Does background tile 0x80 in the PPU hold the 16 bytes at `offset` of a CHR file? It tells which CHR
+-- banks are switched in: the title's picture (assets/title.chr, offset 0) or the game's tiles (graphics.chr, 0x800).
+local TILE_BYTES, BG_HI_TILE_ADDR = 16, 0x0800
+function T.bg_hi_tile_from(file, offset)
+  local f = assert(io.open(ROOT .. "/" .. file, "rb"))
+  f:seek("set", offset)
+  local want = f:read(TILE_BYTES)
+  f:close()
+  for i = 1, TILE_BYTES do
+    if emu.read(BG_HI_TILE_ADDR + i - 1, T.PPU) ~= want:byte(i) then return false end
+  end
+  return true
+end
+T.SCREEN_BACKDROP = 0x0c   -- HW_TEAL (palettes.h): map, briefings, credits, result card, title
 
 function T.shot(name)
   local f = io.open(ROOT .. "/tests/out/" .. name .. ".png", "wb")

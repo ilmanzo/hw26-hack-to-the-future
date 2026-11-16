@@ -1,5 +1,6 @@
 #include <neslib.h>
 #include <nesdoug.h>
+#include <mapper.h>
 
 #include "game.h"
 #include "gfx.h"
@@ -15,6 +16,8 @@ static unsigned char attr[ATTR_BYTES];    // the attribute table of nametable A
 void gfx_screen_off(void) {
     ppu_off();
     flush_vram_update2();
+    set_chr_bank(GFX_CHR_REG_BG_HI, GFX_CHR_UNIT_BG_HI);
+    set_chr_bank(GFX_CHR_REG_BG_HI + 1, GFX_CHR_UNIT_BG_HI + 1);
 }
 
 void gfx_wipe(unsigned char first_row) {

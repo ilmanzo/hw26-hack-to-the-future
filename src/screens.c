@@ -12,12 +12,16 @@
 #include "tuning.h"
 
 #include "street.h"      // generated from assets/street.txt by tools/street.py
+#include "title.h"       // generated from assets/title_geeko.png by tools/title_art.py
 
 #define CREDITS_COL        1
 #define CREDITS_ROW        3
 #define TILE_EMPTY         0x00   // font space: black
 #define RACE_TIME_CHARS    4      // "M:SS"
 #define TERMINALS_CHARS    3      // "N/M"
+#define TITLE_ART_COL      20     // the picture's top-left tile (even: the attribute grid)
+#define TITLE_ART_ROW      2
+#define TITLE_CHR_BANK     8      // 1 KB CHR units 8-9: assets/title.chr, after the 8 KB of graphics.chr
 
 // The cold screens (everything but background_draw) are code in bank 4, next to the boss music (assets/audio.s),
 // to keep the fixed region free: the public functions at the end switch to it and back. The NMI's music engine
@@ -50,36 +54,39 @@ void background_draw(unsigned int base_addr) {
     set_prg_8000(old_bank);
 }
 
+// The title: the surfing Geeko of the Hack Week 26 banner (assets/title_geeko.png, tools/title_art.py) top right,
+// the name beside him, the keys below. His tiles are 0x80-0xFF of two CHR banks of their own, switched in here;
+// gfx_screen_off() puts the game's back before the next screen.
 static BANKED void title_screen_draw_b(void) {
-    ppu_off();
+    unsigned char r, c;
 
-    // Clear Nametable 0
-    vram_adr(NTADR_A(0, 0));
-    vram_fill(TILE_EMPTY, 1024);
+    gfx_screen_off();
+    set_chr_bank(GFX_CHR_REG_BG_HI, TITLE_CHR_BANK);
+    set_chr_bank(GFX_CHR_REG_BG_HI + 1, TITLE_CHR_BANK + 1);
+    pal_bg(title_bg_palette);
+    gfx_wipe(0);
 
-    background_draw(NTADR_A(0, 0));
+    for (r = 0; r < TITLE_ART_ROWS; ++r) {
+        vram_adr(NTADR_A(TITLE_ART_COL, TITLE_ART_ROW + r));
+        vram_write(title_art_nt + r * TITLE_ART_COLS, TITLE_ART_COLS);
+    }
+    for (r = 0; r < TITLE_ART_ROWS / 2; ++r) {
+        for (c = 0; c < TITLE_ART_COLS / 2; ++c) {
+            gfx_attr_set(TITLE_ART_COL + 2 * c, TITLE_ART_ROW + 2 * r, title_art_attr[r * (TITLE_ART_COLS / 2) + c]);
+        }
+    }
+    gfx_attr_flush();
 
-    // The buildings would hide the text: black above the road, and the attribute rows of the text
-    // (0..19) back to palette 0, white.
-    vram_adr(NTADR_A(0, 4));
-    vram_fill(TILE_EMPTY, 14 * 32);
-    vram_adr(0x23c0);
-    vram_fill(0, 40);
+    // Font tiles are indexed by ASCII (tools/build_chr.py); sub-palette 0 of the title draws them white.
+    TEXT_AT(1, 6, "HACK TO THE FUTURE");
+    TEXT_AT(1, 9, "OPENSUSE");
+    TEXT_AT(1, 10, "HACK WEEK 26");
 
-    // Title Banners (font tiles are indexed by ASCII; see tools/build_chr.py for the glyphs)
-    TEXT_AT(7, 4, "HACK TO THE FUTURE");
-
-    TEXT_AT(4, 6, "OPENSUSE HACK WEEK 26");
-
-    TEXT_AT(8, 12, "SELECT: CREDITS");
-
-    TEXT_AT(2, 9, "\"WHERE WE GO, NO ROADS!\"");
-
-    TEXT_AT(8, 14, "PRESS START OR A");
-
-    TEXT_AT(7, 16, "A: JUMP    B: DUCK");
-
-    TEXT_AT(8, 17, "UP/DOWN: MOVE");
+    TEXT_AT(8, 18, "PRESS START OR A");
+    TEXT_AT(8, 20, "SELECT: CREDITS");
+    TEXT_AT(7, 23, "A: JUMP    B: DUCK");
+    TEXT_AT(8, 24, "UP/DOWN: MOVE");
+    TEXT_AT(4, 27, "\"WHERE WE GO, NO ROADS!\"");
 
     ppu_on_all();
 }
@@ -89,8 +96,9 @@ static BANKED void game_over_show_b(unsigned char finished) {
 
     // Rendering off: this is more text than the VRAM buffer can flush in one vblank.
     gfx_screen_off();
-    if (finished) gfx_wipe(3);           // came from the map: wipe it (the HUD stays)
-    if (finished) {
+    if (finished) {                      // came from the map: wipe it (the HUD stays); else over the scene
+        pal_bg(screen_bg_palette);
+        gfx_wipe(3);
         TEXT_AT(8, 6, "TO BE CONTINUED");
     } else {
         TEXT_AT(11, 6, "GAME OVER");
@@ -109,6 +117,7 @@ static BANKED void result_card_draw_b(unsigned char clean, unsigned char hacked,
     unsigned int secs = race_frames / FRAMES_PER_S;
 
     gfx_screen_off();
+    pal_bg(screen_bg_palette);
     gfx_wipe(3);                         // the HUD rows stay
 
     TEXT_AT(8, 6, "INSTALL COMPLETE");
@@ -168,6 +177,7 @@ static BANKED void credits_show_b(void) {
     unsigned char row = CREDITS_ROW, n;
 
     gfx_screen_off();
+    pal_bg(screen_bg_palette);
     gfx_wipe(0);
     while (*p) {
         n = strcspn(p, "\n");
@@ -187,7 +197,7 @@ static BANKED void brief_show_b(unsigned char epoch, unsigned char room) {
     static char head[16];
 
     gfx_screen_off();
-    pal_bg(room_bg_palette[0]);          // black, also when coming from the warp
+    pal_bg(screen_bg_palette);           // also when coming from the warp
     gfx_wipe(3);                         // the HUD rows stay
 
     strcpy(head, room ? "LEVEL _: ROOM" : "LEVEL _: STREET");

@@ -14,7 +14,13 @@
 
 // Turn rendering off before drawing a whole screen. Writes still queued in the VRAM buffer (the HUD
 // numbers of the last frame) are flushed first, so they cannot land on top of the new screen later.
+// It also puts back the game's background tiles 0x80-0xFF, which the title replaces with its picture.
 void gfx_screen_off(void);
+
+// The MMC3 CHR bank registers of background tiles 0x80-0xBF and 0xC0-0xFF (A12 inverted: 1 KB banks), and the
+// 1 KB units of graphics.chr they hold during the game.
+#define GFX_CHR_REG_BG_HI  4
+#define GFX_CHR_UNIT_BG_HI 2
 
 // Blank the nametable from tile row first_row down (rows below 3 leave the HUD alone) and the whole
 // attribute table: palette 0 everywhere. Starts a fresh attribute buffer.
