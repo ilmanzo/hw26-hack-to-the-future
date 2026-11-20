@@ -92,7 +92,7 @@ static BANKED void title_screen_draw_b(void) {
 }
 
 static BANKED void game_over_show_b(unsigned char finished) {
-    static char buf[5];
+    static char buf[SCORE_DIGITS];
 
     // Rendering off: this is more text than the VRAM buffer can flush in one vblank.
     gfx_screen_off();
@@ -104,7 +104,7 @@ static BANKED void game_over_show_b(unsigned char finished) {
         TEXT_AT(11, 6, "GAME OVER");
     }
     TEXT_AT(10, 8, "SCORE ");
-    hud_num5(score, buf);
+    hud_digits(score, buf, SCORE_DIGITS);
     vram_write(buf, sizeof buf);
     TEXT_AT(7, 9, "RANK ");
     vram_write(rank_name(), RANK_NAME_LEN);
@@ -113,7 +113,7 @@ static BANKED void game_over_show_b(unsigned char finished) {
 }
 
 static BANKED void result_card_draw_b(unsigned char clean, unsigned char hacked, unsigned char total) {
-    static char buf[5];
+    static char buf[SCORE_DIGITS];
     unsigned int secs = race_frames / FRAMES_PER_S;
 
     gfx_screen_off();
@@ -142,7 +142,7 @@ static BANKED void result_card_draw_b(unsigned char clean, unsigned char hacked,
     }
 
     TEXT_AT(8, 12, "SCORE ");
-    hud_num5(score, buf);
+    hud_digits(score, buf, SCORE_DIGITS);
     vram_write(buf, sizeof buf);
 
     TEXT_AT(8, 13, "RANK  ");

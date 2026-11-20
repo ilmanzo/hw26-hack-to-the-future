@@ -38,6 +38,16 @@ void gfx_block(unsigned char col, unsigned char row, unsigned char first, unsign
     }
 }
 
+void gfx_block_queued(unsigned char col, unsigned char row, unsigned char first, unsigned char w, unsigned char h) {
+    char tiles[GFX_QUEUED_W_MAX];     // multi_vram_buffer_horz() copies it: one row buffer serves every row
+    unsigned char x, y;
+
+    for (y = 0; y < h; ++y) {
+        for (x = 0; x < w; ++x) tiles[x] = first++;
+        multi_vram_buffer_horz(tiles, w, NTADR_A(col, row + y));
+    }
+}
+
 void gfx_attr_set(unsigned char col, unsigned char row, unsigned char pal) {
     unsigned char i = (row >> ATTR_BLOCK_SHIFT) * ATTR_COLS + (col >> ATTR_BLOCK_SHIFT);
     unsigned char shift = ((row >> 1) & 1) * ATTR_BOTTOM_SHIFT + ((col >> 1) & 1) * ATTR_RIGHT_SHIFT;

@@ -14,12 +14,11 @@
 static unsigned int last_secs, last_score, last_hi;
 static unsigned char last_mult, last_a, last_total;
 
-void hud_num5(unsigned int val, char *buf) {
-    buf[0] = '0' + ((val / 10000) % 10);
-    buf[1] = '0' + ((val / 1000) % 10);
-    buf[2] = '0' + ((val / 100) % 10);
-    buf[3] = '0' + ((val / 10) % 10);
-    buf[4] = '0' + (val % 10);
+void hud_digits(unsigned int val, char *buf, unsigned char n) {
+    while (n) {
+        buf[--n] = '0' + val % 10;
+        val /= 10;
+    }
 }
 
 static void clock_to_str(unsigned int secs, char *buf) {     // "MM:SS"
@@ -30,11 +29,6 @@ static void clock_to_str(unsigned int secs, char *buf) {     // "MM:SS"
     buf[2] = ':';
     buf[3] = '0' + s / 10;
     buf[4] = '0' + s % 10;
-}
-
-static void num_to_str2(unsigned char val, char *buf) {
-    buf[0] = '0' + ((val / 10) % 10);
-    buf[1] = '0' + (val % 10);
 }
 
 void hud_draw_static(unsigned char in_room) {
@@ -67,7 +61,7 @@ void hud_update(unsigned char in_room, unsigned char hacked, unsigned char total
     static char buf_time[5];
     static char buf_one[1];
     static char buf_two[2];
-    static char buf_num[5];
+    static char buf_num[SCORE_DIGITS];
     unsigned int secs = (time_left + 59) / 60;   // rounded up: the full time until a full second has passed
     unsigned char a = in_room ? hacked : mph;
 
@@ -94,20 +88,20 @@ void hud_update(unsigned char in_room, unsigned char hacked, unsigned char total
             buf_one[0] = '0' + total;
             multi_vram_buffer_horz(buf_one, sizeof buf_one, NTADR_A(8, 2));
         } else {
-            num_to_str2(mph, buf_two);
+            hud_digits(mph, buf_two, 2);
             multi_vram_buffer_horz(buf_two, sizeof buf_two, NTADR_A(5, 2));
         }
     }
 
     if (score != last_score) {
         last_score = score;
-        hud_num5(score, buf_num);
+        hud_digits(score, buf_num, SCORE_DIGITS);
         multi_vram_buffer_horz(buf_num, sizeof buf_num, NTADR_A(16, 2));
     }
 
     if (hi_score != last_hi) {
         last_hi = hi_score;
-        hud_num5(hi_score, buf_num);
+        hud_digits(hi_score, buf_num, SCORE_DIGITS);
         multi_vram_buffer_horz(buf_num, sizeof buf_num, NTADR_A(25, 2));
     }
 }
@@ -143,9 +137,7 @@ void hud_scroll(unsigned char scrolling, unsigned char shake_x, unsigned char sh
 
 void hud_year_show(unsigned int year) {
     static char buf[YEAR_DIGITS];
-    buf[0] = '0' + (year / 1000) % 10;
-    buf[1] = '0' + (year / 100) % 10;
-    buf[2] = '0' + (year / 10) % 10;
-    buf[3] = '0' + year % 10;
+
+    hud_digits(year, buf, YEAR_DIGITS);
     multi_vram_buffer_horz(buf, sizeof buf, NTADR_A(18, 1));
 }

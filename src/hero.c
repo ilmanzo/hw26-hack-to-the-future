@@ -30,11 +30,7 @@ static unsigned char solid_row(unsigned char left, unsigned char right, unsigned
 }
 
 void hero_reset(unsigned char row, unsigned char col) {
-    hero.x = (unsigned int)col * TILE_PX << 8;
-    hero.y = (unsigned int)(row * TILE_PX - SPRITE_PX) << 8;
-    hero.vx = hero.vy = 0;
-    hero.facing_left = 0;
-    hero.grounded = 1;
+    geeko_reset(&hero, col * TILE_PX, row * TILE_PX - SPRITE_PX);
     hurt_timer = 0;
 }
 
@@ -129,7 +125,7 @@ unsigned char hero_still(void) { return hero.vx == 0; }
 unsigned char hero_facing_left(void) { return hero.facing_left; }
 
 unsigned char hero_lift(unsigned char hacking) {
-    return !hacking && hero.grounded ? geeko_bob(bob_timer) : 0;
+    return geeko_lift(&hero, hacking, bob_timer);
 }
 
 void hero_draw(unsigned char hacking) {

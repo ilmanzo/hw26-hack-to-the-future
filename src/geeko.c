@@ -7,6 +7,18 @@
 #include "sprites.h"
 #include "tuning.h"
 
+void geeko_reset(struct Geeko *g, unsigned char x, unsigned char y) {
+    g->x = (unsigned int)x << 8;
+    g->y = (unsigned int)y << 8;
+    g->vx = g->vy = 0;
+    g->grounded = 1;
+    g->facing_left = 0;
+}
+
+unsigned char geeko_lift(const struct Geeko *g, unsigned char crouched, unsigned char tick) {
+    return g->grounded && !crouched ? geeko_bob(tick) : 0;
+}
+
 unsigned char geeko_jump(struct Geeko *g, unsigned char pad_new) {
     if (g->grounded && (pad_new & (PAD_A | PAD_UP))) {
         g->vy = -GEEKO_JUMP;
@@ -67,12 +79,23 @@ unsigned char geeko_bob(unsigned char tick) {
 }
 
 void geeko_draw(const struct Geeko *g, unsigned char crouched, unsigned char lift) {
-    const unsigned char *spr;
+    static unsigned char idle;      // frames drawn: the idle animation's clock
+    unsigned char x = g->x >> 8, y = (g->y >> 8) - lift, t = idle++;
+    unsigned char shut = (t & GEEKO_BLINK_MASK) >= GEEKO_BLINK_AT;
+    unsigned char tl, tr, bl, br;
+    unsigned char left = g->facing_left, near = left ? 8 : 0, far = 8 - near;
 
     if (crouched) {
-        spr = g->facing_left ? GeekoDuckL : GeekoDuck;
+        tl = TILE_DUCK; tr = shut ? TILE_DUCK_SHUT_TR : TILE_DUCK + 1;
+        bl = TILE_DUCK + 2; br = shut ? TILE_DUCK_SHUT_BR : TILE_DUCK + 3;
     } else {
-        spr = g->facing_left ? GeekoRideL : GeekoRide;
+        tl = TILE_RIDE; tr = shut ? TILE_RIDE_SHUT_TR : TILE_RIDE + 1;
+        bl = (t & GEEKO_TAIL_BIT) ? TILE_RIDE_TAIL_BL : TILE_RIDE + 2; br = TILE_RIDE + 3;
     }
-    oam_meta_spr(g->x >> 8, (g->y >> 8) - lift, spr);
+    // Facing left: the same tiles mirrored in place (flip attribute 0x40, columns swapped).
+    left <<= 6;
+    oam_spr(x + near, y, tl, left);
+    oam_spr(x + far, y, tr, left);
+    oam_spr(x + near, y + 8, bl, left);
+    oam_spr(x + far, y + 8, br, left);
 }

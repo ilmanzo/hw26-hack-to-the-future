@@ -55,6 +55,7 @@ _Static_assert(N_ROOMS == EPOCHS, "assets/rooms.txt: one playable room (with a g
 #define HACK_ZONE_MARGIN 1
 #define HACK_BEEP_MASK   7
 #define GATE_ROWS        3
+#define GATE_OPEN_COLS   2    // the open gate's picture is 2x3 tiles
 
 // Foes: the first one starts at FOE_START_FRAME of its cycle and each next FOE_STAGGER_FRAMES later (patrols bob a third
 // of a cycle after the one before); a laser or the sparks blink on bit FOE_BLINK_BIT of the frame; the foe hitboxes are
@@ -77,6 +78,10 @@ static const unsigned char hack_frames_by_epoch[EPOCHS] = { HACK_FRAMES_1990, HA
                                                        HACK_FRAMES_2020, HACK_FRAMES_BOSS };
 
 static const struct RoomDef *room;
+#define SOLID_SHIFT      3                     // the solid tiles as one bit each, 1 << SOLID_SHIFT columns per byte
+#define SOLID_BYTES      (NT_COLS >> SOLID_SHIFT)
+static unsigned char solid[NT_ROWS][SOLID_BYTES];
+static const unsigned char col_bit[8] = { 1, 2, 4, 8, 16, 32, 64, 128 };
 static unsigned char hack_frames;
 static unsigned char term_prog[MAX_TERMS];     // frames held so far
 static unsigned char term_done[MAX_TERMS];
@@ -139,14 +144,24 @@ static unsigned char ceiling_falling(unsigned char i) {
 }
 
 unsigned char room_solid(unsigned char x, unsigned char y) {
-    unsigned char r = y >> TILE_SHIFT, c = x >> TILE_SHIFT, i;
+    unsigned char r = y >> TILE_SHIFT;
 
-    if (r >= NT_ROWS) return 0;
+    return r < NT_ROWS && (solid[r][x >> (TILE_SHIFT + SOLID_SHIFT)] & col_bit[(x >> TILE_SHIFT) & 7]) != 0;
+}
+
+// The rectangles of the room as bits, so that the probes of hero.c cost one lookup instead of a scan of every rectangle.
+static void solid_build(void) {
+    unsigned char i, r, c;
+
+    for (r = 0; r < NT_ROWS; ++r) {
+        for (c = 0; c < SOLID_BYTES; ++c) solid[r][c] = 0;
+    }
     for (i = 0; i < room->n_rects; ++i) {
         const struct Rect *q = &room->rects[i];
-        if (r >= q->r0 && r <= q->r1 && c >= q->c0 && c <= q->c1) return 1;
+        for (r = q->r0; r <= q->r1 && r < NT_ROWS; ++r) {
+            for (c = q->c0; c <= q->c1; ++c) solid[r][c >> SOLID_SHIFT] |= col_bit[c & 7];
+        }
     }
-    return 0;
 }
 
 // The first row at or below `row` with a solid tile under the 2 tile wide column that starts at `col`.
@@ -156,6 +171,9 @@ static unsigned char land_row(unsigned char col, unsigned char row) {
     }
     return NT_ROWS;
 }
+
+static unsigned char term_row(unsigned char i) { return room->terms[i * 2]; }       // the tile row of the surface it stands on
+static unsigned char term_col(unsigned char i) { return room->terms[i * 2 + 1]; }   // its left tile column
 
 void room_load(unsigned char id) {
     unsigned char i, x, y;
@@ -169,6 +187,7 @@ void room_load(unsigned char id) {
     hit_taken = 0;
     foe_tick = 0;
     progress_room_start();
+    solid_build();
 
     gfx_screen_off();
     pal_bg(room_bg_palette[id]);
@@ -186,7 +205,7 @@ void room_load(unsigned char id) {
     }
 
     for (i = 0; i < room->n_terms; ++i) {
-        unsigned char row = room->terms[i * 2], col = room->terms[i * 2 + 1];
+        unsigned char row = term_row(i), col = term_col(i);
         term_prog[i] = term_done[i] = term_fill[i] = 0;
         gfx_block(col, row - TERM_SIZE, term_idle, TERM_SIZE, TERM_SIZE);
         gfx_attr_set(col, row - TERM_SIZE, PAL_TERM);
@@ -238,7 +257,7 @@ void room_load(unsigned char id) {
 }
 
 static void draw_bar(unsigned char i, unsigned char fill) {
-    unsigned char row = room->terms[i * 2], col = room->terms[i * 2 + 1];
+    unsigned char row = term_row(i), col = term_col(i);
     char tiles[BAR_TILES];
     unsigned char k;
     int left;
@@ -253,27 +272,12 @@ static void draw_bar(unsigned char i, unsigned char fill) {
 
 // The 2x2 tiles of terminal i, `first` = term_idle or term_idle + 4 (the hacked one; queued: rendering is on).
 static void term_draw(unsigned char i, unsigned char first) {
-    unsigned char row = room->terms[i * 2], col = room->terms[i * 2 + 1];
-    char tiles[TERM_SIZE];
-
-    tiles[0] = first;
-    tiles[1] = first + 1;
-    multi_vram_buffer_horz(tiles, TERM_SIZE, NTADR_A(col, row - 2));
-    tiles[0] = first + 2;
-    tiles[1] = first + 3;
-    multi_vram_buffer_horz(tiles, TERM_SIZE, NTADR_A(col, row - 1));
+    gfx_block_queued(term_col(i), term_row(i) - TERM_SIZE, first, TERM_SIZE, TERM_SIZE);
 }
 
 static void open_gate(void) {
-    static const char open_row[GATE_ROWS][2] = {
-        { TILE_GATE_OPEN, TILE_GATE_OPEN + 1 }, { TILE_GATE_OPEN + 2, TILE_GATE_OPEN + 3 },
-        { TILE_GATE_OPEN + 4, TILE_GATE_OPEN + 5 } };
-    unsigned char y;
-
     gate_open = 1;
-    for (y = 0; y < GATE_ROWS; ++y) {
-        multi_vram_buffer_horz(open_row[y], 2, NTADR_A(room->gate_col, room->gate_row - GATE_ROWS + y));
-    }
+    gfx_block_queued(room->gate_col, room->gate_row - GATE_ROWS, TILE_GATE_OPEN, GATE_OPEN_COLS, GATE_ROWS);
 }
 
 // The boss room: every terminal locks (drawn done) while the eye is open, and comes back when it shuts.
@@ -367,7 +371,7 @@ void room_update(unsigned char pad, unsigned char pad_new) {
     foot = hero_y() + SPRITE_PX;
     hacking = 0;
     for (i = 0; i < room->n_terms; ++i) {
-        unsigned char row = room->terms[i * 2], col = room->terms[i * 2 + 1];
+        unsigned char row = term_row(i), col = term_col(i);
         if (term_done[i]) continue;
         in_zone = hero_grounded() && foot == row * TILE_PX && cx >= (col - HACK_ZONE_MARGIN) * TILE_PX && cx < (col + TERM_SIZE + HACK_ZONE_MARGIN) * TILE_PX;
         at_terminal |= in_zone;

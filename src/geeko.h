@@ -36,6 +36,24 @@ struct Geeko {
 #define GEEKO_BLINK_SHIFT      2   // blinks out for 4 frames, back for 4, while invulnerable
 #define GEEKO_BOB_PHASE_SHIFT  2   // the bob's 256 phases pass in 64 frames
 
+// Idle animation, always on (the clock counts geeko_draw() calls): the tail flicks every 16 frames,
+// the eye shuts for the last 8 of every 128 frames. The tiles are in tools/build_chr.py.
+#define GEEKO_TAIL_BIT         0x10
+#define GEEKO_BLINK_MASK       0x7f
+#define GEEKO_BLINK_AT         120
+#define TILE_RIDE              0x00
+#define TILE_DUCK              0x04
+#define TILE_RIDE_TAIL_BL      0x08
+#define TILE_RIDE_SHUT_TR      0x09
+#define TILE_DUCK_SHUT_TR      0x0A
+#define TILE_DUCK_SHUT_BR      0x0B
+
+// Standing still at pixel (x, y) (sprite top-left), facing right.
+void geeko_reset(struct Geeko *g, unsigned char x, unsigned char y);
+
+// How far the hoverboard floats above its place: the bob (tick = frames) while Geeko stands, none in the air or crouched.
+unsigned char geeko_lift(const struct Geeko *g, unsigned char crouched, unsigned char tick);
+
 // Jump if standing and A or Up was pressed this frame (plays the jump sound). Returns 1 if it did.
 unsigned char geeko_jump(struct Geeko *g, unsigned char pad_new);
 
@@ -52,7 +70,7 @@ void geeko_box(const struct Geeko *g, unsigned char crouched, struct Box *box);
 // 1 while Geeko blinks out after a hit (invulnerable): skip drawing then.
 unsigned char geeko_hidden(void);
 
-// Riding pose, or the crouched one (race: duck; room: hacking), facing the right way.
+// Riding pose, or the crouched one (race: duck; room: hacking), facing the right way, in the idle animation.
 // `lift` px above its place (the hover bob).
 void geeko_draw(const struct Geeko *g, unsigned char crouched, unsigned char lift);
 

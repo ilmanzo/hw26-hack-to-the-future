@@ -14,8 +14,9 @@
 // Static text. Rendering must be off. in_room: HUD_RACE, HUD_ROOM or HUD_BOSS.
 void hud_draw_static(unsigned char in_room);
 
-// 5 digits of v into buf (no terminator).
-void hud_num5(unsigned int v, char *buf);
+// The last n decimal digits of v into buf, zero padded (no terminator).
+void hud_digits(unsigned int v, char *buf, unsigned char n);
+#define SCORE_DIGITS 5
 
 // Refresh clock, multiplier, speed (or terminals), score and hi-score through the VRAM buffer (safe
 // while rendering). hacked / total: terminals, only used in a room.

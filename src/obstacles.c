@@ -42,6 +42,7 @@ struct Obstacle {
 };
 
 static struct Obstacle obstacles[MAX_OBSTACLES];
+static const unsigned char *const obs_sprite[OBS_TYPES] = { SprBug, SprCone, SprDrone };    // by OBS_*
 static unsigned char spawn_timer = 0;   // frames until the next spawn
 
 void obstacles_reset(void) {
@@ -94,6 +95,7 @@ static void spawn(struct Obstacle *o) {
 
 void obstacles_update(void) {
     unsigned char i;
+    struct Obstacle *o;
 
     // Spawn countdown
     if (spawn_timer > 0) {
@@ -109,39 +111,36 @@ void obstacles_update(void) {
     }
 
     // Move active obstacles
-    for (i = 0; i < MAX_OBSTACLES; ++i) {
-        if (obstacles[i].active) {
-            if (obstacles[i].x <= speed_px) {
-                obstacles[i].active = 0;
-            } else {
-                obstacles[i].x -= speed_px;
-            }
-            ++obstacles[i].phase;
-            place(&obstacles[i]);
-            // Passed Geeko (right edge left of Geeko's x): a dodge unless it hit.
-            if (obstacles[i].active && !obstacles[i].scored && obstacles[i].x + SPRITE_PX < GEEKO_X) {
-                obstacles[i].scored = 1;
-                if (!obstacles[i].hit) progress_dodge();
-            }
+    for (o = obstacles; o < obstacles + MAX_OBSTACLES; ++o) {
+        if (!o->active) continue;
+        if (o->x <= speed_px) {
+            o->active = 0;
+        } else {
+            o->x -= speed_px;
+        }
+        ++o->phase;
+        place(o);
+        // Passed Geeko (right edge left of Geeko's x): a dodge unless it hit.
+        if (o->active && !o->scored && o->x + SPRITE_PX < GEEKO_X) {
+            o->scored = 1;
+            if (!o->hit) progress_dodge();
         }
     }
 }
 
 unsigned char obstacles_hit(const struct Box *box) {
-    unsigned char i;
+    struct Obstacle *o;
+    struct Box obox;
 
-    for (i = 0; i < MAX_OBSTACLES; ++i) {
-        if (obstacles[i].active) {
-            struct Box obox;
-            obox.x = obstacles[i].x + OBS_BOX_X;
-            obox.y = obstacles[i].y + OBS_BOX_Y;
-            obox.width = obstacles[i].width;
-            obox.height = obstacles[i].height;
-
-            if (check_collision((void *)box, &obox)) {
-                obstacles[i].hit = 1;
-                return 1;
-            }
+    for (o = obstacles; o < obstacles + MAX_OBSTACLES; ++o) {
+        if (!o->active) continue;
+        obox.x = o->x + OBS_BOX_X;
+        obox.y = o->y + OBS_BOX_Y;
+        obox.width = o->width;
+        obox.height = o->height;
+        if (check_collision((void *)box, &obox)) {
+            o->hit = 1;
+            return 1;
         }
     }
     return 0;
@@ -150,17 +149,10 @@ unsigned char obstacles_hit(const struct Box *box) {
 // in_front 1: the obstacles on Geeko's lane or nearer (lower on the road), drawn before Geeko so that
 // they cover him; 0: the farther ones, drawn after him.
 void obstacles_draw(unsigned char in_front) {
-    unsigned char i, lane = player_lane();
+    const struct Obstacle *o;
+    unsigned char lane = player_lane();
 
-    for (i = 0; i < MAX_OBSTACLES; ++i) {
-        if (obstacles[i].active && (obstacles[i].lane >= lane) == in_front) {
-            if (obstacles[i].type == OBS_BUG) {
-                oam_meta_spr(obstacles[i].x, obstacles[i].y, SprBug);
-            } else if (obstacles[i].type == OBS_CONE) {
-                oam_meta_spr(obstacles[i].x, obstacles[i].y, SprCone);
-            } else {
-                oam_meta_spr(obstacles[i].x, obstacles[i].y, SprDrone);
-            }
-        }
+    for (o = obstacles; o < obstacles + MAX_OBSTACLES; ++o) {
+        if (o->active && (o->lane >= lane) == in_front) oam_meta_spr(o->x, o->y, obs_sprite[o->type]);
     }
 }

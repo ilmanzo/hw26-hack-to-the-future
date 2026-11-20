@@ -52,7 +52,7 @@ clean:
 	rm -f $(TARGET) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H)
 
 # Needs a built ROM (make, or make podman). Exit code 0 = all passed.
-TESTS = tests/smoke.lua tests/room.lua tests/rooms.lua tests/map.lua tests/sprites.lua tests/cheats.lua tests/music.lua tests/boss.lua
+TESTS = tests/smoke.lua tests/frametime.lua tests/room.lua tests/rooms.lua tests/map.lua tests/sprites.lua tests/cheats.lua tests/music.lua tests/boss.lua
 
 test:
 	@test -f $(TARGET) || { echo "build $(TARGET) first"; exit 1; }

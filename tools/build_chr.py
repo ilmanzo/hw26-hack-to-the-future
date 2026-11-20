@@ -320,10 +320,23 @@ def make_spr_table():
     # Drawn as a PNG sheet, assets/geeko.png (see tools/pngart.py: 16 px wide, one 16x16 pose under the
     # other; sprite sub-palette 0 of palettes.h: 1 light green, 2 dark green, 3 white). put_sprite() slices
     # each pose into 8x8 tiles, row-major. Both poses keep the board in rows 10..15, so it stays at the
-    # same height.
-    GEEKO_RIDE, GEEKO_DUCK = pngart.poses(os.path.join(ROOT, 'assets', 'geeko.png'))
+    # same height. The idle animation (geeko.c) swaps single tiles: poses 3 and 4 are riding / ducking with
+    # the eye shut, riding also with the tail flicked; only the tiles that differ are kept.
+    GEEKO_RIDE, GEEKO_DUCK, RIDE_ALT, DUCK_ALT = pngart.poses(os.path.join(ROOT, 'assets', 'geeko.png'))
     put_sprite(tiles, 0x00, GEEKO_RIDE)     # riding: 0x00..0x03
     put_sprite(tiles, 0x04, GEEKO_DUCK)     # ducking, the body squashed onto the board: 0x04..0x07
+    def cell(pose, tx, ty):
+        return [r[tx * 8:tx * 8 + 8] for r in pose[ty * 8:ty * 8 + 8]]
+    # Tile 0x00 stays the same in every frame (the tests find Geeko in OAM by it), and so does what the
+    # animation does not swap: riding keeps top-left and bottom-right, ducking top-left and bottom-left.
+    assert all(cell(RIDE_ALT, x, y) == cell(GEEKO_RIDE, x, y) for x, y in ((0, 0), (1, 1))), \
+        "geeko.png pose 3 may differ from pose 1 only in the top-right (eye) and bottom-left (tail) tiles"
+    assert all(cell(DUCK_ALT, x, y) == cell(GEEKO_DUCK, x, y) for x, y in ((0, 0), (0, 1))), \
+        "geeko.png pose 4 may differ from pose 2 only in the right-hand (eye) tiles"
+    put_sprite(tiles, 0x08, cell(RIDE_ALT, 0, 1))    # tail flicked: 0x08
+    put_sprite(tiles, 0x09, cell(RIDE_ALT, 1, 0))    # riding, eye shut: 0x09
+    put_sprite(tiles, 0x0A, cell(DUCK_ALT, 1, 0))    # ducking, eye shut: 0x0A (top) and 0x0B (bottom)
+    put_sprite(tiles, 0x0B, cell(DUCK_ALT, 1, 1))
 
     # --- OBSTACLE 1: BUG / GLITCH (16x16 = 4 tiles: 0x10..0x13) ---
     # Top Left

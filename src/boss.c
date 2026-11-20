@@ -74,14 +74,7 @@ static void backdrop(unsigned char white) {
 
 // The 2x2 tiles in the middle of the eye, through the VRAM buffer (rendering is on).
 static void eye_show(unsigned char first) {
-    char row[EYE_INNER];
-
-    row[0] = first;
-    row[1] = first + 1;
-    multi_vram_buffer_horz(row, EYE_INNER, NTADR_A(EYE_COL + 1, EYE_ROW + 1));
-    row[0] = first + 2;
-    row[1] = first + 3;
-    multi_vram_buffer_horz(row, EYE_INNER, NTADR_A(EYE_COL + 1, EYE_ROW + 2));
+    gfx_block_queued(EYE_COL + 1, EYE_ROW + 1, first, EYE_INNER, EYE_INNER);
 }
 
 void boss_load(void) {

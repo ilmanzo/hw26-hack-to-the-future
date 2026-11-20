@@ -4,7 +4,7 @@
 // Metasprite format: dx, dy, tile, attribute (palette, flip, priority)
 // Terminated by 128 (0x80)
 
-// Geeko McFly - Standing / Riding (16x16 px, 4 hardware sprites)
+// Geeko McFly - Standing / Riding (16x16 px, 4 hardware sprites): the map's still one
 static const unsigned char GeekoRide[] = {
     0,  0, 0x00, 0,
     8,  0, 0x01, 0,
@@ -13,32 +13,7 @@ static const unsigned char GeekoRide[] = {
     128
 };
 
-// Geeko McFly - Crouching / Ducking (16x16 px, 4 hardware sprites)
-// Same 16x16 cell as riding: the board is in the same rows, only the body is squashed
-static const unsigned char GeekoDuck[] = {
-    0,  0, 0x04, 0,
-    8,  0, 0x05, 0,
-    0,  8, 0x06, 0,
-    8,  8, 0x07, 0,
-    128
-};
-
-// The same two poses facing left: tiles mirrored in place (flip attribute 0x40, columns swapped)
-static const unsigned char GeekoRideL[] = {
-    8,  0, 0x00, 0x40,
-    0,  0, 0x01, 0x40,
-    8,  8, 0x02, 0x40,
-    0,  8, 0x03, 0x40,
-    128
-};
-
-static const unsigned char GeekoDuckL[] = {
-    8,  0, 0x04, 0x40,
-    0,  0, 0x05, 0x40,
-    8,  8, 0x06, 0x40,
-    0,  8, 0x07, 0x40,
-    128
-};
+// The other Geeko poses (ducking, facing left, the idle animation) are drawn tile by tile in geeko.c.
 
 // Obstacle 1: Software Bug / Glitch (16x16 px, palette 2)
 static const unsigned char SprBug[] = {

@@ -29,6 +29,9 @@ void gfx_wipe(unsigned char first_row);
 // A w x h block of tiles first, first+1, ... (row-major) with its top-left at (col, row).
 void gfx_block(unsigned char col, unsigned char row, unsigned char first, unsigned char w, unsigned char h);
 
+// The same block through the VRAM buffer: for a screen that is on (the NMI flushes it). w at most GFX_QUEUED_W_MAX.
+#define GFX_QUEUED_W_MAX   4
+void gfx_block_queued(unsigned char col, unsigned char row, unsigned char first, unsigned char w, unsigned char h);
 // Give the 2x2 tile area containing (col, row) palette pal. Buffered until gfx_attr_flush().
 void gfx_attr_set(unsigned char col, unsigned char row, unsigned char pal);
 

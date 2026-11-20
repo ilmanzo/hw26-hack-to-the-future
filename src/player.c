@@ -28,11 +28,7 @@ static unsigned char is_crouched(void) {
 
 void player_reset(void) {
     player_ground = GROUND_Y;
-    player.x = (unsigned int)GEEKO_X << 8;
-    player.y = (unsigned int)GROUND_Y << 8;
-    player.vx = player.vy = 0;
-    player.grounded = 1;
-    player.facing_left = 0;
+    geeko_reset(&player, GEEKO_X, GROUND_Y);
     player_ducking = 0;
     player_bob_timer = 0;
 }
@@ -87,7 +83,7 @@ unsigned char player_y(void) {
 
 // How far the hoverboard floats above the road now: the bob while Geeko stands, none in the air or crouched.
 unsigned char player_lift(void) {
-    return player.grounded && !is_crouched() ? geeko_bob(player_bob_timer) : 0;
+    return geeko_lift(&player, is_crouched(), player_bob_timer);
 }
 
 void player_get_box(struct Box *box) {
@@ -96,16 +92,12 @@ void player_get_box(struct Box *box) {
 
 void player_draw(unsigned char crashed) {
     if (crashed) {
-        // Crash burst over Geeko
-        oam_meta_spr(GEEKO_X + CRASH_STAR_DX, player_y() + CRASH_STAR_DY, SprCrash);
-        geeko_draw(&player, 1, 0);
+        oam_meta_spr(GEEKO_X + CRASH_STAR_DX, player_y() + CRASH_STAR_DY, SprCrash);    // the burst over him
     } else if (geeko_hidden()) {
         return;     // blink while invulnerable
-    } else if (is_crouched()) {
-        geeko_draw(&player, 1, 0);
-    } else {
-        geeko_draw(&player, 0, player_lift());
     }
+    // Crashed: squashed on the board, which does not float.
+    geeko_draw(&player, crashed || is_crouched(), crashed ? 0 : player_lift());
 }
 
 // A shadow on the lane while Geeko is in the air, so the lane can be told from the jump height.

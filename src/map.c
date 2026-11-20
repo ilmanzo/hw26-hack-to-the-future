@@ -70,17 +70,11 @@ void map_show(unsigned char epoch) {
 }
 
 void map_select(unsigned char epoch) {
-    unsigned char i, y, t;
-    char tiles[2];
+    unsigned char i, t;
 
     for (i = 0; i < NODES; ++i) {
         t = node_tile(i, epoch);
-        if (t == node_tile(i, shown)) continue;          // only the node that changed colour
-        for (y = 0; y < 2; ++y) {
-            tiles[0] = t + 2 * y;
-            tiles[1] = t + 2 * y + 1;
-            multi_vram_buffer_horz(tiles, 2, NTADR_A(node_col[i], NODE_ROW + y));
-        }
+        if (t != node_tile(i, shown)) gfx_block_queued(node_col[i], NODE_ROW, t, 2, 2);   // only the node that changed colour
     }
     multi_vram_buffer_horz(names[epoch], sizeof names[epoch], NTADR_A(8, 19));
     shown = epoch;
