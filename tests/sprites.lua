@@ -95,7 +95,7 @@ local function body()
   check(T.start_room(), "the warp ends on the room briefing, A starts the room")
   wait(SCENE_SETTLE_FRAMES)
   report("room: Geeko and the drone", busiest(SAMPLE_FRAMES), BOUND_ROOM)
-  T.geeko("hero").teleport(T.foe_x(T.FLOOR_DRONE) / FP_ONE, ROOM_DRONE_Y - ABOVE_DRONE_PX)
+  T.geeko("room_geeko").teleport(T.foe_x(T.FLOOR_DRONE) / FP_ONE, ROOM_DRONE_Y - ABOVE_DRONE_PX)
   wait(KNOCKBACK_FRAMES)
   report("room: Geeko knocked back by the drone", busiest(SAMPLE_FRAMES), BOUND_ROOM)
 

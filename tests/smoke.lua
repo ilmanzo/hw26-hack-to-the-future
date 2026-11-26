@@ -112,7 +112,7 @@ local GAMEOVER_TEST_SCORE, GAMEOVER_TEST_LEFT = 14000, 120   -- the clock left (
 local RACE_S, RACE_NOMINAL_TOL_FRAMES = 30, 100       -- a clean race takes about RACE_S seconds, +- this many frames
 local MIN_CLEAN_DODGES = 25
 
--- Model of a flawless game (plan.md 8a.6/8a.7): races, terminals, clean rooms, times in rooms and boss are guesses (s).
+-- Model of a flawless game: races, terminals, clean rooms, times in rooms and boss are guesses (s).
 local MODEL_RACES, MODEL_TERMINALS, MODEL_CLEAN_ROOMS = 4, 18, 5
 local MODEL_ROOMS_S, MODEL_BOSS_S = 25 + 35 + 40 + 50, 60
 local MODEL_TARGET_POINTS, MODEL_TOL_POINTS = 26000, 500
@@ -172,7 +172,7 @@ local function plant_spawned_drone(lane)
   return false
 end
 
-local player = T.geeko("player")
+local player = T.geeko("race_geeko")
 
 local function wait_vulnerable() wait_until(function() return u8("invuln") == 0 end, INVULN_FRAMES) end
 
@@ -224,9 +224,9 @@ local function body()
   check(#lines == 1 and lines[1] == SPLIT_LINE, "scroll split lands on scanline " .. SPLIT_LINE .. " (found: " .. table.concat(lines, ",") .. ")")
 
   press({b = true}, DUCK_FRAMES)
-  check(u8("player_ducking") == 1, "B ducks")
+  check(u8("race_geeko_ducking") == 1, "B ducks")
   wait(STAND_FRAMES)
-  check(u8("player_ducking") == 0, "releasing B stands up")
+  check(u8("race_geeko_ducking") == 0, "releasing B stands up")
 
   local ground = player.y()
   local lane0 = math.floor(px(ground))       -- the start lane
@@ -504,7 +504,7 @@ local function body()
   check(race_dodges >= MIN_CLEAN_DODGES, "a clean race passes at least " .. MIN_CLEAN_DODGES .. " obstacles (" .. race_dodges .. ")")
   check(u16("time_left") >= full - frames - RACE_TOL_FRAMES, "no time lost in the clean race")
 
-  -- Model of a flawless game (plan.md 8a.6/8a.7): 4 clean races, 18 terminals, 5 clean rooms, and
+  -- Model of a flawless game: 4 clean races, 18 terminals, 5 clean rooms, and
   -- the clock left at the end times FINISH_POINTS_PER_S. Room and boss times are guesses until the
   -- rooms are measured; the target is 26,000.
   local races = MODEL_RACES

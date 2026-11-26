@@ -6,10 +6,10 @@
  * scanline IRQ that splits the HUD from the scrolling road).
  *
  * main.c owns the game state machine; everything else lives in a module (see AGENTS.md):
- *   player / obstacles / progress  the race (Geeko on the road, score, clock)
- *   hero / room                    a hacking room (Geeko on foot, terminals, foes)
- *   render / hud / screens         what is on screen
- *   sfx                            music and sound effects (FamiTone2)
+ *   race_geeko / obstacles / progress  the race (Geeko on the road, score, clock)
+ *   room_geeko / room                  a hacking room (Geeko on foot, terminals, foes)
+ *   render / hud / screens             what is on screen
+ *   sfx                                music and sound effects (FamiTone2)
  */
 
 #include <6502.h>
@@ -19,12 +19,12 @@
 
 #include "game.h"
 #include "gfx.h"
-#include "hero.h"
+#include "room_geeko.h"
 #include "hud.h"
 #include "map.h"
 #include "obstacles.h"
 #include "palettes.h"
-#include "player.h"
+#include "race_geeko.h"
 #include "progress.h"
 #include "render.h"
 #include "room.h"
@@ -73,7 +73,7 @@ static void screen_tick(void) {
 
 // A fresh race: playfield, Geeko, obstacles, MPH_START. Score and clock carry over.
 static void race_begin(void) {
-    player_reset();
+    race_geeko_reset();
     race_start();
     obstacles_reset();
     scene = SCENE_RACE;
@@ -155,13 +155,13 @@ static void state_credits(unsigned char pad_new) {
 static void state_playing(unsigned char pad, unsigned char pad_new) {
     struct Box player_box;
 
-    player_update(pad, pad_new);
+    race_geeko_update(pad, pad_new);
     progress_update((pad & PAD_RIGHT) != 0);
     obstacles_update();
 
     // A hit slows Geeko and costs time; it never ends the run. No second hit while invulnerable.
     if (invuln == 0) {
-        player_get_box(&player_box);
+        race_geeko_get_box(&player_box);
         if (obstacles_hit(&player_box)) {
             progress_crash();
             sfx_crash();
@@ -200,7 +200,7 @@ static void state_warp(void) {
 }
 
 static void state_room(unsigned char pad, unsigned char pad_new) {
-    hero_update(pad, pad_new, room_hacking());
+    room_geeko_update(pad, pad_new, room_hacking());
     room_update(pad, pad_new);
 
     if (!clock_tick()) {

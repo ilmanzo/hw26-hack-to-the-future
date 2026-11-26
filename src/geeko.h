@@ -3,9 +3,9 @@
 
 #include "game.h"
 
-// Geeko's body, shared by every level: the race (player.c) and the rooms and boss (hero.c) use the
+// Geeko's body, shared by every level: the race (race_geeko.c) and the rooms and boss (room_geeko.c) use the
 // same jump, fall and run code, so Geeko feels the same everywhere. What differs is only the
-// ground: the race has a flat road, rooms collide with tiles (hero.c). Numbers: plan.md 4a.
+// ground: the race has a flat road, rooms collide with tiles (room_geeko.c).
 
 struct Geeko {
     unsigned int x, y;          // 8.8 fixed point, sprite top-left

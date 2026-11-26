@@ -4,7 +4,7 @@
 #include "game.h"
 #include "boss.h"
 #include "gfx.h"
-#include "hero.h"
+#include "room_geeko.h"
 #include "hud.h"
 #include "palettes.h"
 #include "progress.h"
@@ -149,7 +149,7 @@ unsigned char room_solid(unsigned char x, unsigned char y) {
     return r < NT_ROWS && (solid[r][x >> (TILE_SHIFT + SOLID_SHIFT)] & col_bit[(x >> TILE_SHIFT) & 7]) != 0;
 }
 
-// The rectangles of the room as bits, so that the probes of hero.c cost one lookup instead of a scan of every rectangle.
+// The rectangles of the room as bits, so that the probes of room_geeko.c cost one lookup instead of a scan of every rectangle.
 static void solid_build(void) {
     unsigned char i, r, c;
 
@@ -253,7 +253,7 @@ void room_load(unsigned char id) {
 
     hud_draw_static(boss ? HUD_BOSS : HUD_ROOM);
 
-    hero_reset(room->start_row, room->start_col);
+    room_geeko_reset(room->start_row, room->start_col);
 }
 
 static void draw_bar(unsigned char i, unsigned char fill) {
@@ -367,17 +367,17 @@ void room_update(unsigned char pad, unsigned char pad_new) {
 
     // Terminals: hold B in the zone (the terminal's two columns plus one each side) while standing
     // on its surface; D-pad is ignored then, so Geeko slides to a stop; progress runs while still.
-    cx = hero_x() + SPRITE_PX / 2;
-    foot = hero_y() + SPRITE_PX;
+    cx = room_geeko_x() + SPRITE_PX / 2;
+    foot = room_geeko_y() + SPRITE_PX;
     hacking = 0;
     for (i = 0; i < room->n_terms; ++i) {
         unsigned char row = term_row(i), col = term_col(i);
         if (term_done[i]) continue;
-        in_zone = hero_grounded() && foot == row * TILE_PX && cx >= (col - HACK_ZONE_MARGIN) * TILE_PX && cx < (col + TERM_SIZE + HACK_ZONE_MARGIN) * TILE_PX;
+        in_zone = room_geeko_grounded() && foot == row * TILE_PX && cx >= (col - HACK_ZONE_MARGIN) * TILE_PX && cx < (col + TERM_SIZE + HACK_ZONE_MARGIN) * TILE_PX;
         at_terminal |= in_zone;
         if (in_zone && (pad & PAD_B)) {
             hacking = 1;
-            if (hero_still()) {
+            if (room_geeko_still()) {
                 if (++term_prog[i] >= hack_frames) {
                     finish_terminal(i);
                 } else {
@@ -403,7 +403,7 @@ void room_update(unsigned char pad, unsigned char pad_new) {
     }
 
     // Foes move, and a touch costs time (once per invulnerability).
-    hero_get_box(&hb);
+    room_geeko_get_box(&hb);
     ++foe_tick;
     for (i = 0; i < room->n_foes; ++i) {
         unsigned char t = foe_type[i], on = (foe_mask >> i) & 1;
@@ -418,7 +418,7 @@ void room_update(unsigned char pad, unsigned char pad_new) {
         }
         if (on && invuln == 0 && foe_box(i, &fb) && check_collision(&hb, &fb)) {
             progress_hit(ROOM_HIT_TIME_PENALTY_S);
-            hero_knock(fb.x + (fb.width >> 1));
+            room_geeko_knock(fb.x + (fb.width >> 1));
             sfx_crash();
             hit_taken = 1;
         }

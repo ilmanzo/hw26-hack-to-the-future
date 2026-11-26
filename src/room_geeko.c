@@ -2,7 +2,7 @@
 #include <nesdoug.h>
 
 #include "geeko.h"
-#include "hero.h"
+#include "room_geeko.h"
 #include "progress.h"
 #include "room.h"
 #include "sprites.h"
@@ -11,9 +11,9 @@
 #define H_HURT_VX   0x200
 #define H_HURT_VY   0x300
 #define H_HURT_FRAMES 10
-#define HERO_X_MAX  (SCREEN_W - SPRITE_PX)   // the rightmost x: the sprite stays on the screen
+#define ROOM_GEEKO_X_MAX  (SCREEN_W - SPRITE_PX)   // the rightmost x: the sprite stays on the screen
 
-static struct Geeko hero;
+static struct Geeko room_geeko;
 static unsigned char hurt_timer;   // knocked back: D-pad ignored
 static unsigned char bob_timer;    // frames, for the hover bob
 
@@ -29,58 +29,58 @@ static unsigned char solid_row(unsigned char left, unsigned char right, unsigned
     return room_solid(left, py) || room_solid((left + right) >> 1, py) || room_solid(right, py);
 }
 
-void hero_reset(unsigned char row, unsigned char col) {
-    geeko_reset(&hero, col * TILE_PX, row * TILE_PX - SPRITE_PX);
+void room_geeko_reset(unsigned char row, unsigned char col) {
+    geeko_reset(&room_geeko, col * TILE_PX, row * TILE_PX - SPRITE_PX);
     hurt_timer = 0;
 }
 
 static void move_x(void) {
-    unsigned int nx = hero.x + (unsigned int)hero.vx;
+    unsigned int nx = room_geeko.x + (unsigned int)room_geeko.vx;
     unsigned char px = nx >> 8;
-    unsigned char top = (hero.y >> 8) + GEEKO_BOX_Y;
+    unsigned char top = (room_geeko.y >> 8) + GEEKO_BOX_Y;
     unsigned char bottom = top + GEEKO_BOX_H - 1;
 
-    if (hero.vx > 0) {
-        if (px > HERO_X_MAX) { px = HERO_X_MAX; hero.vx = 0; nx = (unsigned int)px << 8; }
+    if (room_geeko.vx > 0) {
+        if (px > ROOM_GEEKO_X_MAX) { px = ROOM_GEEKO_X_MAX; room_geeko.vx = 0; nx = (unsigned int)px << 8; }
         else if (solid_column(px + GEEKO_BOX_X + GEEKO_BOX_W - 1, top, bottom)) {
             px = ((px + GEEKO_BOX_X + GEEKO_BOX_W - 1) & TILE_MASK) - (GEEKO_BOX_X + GEEKO_BOX_W);
             nx = (unsigned int)px << 8;
-            hero.vx = 0;
+            room_geeko.vx = 0;
         }
-    } else if (hero.vx < 0) {
-        if (px > HERO_X_MAX) { px = 0; hero.vx = 0; nx = 0; }   // wrapped below 0
+    } else if (room_geeko.vx < 0) {
+        if (px > ROOM_GEEKO_X_MAX) { px = 0; room_geeko.vx = 0; nx = 0; }   // wrapped below 0
         else if (solid_column(px + GEEKO_BOX_X, top, bottom)) {
             px = (((px + GEEKO_BOX_X) & TILE_MASK) + TILE_PX) - GEEKO_BOX_X;
             nx = (unsigned int)px << 8;
-            hero.vx = 0;
+            room_geeko.vx = 0;
         }
     }
-    hero.x = nx;
+    room_geeko.x = nx;
 }
 
 static void move_y(void) {
-    unsigned int ny = hero.y + (unsigned int)hero.vy;
+    unsigned int ny = room_geeko.y + (unsigned int)room_geeko.vy;
     unsigned char py = ny >> 8;
-    unsigned char left = (hero.x >> 8) + GEEKO_BOX_X;
+    unsigned char left = (room_geeko.x >> 8) + GEEKO_BOX_X;
     unsigned char right = left + GEEKO_BOX_W - 1;
 
-    if (hero.vy > 0) {
+    if (room_geeko.vy > 0) {
         if (solid_row(left, right, py + GEEKO_BOX_Y + GEEKO_BOX_H - 1)) {
             py = ((py + GEEKO_BOX_Y + GEEKO_BOX_H - 1) & TILE_MASK) - SPRITE_PX;
             ny = (unsigned int)py << 8;
-            hero.vy = 0;
+            room_geeko.vy = 0;
         }
-    } else if (hero.vy < 0) {
+    } else if (room_geeko.vy < 0) {
         if (solid_row(left, right, py + GEEKO_BOX_Y)) {
             py = (((py + GEEKO_BOX_Y) & TILE_MASK) + TILE_PX) - GEEKO_BOX_Y;
             ny = (unsigned int)py << 8;
-            hero.vy = 0;
+            room_geeko.vy = 0;
         }
     }
-    hero.y = ny;
+    room_geeko.y = ny;
 }
 
-void hero_update(unsigned char pad, unsigned char pad_new, unsigned char hacking) {
+void room_geeko_update(unsigned char pad, unsigned char pad_new, unsigned char hacking) {
     signed char dir = 0;
     unsigned char left, right;
 
@@ -94,43 +94,43 @@ void hero_update(unsigned char pad, unsigned char pad_new, unsigned char hacking
     }
 
     // Run, jump and fall: the same code as in the race (geeko.c)
-    if (!hurt_timer) geeko_run(&hero, dir);
-    if (!hacking) geeko_jump(&hero, pad_new);
-    geeko_fall(&hero, pad);
+    if (!hurt_timer) geeko_run(&room_geeko, dir);
+    if (!hacking) geeko_jump(&room_geeko, pad_new);
+    geeko_fall(&room_geeko, pad);
 
     move_x();
     move_y();
 
     // Standing on something? (a pixel row below the feet)
-    left = (hero.x >> 8) + GEEKO_BOX_X;
+    left = (room_geeko.x >> 8) + GEEKO_BOX_X;
     right = left + GEEKO_BOX_W - 1;
-    hero.grounded = hero.vy >= 0 && solid_row(left, right, (hero.y >> 8) + SPRITE_PX);
+    room_geeko.grounded = room_geeko.vy >= 0 && solid_row(left, right, (room_geeko.y >> 8) + SPRITE_PX);
 }
 
-void hero_knock(unsigned char foe_x) {
+void room_geeko_knock(unsigned char foe_x) {
     hurt_timer = H_HURT_FRAMES;
-    hero.vx = (hero.x >> 8) + SPRITE_PX / 2 < foe_x ? -H_HURT_VX : H_HURT_VX;
-    hero.vy = -H_HURT_VY;
-    hero.grounded = 0;
+    room_geeko.vx = (room_geeko.x >> 8) + SPRITE_PX / 2 < foe_x ? -H_HURT_VX : H_HURT_VX;
+    room_geeko.vy = -H_HURT_VY;
+    room_geeko.grounded = 0;
 }
 
-void hero_get_box(struct Box *box) {
-    geeko_box(&hero, 0, box);
+void room_geeko_get_box(struct Box *box) {
+    geeko_box(&room_geeko, 0, box);
 }
 
-unsigned char hero_x(void) { return hero.x >> 8; }
-unsigned char hero_y(void) { return hero.y >> 8; }
-unsigned char hero_grounded(void) { return hero.grounded; }
-unsigned char hero_still(void) { return hero.vx == 0; }
-unsigned char hero_facing_left(void) { return hero.facing_left; }
+unsigned char room_geeko_x(void) { return room_geeko.x >> 8; }
+unsigned char room_geeko_y(void) { return room_geeko.y >> 8; }
+unsigned char room_geeko_grounded(void) { return room_geeko.grounded; }
+unsigned char room_geeko_still(void) { return room_geeko.vx == 0; }
+unsigned char room_geeko_facing_left(void) { return room_geeko.facing_left; }
 
-unsigned char hero_lift(unsigned char hacking) {
-    return geeko_lift(&hero, hacking, bob_timer);
+unsigned char room_geeko_lift(unsigned char hacking) {
+    return geeko_lift(&room_geeko, hacking, bob_timer);
 }
 
-void hero_draw(unsigned char hacking) {
+void room_geeko_draw(unsigned char hacking) {
     if (geeko_hidden()) {
         return;     // blink while invulnerable
     }
-    geeko_draw(&hero, hacking, hero_lift(hacking));
+    geeko_draw(&room_geeko, hacking, room_geeko_lift(hacking));
 }

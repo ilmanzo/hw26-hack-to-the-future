@@ -9,7 +9,7 @@
 #   GG x 3 rows the exit gate: a block of G 3 rows high and an even number of columns wide, on solid ground;
 #               it starts on an even column (a room without a gate is not playable yet)
 #   S  where Geeko starts (the cell above the ground he stands on); exactly one
-#   d  b  p  c  l  s  k  h  o   foes (plan.md 8a.4), a letter at the cell where the foe starts. A patrolling
+#   d  b  p  c  l  s  k  h  o   foes, a letter at the cell where the foe starts. A patrolling
 #               foe is two equal letters joined by dashes on one row: d-------d walks between them.
 #               Only the drone d is built; a room with another foe is checked but not playable yet.
 
@@ -92,7 +92,7 @@ room 2010 Cloud cleanroom
 28  ################################
 29  ################################
 
-# the platform at row 18, columns 10-17 MOVES in the design (plan.md 8a.5); here it is fixed
+# the platform at row 18, columns 10-17 MOVES in the design; here it is fixed
 room 2020 AI edge
     01234567890123456789012345678901
 11  ................................

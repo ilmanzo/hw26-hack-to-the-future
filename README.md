@@ -23,7 +23,7 @@ The finished game has two halves: the **race** (an endless runner that ends in a
 | The boss, THE MAINFRAME: hack a terminal to open its eye, lick the eye with the tongue (9 hits), dodge its firewall (flame jets, a wall of flames) and a drone, which ramp up as it loses hit points | Playable draft, played through by a bot (`tests/boss.lua`); art and balance are a first sketch |
 | Story screens, the boss overload / WIN sequence | Not started |
 
-Known bugs are listed in [`plan.md`](plan.md) section 0.
+Open work is listed in [`plan.md`](plan.md) section 0.
 
 ## Controls
 

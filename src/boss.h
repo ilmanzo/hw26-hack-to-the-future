@@ -11,7 +11,7 @@
 // attribute table yet.
 void boss_load(void);
 
-// One frame, after hero_update(). pad_new: buttons pressed this frame; at_terminal: Geeko stands in the zone of a
+// One frame, after room_geeko_update(). pad_new: buttons pressed this frame; at_terminal: Geeko stands in the zone of a
 // terminal he can hack (B hacks there, it does not lick). Returns 1 on the frame the eye shuts (the terminals come back).
 unsigned char boss_update(unsigned char pad_new, unsigned char at_terminal);
 

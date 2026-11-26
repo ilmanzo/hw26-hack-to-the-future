@@ -102,7 +102,7 @@ local function room_info(n)
   return info
 end
 
-local hero = T.geeko("hero")
+local hero = T.geeko("room_geeko")
 local function hx() return hero.x() / FP_ONE end
 local function hy() return hero.y() / FP_ONE end
 local function ghost() poke(sym.invuln, GHOST_FRAMES) end          -- no hit counts while it is set

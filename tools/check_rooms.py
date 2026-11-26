@@ -191,7 +191,7 @@ FL = (FLOOR, 29, 0, 31)
 
 # ---- assets/rooms.txt: the rooms drawn as ASCII (the format is described at the top of that file) ----
 
-FOE_LETTERS = "dbpclskho"     # plan.md 8a.4: drone, bug, popup, ceiling-tile spawner, laser, sparking machine, padlock, hook, bot
+FOE_LETTERS = "dbpclskho"     # drone, bug, popup, ceiling-tile spawner, laser, sparking machine, padlock, hook, bot
 RANGED = "dbkol"              # these walk (or, the laser, span) between two letters: d-------d; the others are one letter
 ROOMS_FILE = os.path.join(ROOT, "assets", "rooms.txt")
 ROW_LINE = re.compile(r"^\s*(\d+)\s+(\S{%d})\s*$" % W)
