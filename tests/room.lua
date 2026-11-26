@@ -8,7 +8,7 @@ local HUD_COL, HUD_BAR_ROW, FLOOR_Y, GEEKO_TILE, OAM_ENTRY_BYTES, BYTE_MAX, FP_O
 local sym, u8, u16, poke, check = T.sym, T.u8, T.u16, T.poke, T.check
 local wait, press, wait_until, tuning, STATE = T.wait, T.press, T.wait_until, T.tuning, T.STATE
 
-local hero = T.geeko("hero")
+local hero = T.geeko("room_geeko")
 local function hx() return hero.x() / FP_ONE end
 local function hy() return hero.y() / FP_ONE end
 local teleport = hero.teleport
@@ -76,7 +76,7 @@ local DROP_LANDED_X = 190                         -- it has dropped onto the rig
 local BOT_HOP_START_X = 100                      -- back up on the middle shelf: a run-up for the hop
 local HOP_LEAD_PX = 24                            -- the bot jumps when the drone is this close ahead (hitbox edge to hitbox edge)
 local HOP_HOLD_FRAMES = 34                        -- A held through the whole jump
-local WALK_TOL_PX, EDGE_TOL_PX = 3, 2
+local WALK_TOL_PX = 3
 local WALK_DEFAULT_FRAMES = 240
 local STOPPED_SPEED = 0.3                         -- px per frame
 local BRAKE_PX_PER_V2 = 8                         -- braking distance is about this times the speed squared

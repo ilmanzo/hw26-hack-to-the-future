@@ -4,7 +4,7 @@
 // Game-balance numbers, all in one place. Plain numeric #defines (no expressions, no casts):
 // change a value, `make`, play. tests/*.lua read this file, so they follow your values.
 // Units: _S = seconds, _FRAMES = frames (60 per second, NTSC).
-// Used by progress.c, hero.c, room.c, player.c, obstacles.c, main.c and read by the tests; see plan.md 8a.6 and 8a.7.
+// Used by progress.c, room_geeko.c, room.c, race_geeko.c, obstacles.c, main.c and read by the tests.
 
 // The clock: one for the whole game.
 #define GAME_TIME_S          480    // 8 minutes: 28,800 frames, fits the 16-bit frame counter
@@ -60,7 +60,7 @@
 // down over 64 frames. Only the drawing moves; the hitbox and the ground stay where they are.
 #define GEEKO_BOB_PX         3
 
-// Foes in the rooms (plan.md 8a.4). Speeds are 8.8 fixed point px per frame (128 = half a pixel). The laser, the
+// Foes in the rooms. Speeds are 8.8 fixed point px per frame (128 = half a pixel). The laser, the
 // sparks and the falling ceiling tiles run a cycle of ROOM_FOE_CYCLE frames and start staggered.
 #define ROOM_SLOW_SPEED      128    // drone, padlock
 #define ROOM_FAST_SPEED      192    // Y2K bug
@@ -74,7 +74,7 @@
 #define CEILING_SHADOW_FRAMES    30     // a ceiling tile's shadow shows this long, then it falls
 #define CEILING_FALL_PX          3      // px per frame
 
-// Score (plan.md 8a.7). Tuned so that a flawless run is worth about 26,000 points (tests/smoke.lua checks the model).
+// Score. Tuned so that a flawless run is worth about 26,000 points (tests/smoke.lua checks the model).
 #define SCORE_TICK_FRAMES    4      // race: every this many frames the speed adds points
 #define SCORE_SPEED_DIV      20     // ... mph / this (20 MPH gives 1 point per tick, 88 MPH gives 4)
 #define DODGE_POINTS         20     // per obstacle passed untouched, times the multiplier
@@ -92,11 +92,15 @@
 // Level-select cheat for testing. 1 = on: on the time map LEFT/RIGHT pick any level (the five nodes),
 // A starts its race, SELECT starts its room right away. 0 = off (a release build). Change it before
 // building: make rebuilds by itself, and the tests that need the cheat say so when it is 0.
+#ifndef DEV_LEVEL_SELECT
 #define DEV_LEVEL_SELECT     1
+#endif
 
 // Invulnerability cheat for testing. 1 = on: Geeko is never hit, in the race or in a room, and blinks
 // all the time. 0 = off (a release build). Change it before building. The tests that hit Geeko need 0.
+#ifndef DEV_INVULNERABLE
 #define DEV_INVULNERABLE     0
+#endif
 
 // The time map shown before each level: it stays this many frames, and A or Start skips it after
 // MAP_SKIP_FRAMES.

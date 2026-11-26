@@ -7,6 +7,8 @@ CFLAGS = -Oz -Isrc -Iassets
 LDFLAGS = -lneslib -lnesdoug -lfamitone2
 
 TARGET = hacktothefuture.nes
+TARGET_RELEASE = hacktothefuture-release.nes
+RELEASE_CFLAGS = $(CFLAGS) -DDEV_LEVEL_SELECT=0 -DDEV_INVULNERABLE=0
 CHR_ROM = assets/graphics.chr
 ROOMS_H = assets/rooms.h
 STREET_H = assets/street.h
@@ -43,13 +45,24 @@ $(TARGET): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(T
 	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDFLAGS)
 	@echo "[SUCCESS] Built $(TARGET) for NES MMC3"
 
+release: $(TARGET_RELEASE)
+
+$(TARGET_RELEASE): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H) $(AUDIO)
+	@command -v $(CC) >/dev/null || { echo "$(CC) not found: install llvm-mos (PATH or CC=<path>), or use 'make release-podman'"; exit 1; }
+	$(CC) $(RELEASE_CFLAGS) $(SRCS) -o $(TARGET_RELEASE) $(LDFLAGS)
+	@echo "[SUCCESS] Built $(TARGET_RELEASE) for NES MMC3"
+
 # No local llvm-mos SDK: build inside the Containerfile image.
 podman:
 	podman build -t llvm-mos -f Containerfile .
 	podman run --rm -v "$(CURDIR)":/src:Z llvm-mos make
 
+release-podman:
+	podman build -t llvm-mos -f Containerfile .
+	podman run --rm -v "$(CURDIR)":/src:Z llvm-mos make release
+
 clean:
-	rm -f $(TARGET) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H)
+	rm -f $(TARGET) $(TARGET_RELEASE) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H)
 
 # Needs a built ROM (make, or make podman). Exit code 0 = all passed.
 TESTS = tests/smoke.lua tests/frametime.lua tests/room.lua tests/rooms.lua tests/map.lua tests/sprites.lua tests/cheats.lua tests/music.lua tests/boss.lua
@@ -68,4 +81,13 @@ test:
 			$(TARGET) $$t || exit 1; \
 	done
 
-.PHONY: all podman clean test
+test-release:
+	@test -f $(TARGET_RELEASE) || { echo "build $(TARGET_RELEASE) first (make release-podman)"; exit 1; }
+	@! find src assets tools -type f -not -path "*/__pycache__/*" -newer $(TARGET_RELEASE) | grep -q . || { echo "$(TARGET_RELEASE) is older than its sources: rebuild (make release-podman)"; exit 1; }
+	mkdir -p tests/out
+	@echo "== tests/release.lua"
+	@ROOT=$(CURDIR) LD_PRELOAD=$(MESEN_PRELOAD) timeout 300 $(MESEN) --testRunner \
+		--nes.port1.type=NesController --debug.scriptWindow.allowIoOsAccess=true \
+		$(TARGET_RELEASE) tests/release.lua
+
+.PHONY: all podman clean test release release-podman test-release
