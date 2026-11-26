@@ -2,7 +2,7 @@
 CC = mos-nes-mmc3-clang
 PYTHON = python3
 
-# -Oz: with -O2 the code overflows the 24 KB fixed PRG region (by 482 bytes with the room foes); -Oz leaves about 3.2 KB (4.9 before the briefing screens and the shake).
+# -Oz: with -O2 the code overflows the 24 KB fixed PRG region (by 482 bytes with the room foes); -Oz leaves about 2.2 KB (4.9 before the briefing screens and the shake).
 CFLAGS = -Oz -Isrc -Iassets
 LDFLAGS = -lneslib -lnesdoug -lfamitone2
 
@@ -56,6 +56,7 @@ TESTS = tests/smoke.lua tests/frametime.lua tests/room.lua tests/rooms.lua tests
 
 test:
 	@test -f $(TARGET) || { echo "build $(TARGET) first"; exit 1; }
+	@! find src assets tools -type f -not -path "*/__pycache__/*" -newer $(TARGET) | grep -q . || { echo "$(TARGET) is older than its sources: rebuild (make podman)"; exit 1; }
 	$(PYTHON) tools/pngart.py --selftest
 	$(PYTHON) tools/title_art.py --selftest
 	$(PYTHON) tools/check_rooms.py

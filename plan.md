@@ -39,7 +39,6 @@ Limits, so nobody is surprised:
 * The moving platform of 2020 (carry Geeko, step 5.4): the file draws its whole travel as a fixed platform.
 * Not built in rooms: coyote time, pause. Score: the finish bonus (needs WIN), a par-time bonus, hidden pickups.
 * **Audit of 2026-11-03, still open:**
-  4. *Should.* `make test` only checks that the ROM exists: after an edit without `make podman` it passes against the old ROM. Fix: fail when a file in `src`, `assets` or `tools` is newer than `$(TARGET)`.
   5. *Should.* No release build: the default ROM has the level-select cheat on the map, and the tests need it on, so a release ROM cannot be tested (same as step 8.3). Fix: `#ifndef` around the two `DEV_*` defines (the `#define` lines stay plain for the tests), a `release` target with `-DDEV_LEVEL_SELECT=0 -DDEV_INVULNERABLE=0`, a smoke boot of it.
   6. *Nice.* `tests/room.lua`: `EDGE_TOL_PX` is unused since the bot was rewritten to hop the drones; delete it.
   7. *Nice.* The `Makefile` comment (line 5) says `-Oz` leaves about 3.2 KB; it is about 2.2 KB since the cold screens moved to bank 4.
