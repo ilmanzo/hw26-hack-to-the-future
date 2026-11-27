@@ -55,6 +55,8 @@
 #define DRONE_BOB_PX         12     // race drone: rises this far and back (a 128-frame cycle)
 #define BUG_HOP_PX           24     // race bug: hops this high, in the second half of every 64 frames
 #define ROOM_DRONE_BOB_PX    8      // room drone: rises this far above its patrol row and back
+#define COYOTE_FRAMES        5      // jump press accepted for this many frames after leaving a ledge without jumping
+#define JUMP_BUFFER_FRAMES   6      // jump press accepted up to this many frames before landing, executed on landing
 
 // The hoverboard floats: while Geeko stands (race and rooms) he is drawn lifted by 0..GEEKO_BOB_PX px and back
 // down over 64 frames. Only the drawing moves; the hitbox and the ground stay where they are.

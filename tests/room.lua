@@ -201,6 +201,56 @@ local function body()
   wait(FALL_FRAMES)
   check(math.floor(hy()) == LOW_SHELF_Y and hero.grounded() == 1, "Geeko lands on the platform (y " .. hy() .. ")")
 
+  -- Coyote time: walk off a ledge and press A 3 frames after leaving it: Geeko jumps (vy < 0).
+  teleport(60, LOW_SHELF_Y)
+  wait(TELEPORT_FRAMES)
+  T.hold({right = true})
+  wait_until(function() return hero.grounded() == 0 end, 30)
+  T.hold({})
+  wait(2)
+  press({a = true}, 1)
+  check(hero.vy() < 0, "coyote: walk off a ledge and press A 3 frames after leaving it: Geeko jumps (vy < 0)")
+  wait_until(function() return hero.grounded() == 1 end, JUMP_WATCH_FRAMES)
+  wait(SETTLE_FRAMES)
+
+  -- Jump buffer: press A 3 frames before landing: Geeko jumps on the landing frame.
+  teleport(UNDER_PLATFORM_X, ABOVE_PLATFORM_Y)
+  wait(1)
+  local drop_frames = 0
+  while hero.grounded() == 0 do
+    wait(1)
+    drop_frames = drop_frames + 1
+  end
+  wait(SETTLE_FRAMES)
+  teleport(UNDER_PLATFORM_X, ABOVE_PLATFORM_Y)
+  wait(1)
+  for _ = 1, drop_frames - 4 do wait(1) end
+  press({a = true}, 1)
+  wait(1)
+  wait(1)
+  wait(1)
+  wait(1)
+  check(hero.vy() < 0, "buffer: press A 3 frames before landing: Geeko jumps on the landing frame")
+  wait_until(function() return hero.grounded() == 1 end, JUMP_WATCH_FRAMES)
+  wait(SETTLE_FRAMES)
+
+  -- Pause on Start in a room (G4)
+  local px0 = hx()
+  local pt0 = u16("time_left")
+  press({start = true}, TAP_FRAMES)
+  wait(REACT_FRAMES)
+  T.hold({right = true})
+  wait(30)
+  T.hold({})
+  check(hx() == px0 and u16("time_left") == pt0, "pause: while paused Geeko x and clock stay unchanged")
+  press({start = true}, TAP_FRAMES)
+  wait(REACT_FRAMES)
+  T.hold({right = true})
+  wait(10)
+  T.hold({})
+  check(hx() > px0, "pause: unpausing resumes and Geeko moves")
+  wait(SETTLE_FRAMES)
+
   -- The drone: a touch costs time, knocks Geeko back, starts the invulnerability.
   wait(TELEPORT_FRAMES)
   teleport(foe_x(T.FLOOR_DRONE), DRONE_ROW_Y - DRONE_DROP_PX)    -- falls onto the drone's row: overlap

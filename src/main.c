@@ -2,6 +2,11 @@
  * Hack to the Future: Geeko McFly
  * OpenSUSE Hack Week 26 - Retro NES race and hack
  *
+ * This file is the central entry point and "brain" of the game. It manages the
+ * main game loop and controls the overall state machine, transitioning the game
+ * between the title screen, level map, street racing segments, hacking rooms,
+ * boss fights, and the game over screen. It ties all the other modules together.
+ *
  * Built with llvm-mos (mos-nes-mmc3-clang), neslib, and nesdoug. Mapper: MMC3 (CHR banks, and the
  * scanline IRQ that splits the HUD from the scrolling road).
  *
@@ -66,6 +71,7 @@ static unsigned char scene = SCENE_BLANK;   // SCENE_*; none on the title screen
 static unsigned char warp_timer;
 static unsigned char screen_timer;    // frames on the map or a briefing
 static unsigned char map_picked;      // the level-select cheat moved the selection: no timeout
+static unsigned char room_paused;
 
 static void screen_tick(void) {
     if (screen_timer < SCREEN_TIMER_MAX) ++screen_timer;
@@ -126,6 +132,7 @@ static void room_begin(void) {
     room_load(epoch);
     ppu_on_all();
     scene = SCENE_ROOM;
+    room_paused = 0;
 }
 
 static void game_over_begin(unsigned char finished) {
@@ -200,6 +207,11 @@ static void state_warp(void) {
 }
 
 static void state_room(unsigned char pad, unsigned char pad_new) {
+    if (pad_new & PAD_START) {
+        room_paused = !room_paused;
+    }
+    if (room_paused) return;
+
     room_geeko_update(pad, pad_new, room_hacking());
     room_update(pad, pad_new);
 

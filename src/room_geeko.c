@@ -6,6 +6,7 @@
 #include "progress.h"
 #include "room.h"
 #include "sprites.h"
+#include "tuning.h"
 
 // Geeko in a room: the shared body (geeko.c) plus tile collision and knockback.
 #define H_HURT_VX   0x200
@@ -16,6 +17,8 @@
 static struct Geeko room_geeko;
 static unsigned char hurt_timer;   // knocked back: D-pad ignored
 static unsigned char bob_timer;    // frames, for the hover bob
+static unsigned char coyote_timer;
+static unsigned char jump_buffer_timer;
 
 static unsigned char solid_column(unsigned char px, unsigned char top, unsigned char bottom) {
     unsigned char ty;
@@ -32,6 +35,8 @@ static unsigned char solid_row(unsigned char left, unsigned char right, unsigned
 void room_geeko_reset(unsigned char row, unsigned char col) {
     geeko_reset(&room_geeko, col * TILE_PX, row * TILE_PX - SPRITE_PX);
     hurt_timer = 0;
+    coyote_timer = 0;
+    jump_buffer_timer = 0;
 }
 
 static void move_x(void) {
@@ -95,7 +100,27 @@ void room_geeko_update(unsigned char pad, unsigned char pad_new, unsigned char h
 
     // Run, jump and fall: the same code as in the race (geeko.c)
     if (!hurt_timer) geeko_run(&room_geeko, dir);
-    if (!hacking) geeko_jump(&room_geeko, pad_new);
+    if (!hacking) {
+        unsigned char jump_pad = pad_new;
+        if (!room_geeko.grounded && coyote_timer && (jump_pad & (PAD_A | PAD_UP))) {
+            room_geeko.grounded = 1;
+        } else if (room_geeko.grounded && jump_buffer_timer) {
+            jump_pad |= PAD_A;
+        }
+        if (geeko_jump(&room_geeko, jump_pad)) {
+            coyote_timer = 0;
+            jump_buffer_timer = 0;
+        } else {
+            if (pad_new & (PAD_A | PAD_UP)) {
+                jump_buffer_timer = JUMP_BUFFER_FRAMES;
+            } else if (jump_buffer_timer) {
+                --jump_buffer_timer;
+            }
+            if (!room_geeko.grounded && coyote_timer) {
+                --coyote_timer;
+            }
+        }
+    }
     geeko_fall(&room_geeko, pad);
 
     move_x();
@@ -105,6 +130,9 @@ void room_geeko_update(unsigned char pad, unsigned char pad_new, unsigned char h
     left = (room_geeko.x >> 8) + GEEKO_BOX_X;
     right = left + GEEKO_BOX_W - 1;
     room_geeko.grounded = room_geeko.vy >= 0 && solid_row(left, right, (room_geeko.y >> 8) + SPRITE_PX);
+    if (room_geeko.grounded) {
+        coyote_timer = COYOTE_FRAMES;
+    }
 }
 
 void room_geeko_knock(unsigned char foe_x) {
@@ -112,6 +140,8 @@ void room_geeko_knock(unsigned char foe_x) {
     room_geeko.vx = (room_geeko.x >> 8) + SPRITE_PX / 2 < foe_x ? -H_HURT_VX : H_HURT_VX;
     room_geeko.vy = -H_HURT_VY;
     room_geeko.grounded = 0;
+    coyote_timer = 0;
+    jump_buffer_timer = 0;
 }
 
 void room_geeko_get_box(struct Box *box) {
