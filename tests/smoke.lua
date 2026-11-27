@@ -25,10 +25,12 @@ local BLACK, SKY_BLUE, SKY_ENTRY = 0x0f, 0x21, 7                -- the race: bla
 local HUD_TOP_ROW, HUD_LOWER_ROW = 1, 2
 local HUD_TOP_LEN, HUD_LOWER_LEN = 25, 29                       -- clock, year and multiplier; speed, score and hi score
 local HUD_LABEL_LEN, HUD_CLOCK_COL, HUD_CLOCK_LEN, HUD_MULT_COL = 5, 6, 5, 25     -- "TIME ", "08:00", the digit after "X"
-local OVER_COL, OVER_ROW, OVER_TEXT = 11, 6, "GAME OVER"
-local SCORE_COL, SCORE_ROW = 10, 8
-local RANK_COL, RANK_ROW, RANK_TEXT = 7, 9, "RANK SYSADMIN     "
-local RESTART_COL, RESTART_ROW, RESTART_TEXT = 7, 11, "PRESS A TO RESTART"
+local TITLE_ART_COL, TITLE_ART_ROW = 20, 2
+local OVER_ART_ROW = 4
+local OVER_COL, OVER_ROW, OVER_TEXT = 1, 6, "GAME OVER"
+local SCORE_COL, SCORE_ROW = 1, 8
+local RANK_COL, RANK_ROW, RANK_TEXT = 1, 9, "RANK SYSADMIN     "
+local RESTART_COL, RESTART_ROW, RESTART_TEXT = 7, 20, "PRESS A TO RESTART"
 local BRIEF_COL, BRIEF_ROW, BRIEF_TITLE = 9, 4, "LEVEL 1: ROOM"
 local BRIEF_HINT_COL, BRIEF_HINT_ROW, BRIEF_HINT = 2, 7, "HACK ALL TERMINALS"
 local ROOM_HACK_LABEL, ROOM_HACK_TEXT = "HACK ", "HACK 0/2"     -- the HUD's lower row in room 1: two terminals to hack
@@ -183,7 +185,7 @@ local function body()
   check(u8("music_playing") == INTRO_TRACK, "the title screen plays the intro track (track " .. u8("music_playing") .. ")")
   local blank = T.blank_glyphs()
   check(blank == "", "every character on the title screen has a glyph (blank: '" .. blank .. "')")
-  check(T.bg_hi_tile_from("assets/title.chr", 0), "the title switches in the CHR banks of its picture")
+  check(T.bg_hi_tile_from("assets/title.chr", 0) and T.nt_tile(TITLE_ART_COL, TITLE_ART_ROW + 1) ~= 0, "the title switches in the CHR banks of its picture and draws it")
   T.shot("title")
 
   -- The credits (SELECT on the title): every CC-BY 3.0 track of the README's credits is named, with the
@@ -472,7 +474,7 @@ local function body()
   T.poke16("score", GAMEOVER_TEST_SCORE)
   T.poke16("time_left", GAMEOVER_TEST_LEFT)
   check(wait_until(function() return u8("game_state") == STATE.GAMEOVER end, CLOCK_OUT_FRAMES), "the game ends when the clock reaches 0")
-  wait(REACT_FRAMES)   -- the text reaches the PPU through the VRAM buffer, one NMI later
+  wait(REACT_FRAMES + 1)   -- the text reaches the PPU through the VRAM buffer, one NMI later
   check(shows(OVER_COL, OVER_ROW, OVER_TEXT) and shows(RESTART_COL, RESTART_ROW, RESTART_TEXT),
         "game over screen says GAME OVER / PRESS A TO RESTART")
   local score_text = string.format("SCORE %05d", u16("score"))
@@ -480,7 +482,9 @@ local function body()
   check(shows(RANK_COL, RANK_ROW, RANK_TEXT), "game over screen shows the rank (found '" .. T.nt_text(RANK_COL, RANK_ROW, #RANK_TEXT) .. "')")
   local want = string.format("SPD:%02dMPH  SCR:%05d HI:%05d", u8("mph"), u16("score"), u16("hi_score"))
   check(hud_row() == want, "HUD shows the real numbers (screen '" .. hud_row() .. "', want '" .. want .. "')")
-  check(shows(HUD_CLOCK_COL, HUD_TOP_ROW, "00:00"), "the HUD clock shows 00:00")
+  check(wait_until(function() return shows(HUD_CLOCK_COL, HUD_TOP_ROW, "00:00") end, REACT_FRAMES), "the HUD clock shows 00:00")
+  check(T.bg_hi_tile_from("assets/title.chr", 0) and T.nt_tile(TITLE_ART_COL, OVER_ART_ROW + 1) ~= 0, "the game over screen shows the surfing Geeko picture")
+  wait(REACT_FRAMES)
   T.shot("gameover")
 
   check(u8("music_playing") == GAMEOVER_TRACK and wait_until(function() return T.sounding() ~= "" end, OVER_TRACK_FRAMES), "the game over screen plays its own track (track " .. u8("music_playing") .. ", sounding '" .. T.sounding() .. "')")

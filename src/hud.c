@@ -118,21 +118,19 @@ void hud_irq_init(void) {
 }
 
 void hud_scroll(unsigned char scrolling, unsigned char shake_x, unsigned char shake_y) {
-    unsigned int x = scroll_x + shake_x;
+    unsigned int x = (scrolling ? scroll_x : 0) + shake_x;
 
     set_scroll_x(shake_x);
     set_scroll_y(shake_y);         // the Y scroll is not touched by the IRQ: the whole screen, HUD too, shifts up by shake_y
     while (!is_irq_done()) {}      // the IRQ has consumed last frame's array: safe to rewrite
-    if (scrolling) {
-        irq_array[0] = HUD_IRQ_COUNT;
-        irq_array[1] = 0xf0;
-        irq_array[2] = PPU_CTRL_BASE | ((x >> 8) & 1);
-        irq_array[3] = 0xf5;
-        irq_array[4] = x & 0xff;
-        irq_array[5] = 0xff;
-    } else {
-        irq_array[0] = 0xff;
-    }
+    // Always armed: with the list empty (0xff first) the IRQ kept applying the last race scroll below the HUD
+    // (the game over screen after a race was drawn shifted), so a screen that does not scroll sets x = shake_x.
+    irq_array[0] = HUD_IRQ_COUNT;
+    irq_array[1] = 0xf0;
+    irq_array[2] = PPU_CTRL_BASE | ((x >> 8) & 1);
+    irq_array[3] = 0xf5;
+    irq_array[4] = x & 0xff;
+    irq_array[5] = 0xff;
 }
 
 void hud_year_show(unsigned int year) {

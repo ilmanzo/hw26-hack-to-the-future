@@ -33,3 +33,5 @@ One line per piece of work: date - what we did. Status and open work: `plan.md`;
 2026-11-22 - Files renamed by role: `player.[ch]` -> `race_geeko.[ch]`, `hero.[ch]` -> `room_geeko.[ch]` (prefixes, statics and tests follow; `geeko.[ch]` is the shared body); trace identical, `make test` passes.
 2026-11-22 - `DIARY.md` cut to one line per piece of work; `plan.md` lists only what is not built.
 2026-11-22 - Audit: four findings (score model awards bonuses the game never gives, no CI, duplicated Geeko plumbing, latent wrap above the screen) added to plan.md section 0.
+2026-11-27 - R1-R5 done: header comments reverted to HEAD, the new paragraph in main.c kept with the module map, autoconvert docstring moved above the imports; ROM code-identical.
+2026-11-27 - Game over and TO BE CONTINUED show the title surfing Geeko (shared title_art_draw_b, art at row 4, text left); hud_scroll always arms the IRQ: game over after a race was drawn shifted 87 px. Coyote time, jump buffer and pause on Start in rooms (gem worker).

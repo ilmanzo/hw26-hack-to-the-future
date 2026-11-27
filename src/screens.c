@@ -54,28 +54,32 @@ void background_draw(unsigned int base_addr) {
     set_prg_8000(old_bank);
 }
 
-// The title: the surfing Geeko of the Hack Week 26 banner (assets/title_geeko.png, tools/title_art.py) top right,
-// the name beside him, the keys below. His tiles are 0x80-0xFF of two CHR banks of their own, switched in here;
-// gfx_screen_off() puts the game's back before the next screen.
-static BANKED void title_screen_draw_b(void) {
+// The surfing Geeko of the Hack Week 26 banner (assets/title_geeko.png, tools/title_art.py) top right:
+// his tiles are 0x80-0xFF of two CHR banks of their own, switched in here; gfx_screen_off() puts the
+// game's back before the next screen. Used on the title screen and the game over / continue screen.
+static BANKED void title_art_draw_b(unsigned char row) {
     unsigned char r, c;
 
-    gfx_screen_off();
     set_chr_bank(GFX_CHR_REG_BG_HI, TITLE_CHR_BANK);
     set_chr_bank(GFX_CHR_REG_BG_HI + 1, TITLE_CHR_BANK + 1);
     pal_bg(title_bg_palette);
-    gfx_wipe(0);
 
     for (r = 0; r < TITLE_ART_ROWS; ++r) {
-        vram_adr(NTADR_A(TITLE_ART_COL, TITLE_ART_ROW + r));
+        vram_adr(NTADR_A(TITLE_ART_COL, row + r));
         vram_write(title_art_nt + r * TITLE_ART_COLS, TITLE_ART_COLS);
     }
     for (r = 0; r < TITLE_ART_ROWS / 2; ++r) {
         for (c = 0; c < TITLE_ART_COLS / 2; ++c) {
-            gfx_attr_set(TITLE_ART_COL + 2 * c, TITLE_ART_ROW + 2 * r, title_art_attr[r * (TITLE_ART_COLS / 2) + c]);
+            gfx_attr_set(TITLE_ART_COL + 2 * c, row + 2 * r, title_art_attr[r * (TITLE_ART_COLS / 2) + c]);
         }
     }
     gfx_attr_flush();
+}
+
+static BANKED void title_screen_draw_b(void) {
+    gfx_screen_off();
+    gfx_wipe(0);
+    title_art_draw_b(TITLE_ART_ROW);
 
     // Font tiles are indexed by ASCII (tools/build_chr.py); sub-palette 0 of the title draws them white.
     TEXT_AT(1, 6, "HACK TO THE FUTURE");
@@ -96,19 +100,21 @@ static BANKED void game_over_show_b(unsigned char finished) {
 
     // Rendering off: this is more text than the VRAM buffer can flush in one vblank.
     gfx_screen_off();
-    if (finished) {                      // came from the map: wipe it (the HUD stays); else over the scene
-        pal_bg(screen_bg_palette);
-        gfx_wipe(3);
-        TEXT_AT(8, 6, "TO BE CONTINUED");
+    gfx_wipe(3);
+    oam_clear();
+    title_art_draw_b(4);
+
+    if (finished) {
+        TEXT_AT(1, 6, "TO BE CONTINUED");
     } else {
-        TEXT_AT(11, 6, "GAME OVER");
+        TEXT_AT(1, 6, "GAME OVER");
     }
-    TEXT_AT(10, 8, "SCORE ");
+    TEXT_AT(1, 8, "SCORE ");
     hud_digits(score, buf, SCORE_DIGITS);
     vram_write(buf, sizeof buf);
-    TEXT_AT(7, 9, "RANK ");
+    TEXT_AT(1, 9, "RANK ");
     vram_write(rank_name(), RANK_NAME_LEN);
-    TEXT_AT(7, 11, "PRESS A TO RESTART");
+    TEXT_AT(7, 20, "PRESS A TO RESTART");
     ppu_on_all();
 }
 

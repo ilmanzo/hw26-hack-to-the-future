@@ -30,7 +30,9 @@ local BRIEF_TITLE_ROW, BRIEF_PRESS_ROW = 4, 25       -- the level's name and "PR
 local BRIEF_TEXT_COL, BRIEF_WIDTH = 2, 26            -- the other lines are left-aligned; the widest fits BRIEF_WIDTH
 local RACE_GOAL_ROW, RACE_CONTROLS_ROW, RACE_CRASH_ROW, RACE_POINTS_ROW = 7, 9, 13, 15
 local ROOM_GOAL_ROW, ROOM_CONTROLS_ROW, ROOM_POINTS_ROW = 7, 10, 14
-local ENDING_TITLE_ROW, ENDING_RANK_COL, ENDING_RANK_ROW = 6, 7, 9
+local TITLE_ART_COL, TITLE_ART_ROW = 20, 4
+local ENDING_TITLE_COL, ENDING_TITLE_ROW = 1, 6
+local ENDING_RANK_COL, ENDING_RANK_ROW = 1, 9
 
 -- The sprite RAM: 4 bytes per sprite (y, tile, attributes, x); a sprite with y 240 or more is off the screen.
 local OAM_SLOTS, OAM_SLOT_BYTES, OAM_Y = 64, 4, 0
@@ -167,8 +169,9 @@ local function body()
   press({a = true}, TAP_FRAMES)
   check(reach(STATE.GAMEOVER), "the result card after the boss ends the game")
   wait(REACT_FRAMES)
-  check(at_centre(ENDING_TITLE_ROW, #"TO BE CONTINUED") == "TO BE CONTINUED", "the ending says TO BE CONTINUED")
+  check(T.nt_text(ENDING_TITLE_COL, ENDING_TITLE_ROW, #"TO BE CONTINUED") == "TO BE CONTINUED", "the ending says TO BE CONTINUED")
   check(T.nt_text(ENDING_RANK_COL, ENDING_RANK_ROW, #"RANK ") == "RANK ", "the ending shows the rank")
+  check(T.bg_hi_tile_from("assets/title.chr", 0) and T.nt_tile(TITLE_ART_COL, TITLE_ART_ROW + 1) ~= 0, "the ending shows the surfing Geeko picture")
   T.shot("ending")
   press({a = true}, TAP_FRAMES)
   check(reach(STATE.MAP) and u8("epoch") == 0, "A starts a new game at the first era")
