@@ -1,3 +1,9 @@
+"""
+autoconvert-experiment.py
+Experimental script from the concept-art phase. It tries to scale an arbitrary image down to the
+NES colour and tile limits: it maps each colour to the nearest NES colour and looks for the best
+4-colour palette per 16x16 block.
+"""
 import sys
 from PIL import Image
 P="""747474 24188C 0000A8 44009C 8C0074 A80010 A40000 7C0800 402C00 004400 005000 003C14 183C5C 000000 000000 000000
