@@ -2,12 +2,15 @@
 CC = mos-nes-mmc3-clang
 PYTHON = python3
 
-# -Oz: with -O2 the code overflows the 24 KB fixed PRG region (by 482 bytes with the room foes); -Oz leaves about 2.2 KB (4.9 before the briefing screens and the shake).
-CFLAGS = -Oz -Isrc -Iassets
-LDFLAGS = -lneslib -lnesdoug -lfamitone2
+# -Oz: with -O2/-O3 the code overflows the 24 KB fixed PRG region; -Oz optimizes for code size.
+# -flto enables full Link-Time Optimization, static stack analysis, and whole-program zero-page allocation.
+# -ffunction-sections/-fdata-sections combined with --gc-sections strips unreferenced library code and tables.
+CFLAGS = -Oz -flto -ffunction-sections -fdata-sections -Isrc -Iassets
+LDFLAGS = -flto -Wl,--gc-sections -Wl,--print-memory-usage -lneslib -lnesdoug -lfamitone2
 
 TARGET = hacktothefuture.nes
 TARGET_RELEASE = hacktothefuture-release.nes
+# release == without cheats
 RELEASE_CFLAGS = $(CFLAGS) -DDEV_LEVEL_SELECT=0 -DDEV_INVULNERABLE=0
 CHR_ROM = assets/graphics.chr
 ROOMS_H = assets/rooms.h

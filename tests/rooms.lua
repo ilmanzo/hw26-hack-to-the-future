@@ -4,9 +4,9 @@
 -- generated assets/rooms.h): the HUD, the era's palette, where Geeko starts, every foe moving as designed
 -- and hurting, and every terminal hackable and the gate opening. Room 1 is tests/room.lua.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
-local TILE_PX, HUD_COL, HUD_BAR_ROW, OAM_SPRITES, OAM_ENTRY_BYTES, OAM_Y_HIDDEN, OAM_TILE, OAM_X, BYTE_MAX, MAX_SPRITES_PER_LINE, FLOOR_Y, FP_ONE, BOOT_FRAMES, REACT_FRAMES, STATE_FRAMES = T.TILE_PX, T.HUD_COL, T.HUD_BAR_ROW, T.OAM_SPRITES, T.OAM_ENTRY_BYTES, T.OAM_Y_HIDDEN, T.OAM_TILE, T.OAM_X, T.BYTE_MAX, T.MAX_SPRITES_PER_LINE, T.FLOOR_Y, T.FP_ONE, T.BOOT_FRAMES, T.REACT_FRAMES, T.STATE_FRAMES
-local sym, u8, u16, poke, check = T.sym, T.u8, T.u16, T.poke, T.check
-local wait, press, wait_until, tuning, STATE = T.wait, T.press, T.wait_until, T.tuning, T.STATE
+local TILE_PX, HUD_COL, HUD_BAR_ROW, OAM_SPRITES, OAM_ENTRY_BYTES, OAM_Y_HIDDEN, OAM_TILE, OAM_X, BYTE_MAX, MAX_SPRITES_PER_LINE, FLOOR_Y, FP_ONE, BOOT_FRAMES, REACT_FRAMES, STATE_FRAMES = T.import("TILE_PX HUD_COL HUD_BAR_ROW OAM_SPRITES OAM_ENTRY_BYTES OAM_Y_HIDDEN OAM_TILE OAM_X BYTE_MAX MAX_SPRITES_PER_LINE FLOOR_Y FP_ONE BOOT_FRAMES REACT_FRAMES STATE_FRAMES")
+local sym, u8, u16, poke, check = T.import("sym u8 u16 poke check")
+local wait, press, wait_until, tuning, STATE = T.import("wait press wait_until tuning STATE")
 
 local ROOT = os.getenv("ROOT") or "."
 local rooms_h = assert(io.open(ROOT .. "/assets/rooms.h")):read("a")

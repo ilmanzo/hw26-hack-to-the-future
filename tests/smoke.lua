@@ -1,14 +1,14 @@
 -- Headless smoke test of the race for Mesen2 (--testRunner). Run with `make test`.
 -- Helpers live in tests/lib.lua; balance numbers come from src/tuning.h.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
-local OAM_SPRITES, OAM_X, BYTE_MAX, GEEKO_X, GEEKO_TILE, HUD_COL, BUG_H, BOOT_FRAMES, REACT_FRAMES, MAX_SPRITES_PER_LINE = T.OAM_SPRITES, T.OAM_X, T.BYTE_MAX, T.GEEKO_X, T.GEEKO_TILE, T.HUD_COL, T.BUG_H, T.BOOT_FRAMES, T.REACT_FRAMES, T.MAX_SPRITES_PER_LINE
-local sym, u8, u16, poke, check = T.sym, T.u8, T.u16, T.poke, T.check
-local wait, press, wait_until, tuning, STATE = T.wait, T.press, T.wait_until, T.tuning, T.STATE
+local OAM_SPRITES, OAM_X, BYTE_MAX, GEEKO_X, GEEKO_TILE, HUD_COL, BUG_H, BOOT_FRAMES, REACT_FRAMES, MAX_SPRITES_PER_LINE = T.import("OAM_SPRITES OAM_X BYTE_MAX GEEKO_X GEEKO_TILE HUD_COL BUG_H BOOT_FRAMES REACT_FRAMES MAX_SPRITES_PER_LINE")
+local sym, u8, u16, poke, check = T.import("sym u8 u16 poke check")
+local wait, press, wait_until, tuning, STATE = T.import("wait press wait_until tuning STATE")
 
 local FPS = 60                        -- time_left counts frames
 local PENALTY = tuning("HIT_TIME_PENALTY_S") * FPS      -- frames
-local OBS_SIZE, OBS_BUG, OBS_DRONE = T.OBS_SIZE, T.OBS_BUG, T.OBS_DRONE
-local start_game, set_obstacle, plant = T.start_game, T.set_obstacle, T.plant
+local OBS_SIZE, OBS_BUG, OBS_DRONE = T.import("OBS_SIZE OBS_BUG OBS_DRONE")
+local start_game, set_obstacle, plant = T.import("start_game set_obstacle plant")
 
 -- Screen, OAM and fixed point.
 local PPUSCROLL = 0x2005
@@ -188,6 +188,7 @@ local function body()
   check(T.bg_hi_tile_from("assets/title.chr", 0) and T.nt_tile(TITLE_ART_COL, TITLE_ART_ROW + 1) ~= 0, "the title switches in the CHR banks of its picture and draws it")
   T.shot("title")
 
+  T.section("credits")
   -- The credits (SELECT on the title): every CC-BY 3.0 track of the README's credits is named, with the
   -- licence; A leads back to the title.
   check(T.on_screen("SELECT: CREDITS"), "the title announces the credits")
@@ -217,6 +218,7 @@ local function body()
   check(T.palette(0) == BLACK and T.palette(SKY_ENTRY) == SKY_BLUE, "the race is a black-backed street with a blue sky colour (background " .. hex(T.palette(0)) .. ", sky " .. hex(T.palette(SKY_ENTRY)) .. ")")
   no_spawns()
 
+  T.section("scroll split")
   -- The scroll split must land on SPLIT_LINE so the playfield scrolls from the line below.
   -- A hit earlier scrolls the bottom strokes of the HUD text.
   split_lines = {}
@@ -232,6 +234,7 @@ local function body()
 
   local ground = player.y()
   local lane0 = math.floor(px(ground))       -- the start lane
+  T.section("hoverboard")
   -- The hoverboard floats: standing in his lane, Geeko is drawn up to GEEKO_BOB_PX px above it and never below.
   local blo, bhi = BYTE_MAX, 0
   for _ = 1, BOB_SAMPLE_FRAMES do
@@ -247,6 +250,7 @@ local function body()
   check(wait_until(function() return player.grounded() == 1 end, LAND_FRAMES)
         and player.y() == ground, "lands back on the ground")
 
+  T.section("jump")
   -- The jump is the code shared with the rooms (geeko.c): a held jump rises 49 px, a tap hops less.
   local top = ground
   T.hold({a = true})
@@ -267,6 +271,7 @@ local function body()
   check(wait_until(function() return T.sounding():find("square1") ~= nil end, MUSIC_FRAMES), "music plays while playing (Pulse 1 sounds)")
   T.shot("playing")
 
+  T.section("lanes")
   -- Lanes: Up and Down move Geeko across the road (LANE_SPEED px a frame, between LANE_TOP_Y and
   -- LANE_BOTTOM_Y); A still jumps and Up does not; a jump lands in its lane; obstacles hit by box
   -- overlap, so one on a far lane misses, one a few px off still hits; nearer ones are drawn over Geeko.
@@ -315,6 +320,7 @@ local function body()
   T.set_lane(lane0)
   wait(REACT_FRAMES)
 
+  T.section("throttle")
   -- Right is the throttle: holding it makes the MPH climb BOOST_MULT times faster.
   local MULT = tuning("BOOST_MULT")
   local m0, f0 = u8("mph"), THROTTLE_MPH * tuning("RACE_FRAMES_PER_MPH")
@@ -325,6 +331,7 @@ local function body()
   quiet(f0)
   check(u8("mph") - m0 >= THROTTLE_MPH - MPH_TOL and u8("mph") - m0 <= THROTTLE_MPH + MPH_TOL, "without Right the climb is the normal one (" .. (u8("mph") - m0) .. " MPH in " .. f0 .. " frames)")
 
+  T.section("obstacle aim")
   -- The game aims its obstacles at Geeko's lane: every spawn is within LANE_AIM of it.
   local AIM = tuning("LANE_AIM")
   for slot = 0, OBS_SLOTS - 1 do deactivate(slot) end      -- clear stale ones
@@ -381,7 +388,7 @@ local function body()
   local t0 = u16("time_left")
   plant_bug(lane0)
   T.hold({})
-  check(u8("game_state") == STATE.PLAYING and t0 - u16("time_left") <= CLOCK_SLACK_FRAMES, "jumping clears a ground obstacle")
+  check(u8("game_state") == STATE.RACE and t0 - u16("time_left") <= CLOCK_SLACK_FRAMES, "jumping clears a ground obstacle")
   wait_until(function() return player.grounded() == 1 end, LAND_FRAMES)
 
   -- A hit slows Geeko, costs time, starts the invulnerability; it does not end the game. Start well above
@@ -390,7 +397,7 @@ local function body()
   poke(sym.mph, M0)
   t0 = u16("time_left")
   plant_bug(lane0)
-  check(u8("game_state") == STATE.PLAYING, "a crash does not end the game")
+  check(u8("game_state") == STATE.RACE, "a crash does not end the game")
   check(u8("mph") == M0 - tuning("CRASH_MPH_LOSS"), "a crash costs " .. tuning("CRASH_MPH_LOSS") .. " MPH (now " .. u8("mph") .. ")")
   local lost = t0 - u16("time_left")
   check(lost >= PENALTY and lost <= PENALTY + CLOCK_SLACK_FRAMES, "a crash costs " .. tuning("HIT_TIME_PENALTY_S") .. " s of clock (lost " .. lost .. " frames)")

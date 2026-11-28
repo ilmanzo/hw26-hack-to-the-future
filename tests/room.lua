@@ -4,9 +4,9 @@
 -- the gate, the result card); part 2 plays the whole room with a small bot that reads Geeko's and
 -- the drone's position from RAM.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
-local HUD_COL, HUD_BAR_ROW, FLOOR_Y, GEEKO_TILE, OAM_ENTRY_BYTES, BYTE_MAX, FP_ONE, FRAMES_PER_S, BOOT_FRAMES, REACT_FRAMES, STATE_FRAMES = T.HUD_COL, T.HUD_BAR_ROW, T.FLOOR_Y, T.GEEKO_TILE, T.OAM_ENTRY_BYTES, T.BYTE_MAX, T.FP_ONE, T.FRAMES_PER_S, T.BOOT_FRAMES, T.REACT_FRAMES, T.STATE_FRAMES
-local sym, u8, u16, poke, check = T.sym, T.u8, T.u16, T.poke, T.check
-local wait, press, wait_until, tuning, STATE = T.wait, T.press, T.wait_until, T.tuning, T.STATE
+local HUD_COL, HUD_BAR_ROW, FLOOR_Y, GEEKO_TILE, OAM_ENTRY_BYTES, BYTE_MAX, FP_ONE, FRAMES_PER_S, BOOT_FRAMES, REACT_FRAMES, STATE_FRAMES = T.import("HUD_COL HUD_BAR_ROW FLOOR_Y GEEKO_TILE OAM_ENTRY_BYTES BYTE_MAX FP_ONE FRAMES_PER_S BOOT_FRAMES REACT_FRAMES STATE_FRAMES")
+local sym, u8, u16, poke, check = T.import("sym u8 u16 poke check")
+local wait, press, wait_until, tuning, STATE = T.import("wait press wait_until tuning STATE")
 
 local hero = T.geeko("room_geeko")
 local function hx() return hero.x() / FP_ONE end

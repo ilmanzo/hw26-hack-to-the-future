@@ -2,8 +2,8 @@
 -- the eye, the tongue taking hit points (and not away from the eye), the eye shutting after BOSS_HITS_PER_WINDOW hits and
 -- the terminals coming back, the foes ramping up, the death and the gate. Needs DEV_LEVEL_SELECT 1 and DEV_INVULNERABLE 0.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
-local u8, u16, check, wait, press, wait_until, STATE = T.u8, T.u16, T.check, T.wait, T.press, T.wait_until, T.STATE
-local OAM_ENTRY_BYTES, TILE_PX, HUD_COL, HUD_BAR_ROW, FLOOR_Y, GEEKO_TILE, BOOT_FRAMES, REACT_FRAMES, STATE_FRAMES, FRAMES_PER_S = T.OAM_ENTRY_BYTES, T.TILE_PX, T.HUD_COL, T.HUD_BAR_ROW, T.FLOOR_Y, T.GEEKO_TILE, T.BOOT_FRAMES, T.REACT_FRAMES, T.STATE_FRAMES, T.FRAMES_PER_S
+local u8, u16, check, wait, press, wait_until, STATE = T.import("u8 u16 check wait press wait_until STATE")
+local OAM_ENTRY_BYTES, TILE_PX, HUD_COL, HUD_BAR_ROW, FLOOR_Y, GEEKO_TILE, BOOT_FRAMES, REACT_FRAMES, STATE_FRAMES, FRAMES_PER_S = T.import("OAM_ENTRY_BYTES TILE_PX HUD_COL HUD_BAR_ROW FLOOR_Y GEEKO_TILE BOOT_FRAMES REACT_FRAMES STATE_FRAMES FRAMES_PER_S")
 
 -- Background tiles (src/boss.c, src/room.c): the middle of the eye, a terminal's top-left, the gate's top-left.
 local EYE_SHUT, EYE_OPEN, TERM_IDLE, TERM_DONE, GATE_SHUT, GATE_OPEN = 0xce, 0xd2, 0xeb, 0xef, 0x98, 0x9e   -- the boss has the 2020 terminals

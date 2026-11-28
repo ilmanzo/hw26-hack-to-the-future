@@ -2,8 +2,8 @@
 -- The PPU draws at most 8 sprites per scanline and drops the rest in OAM order, so every scene the
 -- game can show is measured here (OAM read through the sprite RAM), in its worst arrangement.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
-local u8, poke, check, wait, wait_until, STATE = T.u8, T.poke, T.check, T.wait, T.wait_until, T.STATE
-local GROUND_Y, OBS_STAND_PX, BUG_H, FP_ONE, ROOM_DRONE_Y, ABOVE_DRONE_PX, BOOT_FRAMES, STATE_FRAMES = T.GROUND_Y, T.OBS_STAND_PX, T.BUG_H, T.FP_ONE, T.ROOM_DRONE_Y, T.ABOVE_DRONE_PX, T.BOOT_FRAMES, T.STATE_FRAMES
+local u8, poke, check, wait, wait_until, STATE = T.import("u8 poke check wait wait_until STATE")
+local GROUND_Y, OBS_STAND_PX, BUG_H, FP_ONE, ROOM_DRONE_Y, ABOVE_DRONE_PX, BOOT_FRAMES, STATE_FRAMES = T.import("GROUND_Y OBS_STAND_PX BUG_H FP_ONE ROOM_DRONE_Y ABOVE_DRONE_PX BOOT_FRAMES STATE_FRAMES")
 local OBS_BUG, OBS_DRONE = T.OBS_BUG, T.OBS_DRONE
 
 -- Positions in pixels: the race obstacles stand on Geeko's lane (GROUND_Y in src/game.h), the drone flies above it.

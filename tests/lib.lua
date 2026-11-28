@@ -13,7 +13,7 @@ T.RAM = emu.memType.nesInternalRam
 T.PPU = emu.memType.nesPpuMemory   -- pattern tables at $0000, nametable A at $2000
 T.OAM = emu.memType.nesSpriteRam
 -- game_state values, keep in step with src/main.c
-T.STATE = {TITLE = 0, RACE = 1, PLAYING = 1, GAMEOVER = 2, WARP = 3, ROOM = 4, RESULT = 5, MAP = 6, BRIEF_RACE = 7, BRIEF_ROOM = 8, CREDITS = 9}
+T.STATE = {TITLE = 0, RACE = 1, GAMEOVER = 2, WARP = 3, ROOM = 4, RESULT = 5, MAP = 6, BRIEF_RACE = 7, BRIEF_ROOM = 8, CREDITS = 9}
 
 T.sym = {}
 local mlb = io.open(ROOT .. "/hacktothefuture.mlb")
@@ -132,9 +132,30 @@ function T.needs(name, value)
   T.check(ok, string.format("the tests need %s %d in src/tuning.h (it is %d)", name, value, T.tuning(name)))
   return ok
 end
+T.checks = 0
+local section_name, failed_sections = nil, {}   -- failed_sections: names in order, each once
+-- T.section("name") heads the checks that follow; the summary names the sections that failed.
+function T.section(name)
+  section_name = name
+  print("-- " .. name)
+end
 function T.check(cond, msg)
   print((cond and "PASS  " or "FAIL  ") .. msg)
-  if not cond then T.failures = T.failures + 1 end
+  T.checks = T.checks + 1
+  if not cond then
+    T.failures = T.failures + 1
+    local last = failed_sections[#failed_sections]
+    if section_name and last ~= section_name then failed_sections[#failed_sections + 1] = section_name end
+  end
+end
+-- local a, b = T.import("a b"): T.a, T.b (spares a line of "T.x, T.y, ..." in each test file).
+function T.import(names)
+  local out = {}
+  for name in names:gmatch("%S+") do
+    if T[name] == nil then error("T." .. name .. " does not exist", 2) end
+    out[#out + 1] = T[name]
+  end
+  return table.unpack(out)
 end
 -- Known bug: report, don't fail the run.
 function T.xfail(cond, msg)
@@ -387,6 +408,8 @@ function T.run(body, max_frames)
   T.frame = 0          -- frames run so far (read it to time something)
   local function finish()
     done = true
+    print(string.format("%d checks, %d failed", T.checks, T.failures))
+    if #failed_sections > 0 then print("failed in: " .. table.concat(failed_sections, "; ")) end
     print(T.failures == 0 and "ALL PASSED" or (T.failures .. " FAILED"))
     emu.stop(T.failures == 0 and EXIT_OK or EXIT_FAILED)
   end

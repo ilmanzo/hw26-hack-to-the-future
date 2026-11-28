@@ -1,7 +1,7 @@
 -- Which music plays where (src/sfx.h MUSIC_*), that each track really sounds, and that the DPCM samples of the tracks that
 -- have some are where their sample tables point. For Mesen2 (--testRunner); needs DEV_LEVEL_SELECT 1 (rooms by era).
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
-local u8, poke, check, wait, press, wait_until, STATE = T.u8, T.poke, T.check, T.wait, T.press, T.wait_until, T.STATE
+local u8, poke, check, wait, press, wait_until, STATE = T.import("u8 poke check wait press wait_until STATE")
 local BOOT_FRAMES, STATE_FRAMES = T.BOOT_FRAMES, T.STATE_FRAMES
 
 local INTRO, ROOM, STREET, ROOM2, BOSS, OVER = 0, 1, 2, 3, 4, 5       -- music_playing: MUSIC_* in src/sfx.h

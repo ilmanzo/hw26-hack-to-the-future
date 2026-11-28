@@ -11,7 +11,7 @@ if mlb then
   mlb:close()
 end
 
-local u8, check, wait, press, STATE = T.u8, T.check, T.wait, T.press, T.STATE
+local u8, check, wait, press, STATE = T.import("u8 check wait press STATE")
 local BOOT_FRAMES, REACT_FRAMES, TAP_FRAMES = T.BOOT_FRAMES, T.REACT_FRAMES, 2
 
 -- The map's cheat hint (src/map.c): centred on row 26 of the 32-column screen.
