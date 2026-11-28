@@ -13,7 +13,6 @@ T.RAM = emu.memType.nesInternalRam
 T.PPU = emu.memType.nesPpuMemory   -- pattern tables at $0000, nametable A at $2000
 T.OAM = emu.memType.nesSpriteRam
 -- game_state values, keep in step with src/main.c
-T.STATE = {TITLE = 0, PLAYING = 1, GAMEOVER = 2, WARP = 3, ROOM = 4, RESULT = 5, MAP = 6, BRIEF_RACE = 7, BRIEF_ROOM = 8, CREDITS = 9}
 T.STATE = {TITLE = 0, RACE = 1, PLAYING = 1, GAMEOVER = 2, WARP = 3, ROOM = 4, RESULT = 5, MAP = 6, BRIEF_RACE = 7, BRIEF_ROOM = 8, CREDITS = 9}
 
 T.sym = {}
@@ -256,7 +255,6 @@ function T.start_race()
   if not T.wait_until(function() return T.u8("game_state") == T.STATE.BRIEF_RACE end, STATE_FRAMES) then return false end
   wait_brief_skip()
   T.press({a = true}, TAP_FRAMES)
-  return T.wait_until(function() return T.u8("game_state") == T.STATE.PLAYING end, STATE_FRAMES)
   return T.wait_until(function() return T.u8("game_state") == T.STATE.RACE end, STATE_FRAMES)
 end
 

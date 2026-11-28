@@ -39,7 +39,7 @@
 
 // Keep in step with tests/lib.lua (T.STATE).
 #define STATE_TITLE        0
-#define STATE_PLAYING      1   // the race
+#define STATE_RACE         1   // the race
 #define STATE_GAMEOVER     2   // the clock ran out
 #define STATE_WARP         3   // flash at 88 MPH, the year rolls, the room appears
 #define STATE_ROOM         4
@@ -279,7 +279,7 @@ static void state_brief(unsigned char pad_new) {
             game_state = STATE_ROOM;
         } else {
             race_begin();
-            game_state = STATE_PLAYING;
+            game_state = STATE_RACE;
         }
     }
 }
@@ -331,8 +331,8 @@ int main(void) {
 
         // HUD stays put, the ground below scrolls (only while racing): the MMC3 IRQ splits them. After a hit
         // the whole screen shakes (the invulnerability only counts down in the race and in a room).
-        render_shake_update(game_state == STATE_PLAYING || game_state == STATE_ROOM);
-        hud_scroll(game_state == STATE_PLAYING, shake_x, shake_y);
+        render_shake_update(game_state == STATE_RACE || game_state == STATE_ROOM);
+        hud_scroll(game_state == STATE_RACE, shake_x, shake_y);
 
         pad = pad_poll(0);
         pad_new = get_pad_new(0);
@@ -340,7 +340,7 @@ int main(void) {
         switch (game_state) {
         case STATE_TITLE:    state_title(pad_new); break;
         case STATE_CREDITS:  state_credits(pad_new); break;
-        case STATE_PLAYING:  state_playing(pad, pad_new); break;
+        case STATE_RACE:     state_playing(pad, pad_new); break;
         case STATE_WARP:     state_warp(); break;
         case STATE_ROOM:     state_room(pad, pad_new); break;
         case STATE_RESULT:   state_result(pad_new); break;
@@ -357,7 +357,7 @@ int main(void) {
         } else if (scene == SCENE_ROOM) {
             render_room_sprites(game_state == STATE_ROOM && room_hacking());
         } else {
-            render_all_sprites(game_state == STATE_PLAYING && invuln > INVULN_FRAMES - CRASH_POSE_FRAMES);
+            render_all_sprites(game_state == STATE_RACE && invuln > INVULN_FRAMES - CRASH_POSE_FRAMES);
         }
         render_shake_sprites();
     }
