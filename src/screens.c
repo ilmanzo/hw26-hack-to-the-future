@@ -46,7 +46,8 @@ void background_draw(unsigned int base_addr) {
     unsigned char old_bank = get_prg_8000();
 
     vram_adr(base_addr);
-    vram_fill(TILE_EMPTY, 4 * 32);
+    vram_fill(TILE_EMPTY, 3 * 32);
+    vram_fill(TILE_HUD_RULE, 32);        // row 3: the rule under the HUD (scrolls with the street: it is the same tile all along)
     set_prg_8000(STREET_BANK);           // the street tables are not in the fixed region
     vram_write(street_nt[nt], sizeof street_nt[nt]);
     vram_adr(base_addr + 0x3c0);
@@ -173,6 +174,9 @@ static const char credits_text[] __attribute__((section(".prg_rom_4.rodata"))) =
     "\n"
     "STREET: 8-BIT CITY TILE SET\n"
     "BY GNUDIST, CC0\n"
+    "\n"
+    "FONT: PRESS START 2P\n"
+    "BY CODEMAN38, SIL OFL 1.1\n"
     "\n"
     "ALL FROM OPENGAMEART.ORG\n"
     "CC-BY 3.0: CREATIVECOMMONS.ORG/\n"

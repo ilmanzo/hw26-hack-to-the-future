@@ -53,6 +53,9 @@ void hud_draw_static(unsigned char in_room) {
         VRAM_TEXT("SPD:20MPH  SCR:00000 HI:00000");
     }
 
+    vram_adr(NTADR_A(0, 3));
+    vram_fill(TILE_HUD_RULE, 32);
+
     last_secs = last_score = last_hi = 0xffff;
     last_mult = last_a = last_total = 0xff;
 }

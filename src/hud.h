@@ -7,6 +7,8 @@
 // everything below the HUD scrolls and the main loop never waits for it. tests/smoke.lua asserts
 // the scroll lands on scanline 23.
 
+#define TILE_HUD_RULE 0x5F   // font "_": tools/build_chr.py draws it as a full-width line on the bottom pixel row, the HUD's border in nametable row 3
+
 #define HUD_RACE   0    // the second row shows the speed
 #define HUD_ROOM   1    // ... the terminals hacked
 #define HUD_BOSS   2    // ... "BOSS" and its hit points instead of "HACK"
