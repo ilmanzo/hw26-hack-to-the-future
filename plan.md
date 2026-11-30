@@ -12,7 +12,7 @@ Numbers marked *proposed* are starting values to tune, not decisions. Balance nu
 
 ---
 
-## 0. Status (2026-11-22)
+## 0. Status (2026-11-30)
 
 Everything not named here is built and checked by `make test`.
 
@@ -23,7 +23,7 @@ Everything not named here is built and checked by `make test`.
 * The era colours of the street (a first guess), the Hack Week 26 look: the title uses the openSUSE banner's art, licence and credit not settled.
 * The warp: one fixed year pair, no year table.
 
-**Not started:** story screens, a sequence table, pause, per-era CHR banks and era art, the overload / WIN sequence of the boss, "+10" / "-5" popups on the HUD, sounds of their own for the hack tick, a finished terminal, the gate and a hit.
+**Not started:** story screens, a sequence table, per-era CHR banks and era art, the overload / WIN sequence of the boss, "+10" / "-5" popups on the HUD, sounds of their own for the hack tick, a finished terminal, the gate and a hit.
 
 Limits, so nobody is surprised:
 * The flow is hard-coded in the state functions of `main.c`. After the 2020 room the map shows the boss (no race), then its room, then TO BE CONTINUED.
@@ -37,11 +37,8 @@ Limits, so nobody is surprised:
 * **Music:** the picks `intruder_alert`, `lone_fighter`, `encounter` and `you_cant_stop_the_disco` are FamiTracker 0.3.0 modules, which FamiStudio cannot read: the user re-saves them in FamiTracker 0.4.6 (then add them to `TRACKS` in `tools/export_audio.sh` and a bank in `assets/audio.s`), or an NSF import (loses the volume of every note). The street music does not alternate yet.
 * **Boss:** the security cameras to hack (the user's idea, they would replace the terminals or be foes), the overload shake and WIN screen, the agents of 8b, sounds of its own (the lash reuses the duck chirp, a hit the crash noise), art beyond a grey head and a red eye. Other hazard ideas: 8a.4a.
 * The moving platform of 2020 (carry Geeko, step 5.4): the file draws its whole travel as a fixed platform.
-* Not built in rooms: coyote time, pause. Score: the finish bonus (needs WIN), a par-time bonus, hidden pickups.
+* Score: the finish bonus (needs WIN), a par-time bonus, hidden pickups.
 * **Audit of 2026-11-03, still open:**
-  4. *Should.* `make test` only checks that the ROM exists: after an edit without `make podman` it passes against the old ROM. Fix: fail when a file in `src`, `assets` or `tools` is newer than `$(TARGET)`.
-  5. *Should.* No release build: the default ROM has the level-select cheat on the map, and the tests need it on, so a release ROM cannot be tested (same as step 8.3). Fix: `#ifndef` around the two `DEV_*` defines (the `#define` lines stay plain for the tests), a `release` target with `-DDEV_LEVEL_SELECT=0 -DDEV_INVULNERABLE=0`, a smoke boot of it.
-  6. *Nice.* `tests/room.lua`: `EDGE_TOL_PX` is unused since the bot was rewritten to hop the drones; delete it.
   7. *Nice.* The `Makefile` comment (line 5) says `-Oz` leaves about 3.2 KB; it is about 2.2 KB since the cold screens moved to bank 4.
   8. *Nice.* `NO_REACH_CHECK=1` (`build_rooms.py`, turns the reach error into a warning) is only in the old diary: one line in `AGENTS.md`, or delete it.
   9. *Nice.* `Containerfile` is pinned to the tag `bci-base:15.7`, not a digest; the SDK is pinned by SHA256 but the zypper packages (`python311-Pillow`) are not.
@@ -149,7 +146,6 @@ With `CHR_A12_INVERT`: R0 = `$1000-17FF` (2 KB), R1 = `$1800-1FFF` (2 KB), R2 `$
 | # | Step | Done when | Size | State |
 |---|---|---|---|---|
 | 4.8 | Room 1 (1990) with its era art (catwalk, tower, CRT): today a brick, a terminal and a gate tile set | screenshots | L | Draft |
-| 4.9 | Pause on Start | test: state frozen while paused | S | Open |
 
 ### M5. Foes and hazards
 

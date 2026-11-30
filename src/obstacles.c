@@ -3,7 +3,7 @@
 
 #include "game.h"
 #include "obstacles.h"
-#include "player.h"
+#include "race_geeko.h"
 #include "progress.h"
 #include "sprites.h"
 #include "tuning.h"
@@ -37,7 +37,7 @@ struct Obstacle {
     unsigned char active;
     unsigned char hit;      // it hit Geeko: no dodge points when it passes
     unsigned char scored;   // already counted as passed
-    unsigned char lane;     // the road line it stands on, in Geeko's terms (player_lane())
+    unsigned char lane;     // the road line it stands on, in Geeko's terms (race_geeko_lane())
     unsigned char phase;    // frames since it spawned (mod 256): the bug's hop, the drone's bob
 };
 
@@ -72,7 +72,7 @@ static void place(struct Obstacle *o) {
 
 static void spawn(struct Obstacle *o) {
     unsigned char r = rand8() % OBS_TYPES;
-    int lane = (int)player_lane() + (int)(rand8() % (2 * LANE_AIM + 1)) - LANE_AIM;
+    int lane = (int)race_geeko_lane() + (int)(rand8() % (2 * LANE_AIM + 1)) - LANE_AIM;
 
     if (lane < LANE_TOP_Y) lane = LANE_TOP_Y;
     if (lane > LANE_BOTTOM_Y) lane = LANE_BOTTOM_Y;
@@ -150,7 +150,7 @@ unsigned char obstacles_hit(const struct Box *box) {
 // they cover him; 0: the farther ones, drawn after him.
 void obstacles_draw(unsigned char in_front) {
     const struct Obstacle *o;
-    unsigned char lane = player_lane();
+    unsigned char lane = race_geeko_lane();
 
     for (o = obstacles; o < obstacles + MAX_OBSTACLES; ++o) {
         if (o->active && (o->lane >= lane) == in_front) oam_meta_spr(o->x, o->y, obs_sprite[o->type]);

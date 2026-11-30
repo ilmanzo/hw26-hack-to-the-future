@@ -2,11 +2,16 @@
 CC = mos-nes-mmc3-clang
 PYTHON = python3
 
-# -Oz: with -O2 the code overflows the 24 KB fixed PRG region (by 482 bytes with the room foes); -Oz leaves about 3.2 KB (4.9 before the briefing screens and the shake).
-CFLAGS = -Oz -Isrc -Iassets
-LDFLAGS = -lneslib -lnesdoug -lfamitone2
+# -Oz: with -O2/-O3 the code overflows the 24 KB fixed PRG region; -Oz optimizes for code size.
+# -flto enables full Link-Time Optimization, static stack analysis, and whole-program zero-page allocation.
+# -ffunction-sections/-fdata-sections combined with --gc-sections strips unreferenced library code and tables.
+CFLAGS = -Oz -flto -ffunction-sections -fdata-sections -Isrc -Iassets
+LDFLAGS = -flto -Wl,--gc-sections -Wl,--print-memory-usage -lneslib -lnesdoug -lfamitone2
 
 TARGET = hacktothefuture.nes
+TARGET_RELEASE = hacktothefuture-release.nes
+# release == without cheats
+RELEASE_CFLAGS = $(CFLAGS) -DDEV_LEVEL_SELECT=0 -DDEV_INVULNERABLE=0
 CHR_ROM = assets/graphics.chr
 ROOMS_H = assets/rooms.h
 STREET_H = assets/street.h
@@ -43,19 +48,31 @@ $(TARGET): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(T
 	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDFLAGS)
 	@echo "[SUCCESS] Built $(TARGET) for NES MMC3"
 
+release: $(TARGET_RELEASE)
+
+$(TARGET_RELEASE): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H) $(AUDIO)
+	@command -v $(CC) >/dev/null || { echo "$(CC) not found: install llvm-mos (PATH or CC=<path>), or use 'make release-podman'"; exit 1; }
+	$(CC) $(RELEASE_CFLAGS) $(SRCS) -o $(TARGET_RELEASE) $(LDFLAGS)
+	@echo "[SUCCESS] Built $(TARGET_RELEASE) for NES MMC3"
+
 # No local llvm-mos SDK: build inside the Containerfile image.
 podman:
 	podman build -t llvm-mos -f Containerfile .
 	podman run --rm -v "$(CURDIR)":/src:Z llvm-mos make
 
+release-podman:
+	podman build -t llvm-mos -f Containerfile .
+	podman run --rm -v "$(CURDIR)":/src:Z llvm-mos make release
+
 clean:
-	rm -f $(TARGET) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H)
+	rm -f $(TARGET) $(TARGET_RELEASE) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H)
 
 # Needs a built ROM (make, or make podman). Exit code 0 = all passed.
 TESTS = tests/smoke.lua tests/frametime.lua tests/room.lua tests/rooms.lua tests/map.lua tests/sprites.lua tests/cheats.lua tests/music.lua tests/boss.lua
 
 test:
 	@test -f $(TARGET) || { echo "build $(TARGET) first"; exit 1; }
+	@! find src assets tools -type f -not -path "*/__pycache__/*" -newer $(TARGET) | grep -q . || { echo "$(TARGET) is older than its sources: rebuild (make podman)"; exit 1; }
 	$(PYTHON) tools/pngart.py --selftest
 	$(PYTHON) tools/title_art.py --selftest
 	$(PYTHON) tools/check_rooms.py
@@ -67,4 +84,13 @@ test:
 			$(TARGET) $$t || exit 1; \
 	done
 
-.PHONY: all podman clean test
+test-release:
+	@test -f $(TARGET_RELEASE) || { echo "build $(TARGET_RELEASE) first (make release-podman)"; exit 1; }
+	@! find src assets tools -type f -not -path "*/__pycache__/*" -newer $(TARGET_RELEASE) | grep -q . || { echo "$(TARGET_RELEASE) is older than its sources: rebuild (make release-podman)"; exit 1; }
+	mkdir -p tests/out
+	@echo "== tests/release.lua"
+	@ROOT=$(CURDIR) LD_PRELOAD=$(MESEN_PRELOAD) timeout 300 $(MESEN) --testRunner \
+		--nes.port1.type=NesController --debug.scriptWindow.allowIoOsAccess=true \
+		$(TARGET_RELEASE) tests/release.lua
+
+.PHONY: all podman clean test release release-podman test-release

@@ -143,7 +143,7 @@ def make_bg_table():
         "        "
     ])
 
-    # --- Room tiles (plan.md 8a.3): tile classes by index: 0xC0-0xDF solid, others decor ---
+    # --- Room tiles: tile classes by index: 0xC0-0xDF solid, others decor ---
     # 0x01-0x09: hack progress bar, 0..8 pixels filled (colour 3) over a track (colour 1)
     for k in range(9):
         band = ''.join('3' if x < k else '1' for x in range(8))

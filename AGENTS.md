@@ -9,6 +9,7 @@ Status and design: `plan.md` (section 0 is the only status document). History an
 ```bash
 make podman                         # build the ROM in the container (no local llvm-mos here)
 make                                # local build: mos-nes-mmc3-clang on PATH (or CC=<path>), Python 3 + Pillow
+make release                        # build release ROM (cheats off; make release-podman in container)
 make test                           # headless Mesen2 (MESEN=, default ~/.local/opt/mesen2/Mesen); needs a built ROM
 python3 tools/check_rooms.py [-v]   # read assets/rooms.txt, check every platform is in jump range; exit 1 = no
 ./run.sh                            # play in Nestopia (flatpak)
@@ -27,7 +28,7 @@ python3 tools/check_rooms.py [-v]   # read assets/rooms.txt, check every platfor
 
 ## Numbers that depend on Geeko's art (re-check when redrawing)
 
-Hitbox in `geeko.h` (x+2, w 12; standing y+1, h 15; crouched y+6, h 10). The board is in rows 10-15 of both poses: `GROUND_Y` 155 (`game.h`), `LANE_*` (`tuning.h`), shadow at lane+12 (`player.c`), fire trail y+7 / y+8 (it follows the hover bob, `player_lift()`) and crash star x+4, y+2 (`render.c`). The race drone flies 8 px above its lane (`obstacles.c` `place()`): its box must overlap the standing hitbox but not the crouched one. `hero.c` and `room.c` hardcode 16 px of height; `check_rooms.py` assumes 2 tiles. The boss tongue (`boss.c`): drawn from the snout at x+15 (x+1 facing left), y+1; its box y+2, 6 high; the eye sits level with a platform at row 18.
+Hitbox in `geeko.h` (x+2, w 12; standing y+1, h 15; crouched y+6, h 10). The board is in rows 10-15 of both poses: `GROUND_Y` 155 (`game.h`), `LANE_*` (`tuning.h`), shadow at lane+12 (`race_geeko.c`), fire trail y+7 / y+8 (it follows the hover bob, `race_geeko_lift()`) and crash star x+4, y+2 (`render.c`). The race drone flies 8 px above its lane (`obstacles.c` `place()`): its box must overlap the standing hitbox but not the crouched one. `room_geeko.c` and `room.c` hardcode 16 px of height; `check_rooms.py` assumes 2 tiles. The boss tongue (`boss.c`): drawn from the snout at x+15 (x+1 facing left), y+1; its box y+2, 6 high; the eye sits level with a platform at row 18.
 
 ## Gotchas
 

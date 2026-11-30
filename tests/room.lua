@@ -4,11 +4,11 @@
 -- the gate, the result card); part 2 plays the whole room with a small bot that reads Geeko's and
 -- the drone's position from RAM.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
-local HUD_COL, HUD_BAR_ROW, FLOOR_Y, GEEKO_TILE, OAM_ENTRY_BYTES, BYTE_MAX, FP_ONE, FRAMES_PER_S, BOOT_FRAMES, REACT_FRAMES, STATE_FRAMES = T.HUD_COL, T.HUD_BAR_ROW, T.FLOOR_Y, T.GEEKO_TILE, T.OAM_ENTRY_BYTES, T.BYTE_MAX, T.FP_ONE, T.FRAMES_PER_S, T.BOOT_FRAMES, T.REACT_FRAMES, T.STATE_FRAMES
-local sym, u8, u16, poke, check = T.sym, T.u8, T.u16, T.poke, T.check
-local wait, press, wait_until, tuning, STATE = T.wait, T.press, T.wait_until, T.tuning, T.STATE
+local HUD_COL, HUD_BAR_ROW, FLOOR_Y, GEEKO_TILE, OAM_ENTRY_BYTES, BYTE_MAX, FP_ONE, FRAMES_PER_S, BOOT_FRAMES, REACT_FRAMES, STATE_FRAMES = T.import("HUD_COL HUD_BAR_ROW FLOOR_Y GEEKO_TILE OAM_ENTRY_BYTES BYTE_MAX FP_ONE FRAMES_PER_S BOOT_FRAMES REACT_FRAMES STATE_FRAMES")
+local sym, u8, u16, poke, check = T.import("sym u8 u16 poke check")
+local wait, press, wait_until, tuning, STATE = T.import("wait press wait_until tuning STATE")
 
-local hero = T.geeko("hero")
+local hero = T.geeko("room_geeko")
 local function hx() return hero.x() / FP_ONE end
 local function hy() return hero.y() / FP_ONE end
 local teleport = hero.teleport
@@ -76,7 +76,7 @@ local DROP_LANDED_X = 190                         -- it has dropped onto the rig
 local BOT_HOP_START_X = 100                      -- back up on the middle shelf: a run-up for the hop
 local HOP_LEAD_PX = 24                            -- the bot jumps when the drone is this close ahead (hitbox edge to hitbox edge)
 local HOP_HOLD_FRAMES = 34                        -- A held through the whole jump
-local WALK_TOL_PX, EDGE_TOL_PX = 3, 2
+local WALK_TOL_PX = 3
 local WALK_DEFAULT_FRAMES = 240
 local STOPPED_SPEED = 0.3                         -- px per frame
 local BRAKE_PX_PER_V2 = 8                         -- braking distance is about this times the speed squared
@@ -200,6 +200,56 @@ local function body()
   teleport(UNDER_PLATFORM_X, ABOVE_PLATFORM_Y)
   wait(FALL_FRAMES)
   check(math.floor(hy()) == LOW_SHELF_Y and hero.grounded() == 1, "Geeko lands on the platform (y " .. hy() .. ")")
+
+  -- Coyote time: walk off a ledge and press A 3 frames after leaving it: Geeko jumps (vy < 0).
+  teleport(60, LOW_SHELF_Y)
+  wait(TELEPORT_FRAMES)
+  T.hold({right = true})
+  wait_until(function() return hero.grounded() == 0 end, 30)
+  T.hold({})
+  wait(2)
+  press({a = true}, 1)
+  check(hero.vy() < 0, "coyote: walk off a ledge and press A 3 frames after leaving it: Geeko jumps (vy < 0)")
+  wait_until(function() return hero.grounded() == 1 end, JUMP_WATCH_FRAMES)
+  wait(SETTLE_FRAMES)
+
+  -- Jump buffer: press A 3 frames before landing: Geeko jumps on the landing frame.
+  teleport(UNDER_PLATFORM_X, ABOVE_PLATFORM_Y)
+  wait(1)
+  local drop_frames = 0
+  while hero.grounded() == 0 do
+    wait(1)
+    drop_frames = drop_frames + 1
+  end
+  wait(SETTLE_FRAMES)
+  teleport(UNDER_PLATFORM_X, ABOVE_PLATFORM_Y)
+  wait(1)
+  for _ = 1, drop_frames - 4 do wait(1) end
+  press({a = true}, 1)
+  wait(1)
+  wait(1)
+  wait(1)
+  wait(1)
+  check(hero.vy() < 0, "buffer: press A 3 frames before landing: Geeko jumps on the landing frame")
+  wait_until(function() return hero.grounded() == 1 end, JUMP_WATCH_FRAMES)
+  wait(SETTLE_FRAMES)
+
+  -- Pause on Start in a room (G4)
+  local px0 = hx()
+  local pt0 = u16("time_left")
+  press({start = true}, TAP_FRAMES)
+  wait(REACT_FRAMES)
+  T.hold({right = true})
+  wait(30)
+  T.hold({})
+  check(hx() == px0 and u16("time_left") == pt0, "pause: while paused Geeko x and clock stay unchanged")
+  press({start = true}, TAP_FRAMES)
+  wait(REACT_FRAMES)
+  T.hold({right = true})
+  wait(10)
+  T.hold({})
+  check(hx() > px0, "pause: unpausing resumes and Geeko moves")
+  wait(SETTLE_FRAMES)
 
   -- The drone: a touch costs time, knocks Geeko back, starts the invulnerability.
   wait(TELEPORT_FRAMES)

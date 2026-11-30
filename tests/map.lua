@@ -3,8 +3,9 @@
 -- next one; A or Start skips it after MAP_SKIP_FRAMES, otherwise it ends by itself after MAP_FRAMES.
 -- Then the briefing (what the level asks, controls, points, penalties) waits for A or Start.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
-local u8, check, wait, press, wait_until, tuning, STATE = T.u8, T.check, T.wait, T.press, T.wait_until, T.tuning, T.STATE
-local TILE_PX, HUD_COL, HUD_BAR_ROW, OAM_X, OFFSCREEN_Y, BOOT_FRAMES, REACT_FRAMES, STATE_FRAMES = T.TILE_PX, T.HUD_COL, T.HUD_BAR_ROW, T.OAM_X, T.OAM_Y_HIDDEN, T.BOOT_FRAMES, T.REACT_FRAMES, T.STATE_FRAMES
+local u8, check, wait, press, wait_until, tuning, STATE = T.import("u8 check wait press wait_until tuning STATE")
+local TILE_PX, HUD_COL, HUD_BAR_ROW, OAM_X, BOOT_FRAMES, REACT_FRAMES, STATE_FRAMES = T.import("TILE_PX HUD_COL HUD_BAR_ROW OAM_X BOOT_FRAMES REACT_FRAMES STATE_FRAMES")
+local OFFSCREEN_Y = T.OAM_Y_HIDDEN
 
 -- The map (src/map.c): five era nodes on one row. Eras count from 0, nodes from 1.
 local NODE_COL = {4, 10, 16, 22, 28}
@@ -30,7 +31,9 @@ local BRIEF_TITLE_ROW, BRIEF_PRESS_ROW = 4, 25       -- the level's name and "PR
 local BRIEF_TEXT_COL, BRIEF_WIDTH = 2, 26            -- the other lines are left-aligned; the widest fits BRIEF_WIDTH
 local RACE_GOAL_ROW, RACE_CONTROLS_ROW, RACE_CRASH_ROW, RACE_POINTS_ROW = 7, 9, 13, 15
 local ROOM_GOAL_ROW, ROOM_CONTROLS_ROW, ROOM_POINTS_ROW = 7, 10, 14
-local ENDING_TITLE_ROW, ENDING_RANK_COL, ENDING_RANK_ROW = 6, 7, 9
+local TITLE_ART_COL, TITLE_ART_ROW = 20, 4
+local ENDING_TITLE_COL, ENDING_TITLE_ROW = 1, 6
+local ENDING_RANK_COL, ENDING_RANK_ROW = 1, 9
 
 -- The sprite RAM: 4 bytes per sprite (y, tile, attributes, x); a sprite with y 240 or more is off the screen.
 local OAM_SLOTS, OAM_SLOT_BYTES, OAM_Y = 64, 4, 0
@@ -125,7 +128,7 @@ local function body()
   wait(tuning("MAP_FRAMES") + BRIEF_HOLD_EXTRA)
   check(u8("game_state") == STATE.BRIEF_RACE and T.u16("time_left") == left, "the briefing does not time out and the clock stands still")
   press({start = true}, TAP_FRAMES)
-  check(reach(STATE.PLAYING), "Start on the briefing begins the race")
+  check(reach(STATE.RACE), "Start on the briefing begins the race")
   wait(SETTLE_FRAMES)
 
   -- A pressed too early is ignored: the map is still there after 10 frames.
@@ -167,8 +170,9 @@ local function body()
   press({a = true}, TAP_FRAMES)
   check(reach(STATE.GAMEOVER), "the result card after the boss ends the game")
   wait(REACT_FRAMES)
-  check(at_centre(ENDING_TITLE_ROW, #"TO BE CONTINUED") == "TO BE CONTINUED", "the ending says TO BE CONTINUED")
+  check(T.nt_text(ENDING_TITLE_COL, ENDING_TITLE_ROW, #"TO BE CONTINUED") == "TO BE CONTINUED", "the ending says TO BE CONTINUED")
   check(T.nt_text(ENDING_RANK_COL, ENDING_RANK_ROW, #"RANK ") == "RANK ", "the ending shows the rank")
+  check(T.bg_hi_tile_from("assets/title.chr", 0) and T.nt_tile(TITLE_ART_COL, TITLE_ART_ROW + 1) ~= 0, "the ending shows the surfing Geeko picture")
   T.shot("ending")
   press({a = true}, TAP_FRAMES)
   check(reach(STATE.MAP) and u8("epoch") == 0, "A starts a new game at the first era")

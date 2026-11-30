@@ -5,7 +5,7 @@
 #include "game.h"
 #include "geeko.h"
 #include "gfx.h"
-#include "hero.h"
+#include "room_geeko.h"
 #include "palettes.h"
 #include "progress.h"
 #include "sfx.h"
@@ -107,8 +107,8 @@ void boss_shield_down(void) {
 
 // Does the lash reach the eye? The lash is a strip TONGUE_REACH wide in front of the snout, a few px thick.
 static unsigned char lash_hits_eye(void) {
-    int x0 = hero_facing_left() ? (int)hero_x() + SNOUT_LEFT_DX - TONGUE_REACH : (int)hero_x() + SNOUT_RIGHT_DX;
-    unsigned char y0 = hero_y() + TONGUE_BOX_DY;
+    int x0 = room_geeko_facing_left() ? (int)room_geeko_x() + SNOUT_LEFT_DX - TONGUE_REACH : (int)room_geeko_x() + SNOUT_RIGHT_DX;
+    unsigned char y0 = room_geeko_y() + TONGUE_BOX_DY;
 
     return x0 < (EYE_COL + EYE_SIZE) * TILE_PX && x0 + TONGUE_REACH > EYE_COL * TILE_PX &&
            y0 < (EYE_ROW + EYE_SIZE) * TILE_PX && y0 + TONGUE_BOX_H > EYE_ROW * TILE_PX;
@@ -170,9 +170,9 @@ unsigned char boss_update(unsigned char pad_new, unsigned char at_terminal) {
 
 void boss_draw(unsigned char hacking) {
     unsigned char p = TONGUE_FRAMES - tongue;       // 0 .. TONGUE_FRAMES - 1 while it lasts
-    unsigned char left = hero_facing_left(), tip = p >= TONGUE_EDGE_FRAMES && p < TONGUE_FRAMES - TONGUE_EDGE_FRAMES;
-    unsigned char y = hero_y() + TONGUE_DY - hero_lift(hacking);
-    int x = left ? (int)hero_x() + SNOUT_LEFT_DX - TILE_PX : (int)hero_x() + SNOUT_RIGHT_DX;
+    unsigned char left = room_geeko_facing_left(), tip = p >= TONGUE_EDGE_FRAMES && p < TONGUE_FRAMES - TONGUE_EDGE_FRAMES;
+    unsigned char y = room_geeko_y() + TONGUE_DY - room_geeko_lift(hacking);
+    int x = left ? (int)room_geeko_x() + SNOUT_LEFT_DX - TILE_PX : (int)room_geeko_x() + SNOUT_RIGHT_DX;
 
     if (!tongue || geeko_hidden()) return;          // it blinks out with him after a hit
     if (x >= 0 && x < SCREEN_W - TILE_PX) oam_spr(x, y, TILE_TONGUE, left ? TONGUE_ATTR_L : TONGUE_ATTR);

@@ -3,11 +3,11 @@
 
 #include "boss.h"
 #include "game.h"
-#include "hero.h"
+#include "room_geeko.h"
 #include "hud.h"
 #include "map.h"
 #include "obstacles.h"
-#include "player.h"
+#include "race_geeko.h"
 #include "progress.h"
 #include "render.h"
 #include "room.h"
@@ -28,7 +28,7 @@ static unsigned char fire_trail_frame = 0;
 
 // 88 MPH fire trail behind the hoverboard; the second flame flickers.
 static void fire_trail_draw(void) {
-    unsigned char py = player_y() - player_lift();      // the trail follows the board
+    unsigned char py = race_geeko_y() - race_geeko_lift();      // the trail follows the board
 
     ++fire_trail_frame;
     oam_meta_spr(GEEKO_X - FIRE_TRAIL_DX, py + FIRE_TRAIL_DY, SprFireTrail);
@@ -45,9 +45,9 @@ void render_all_sprites(unsigned char crashed) {
     // Geeko is 2 tiles wide, so 2 obstacles (2 tiles each) + Geeko + shadow + fire trail can pass 8:
     // draw the cosmetic sprites last so they are the ones that get dropped.
     obstacles_draw(1);
-    player_draw(crashed);
+    race_geeko_draw(crashed);
     obstacles_draw(0);
-    player_draw_shadow();
+    race_geeko_draw_shadow();
     if (mph >= MPH_WARP) {
         fire_trail_draw();
     }
@@ -57,7 +57,7 @@ void render_room_sprites(unsigned char hacking) {
     oam_clear();
     boss_draw(hacking);         // the tongue: nothing outside the boss room
     room_draw_foes();
-    hero_draw(hacking);
+    room_geeko_draw(hacking);
 }
 
 unsigned char shake_x = 0, shake_y = 0;

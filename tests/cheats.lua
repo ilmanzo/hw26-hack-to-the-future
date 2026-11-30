@@ -2,8 +2,9 @@
 -- DEV_LEVEL_SELECT and DEV_INVULNERABLE are build options: this test follows whichever way the ROM
 -- was built, so it also proves that a release build (both 0) has no cheat in it.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
-local u8, u16, poke, check, wait, press, wait_until, tuning, STATE = T.u8, T.u16, T.poke, T.check, T.wait, T.press, T.wait_until, T.tuning, T.STATE
-local GROUND_Y, OBS_STAND_PX, BUG_H, FP_ONE, ROOM_DRONE_Y, ABOVE_DRONE_PX, OFFSCREEN_Y, BOOT_FRAMES, REACT_FRAMES = T.GROUND_Y, T.OBS_STAND_PX, T.BUG_H, T.FP_ONE, T.ROOM_DRONE_Y, T.ABOVE_DRONE_PX, T.OAM_Y_HIDDEN, T.BOOT_FRAMES, T.REACT_FRAMES
+local u8, u16, poke, check, wait, press, wait_until, tuning, STATE = T.import("u8 u16 poke check wait press wait_until tuning STATE")
+local GROUND_Y, OBS_STAND_PX, BUG_H, FP_ONE, ROOM_DRONE_Y, ABOVE_DRONE_PX, BOOT_FRAMES, REACT_FRAMES = T.import("GROUND_Y OBS_STAND_PX BUG_H FP_ONE ROOM_DRONE_Y ABOVE_DRONE_PX BOOT_FRAMES REACT_FRAMES")
+local OFFSCREEN_Y = T.OAM_Y_HIDDEN
 
 -- The map's cheat hint (src/map.c): centred on this row of the 32-column screen.
 local HINT, HINT_ROW, SCREEN_COLS = "LEFT/RIGHT: PICK A LEVEL", 26, 32
@@ -68,7 +69,7 @@ local function body()
     check(drawn >= BLINK_MIN and drawn <= BLINK_MAX, "invulnerability ON: Geeko blinks (drawn in " .. drawn .. " of " .. BLINK_FRAMES .. " frames)")
     if tuning("DEV_LEVEL_SELECT") == 1 then
       check(T.enter_room(), "enter room 1")
-      T.geeko("hero").teleport(T.foe_x(T.FLOOR_DRONE) / FP_ONE, ROOM_DRONE_Y - ABOVE_DRONE_PX)
+      T.geeko("room_geeko").teleport(T.foe_x(T.FLOOR_DRONE) / FP_ONE, ROOM_DRONE_Y - ABOVE_DRONE_PX)
       t0 = u16("time_left")
       wait(DRONE_FRAMES)
       check(t0 - u16("time_left") <= DRONE_CLOCK_SLACK_FRAMES, "invulnerability ON: the drone costs no time")

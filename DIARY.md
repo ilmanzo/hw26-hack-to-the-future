@@ -3,33 +3,70 @@
 One line per piece of work: date - what we did. Status and open work: `plan.md`; build, test and gotchas: `AGENTS.md`. The repo has no git history before 2026-10-12. Tool versions and the longer reasons are in the git history of this file.
 
 2026-10-12 - Containerfile builds the llvm-mos SDK; the ROM it makes is byte-identical to the old one.
+
 2026-10-12 - Geeko redrawn six times; settled on 16x16 (2x2 tiles) on a white hoverboard.
+
 2026-10-12 - Headless Mesen2 runner and `tests/smoke.lua` (needs `LD_PRELOAD` libstdc++, port 1 as NES controller, Lua io on); found a drone that never hit a standing player.
+
 2026-10-12 - HUD split bug fixed (sprite 0 on scanline 23); `tests/trace.lua` frame hashes as a refactor safety net.
+
 2026-10-12 - Concept decided: race + hack; monolithic `main.c` split into modules.
+
 2026-10-15 - Public GitHub repo, GPL-3.0; the Containerfile pins the SDK tarball by SHA256.
+
 2026-10-16 - Crash noise that never stopped fixed, then FamiTone2 via FamiStudio export replaced raw APU writes; `chill` track and five effects.
+
 2026-10-19 - Phase 0 fixes: score HUD columns, drone height, font `'` and `,`, sprites-per-scanline count from OAM, `make podman`.
+
 2026-10-19 - Decided: no death, one clock, fixed time costs, constants in `tuning.h`.
+
 2026-10-19 - MMC3 spike and port: IRQ split on scanline 23 replaces sprite 0, ROM 73,744 bytes.
+
 2026-10-19 - Race without death, score, ranks, game over, warp, room 1 with `hero.c`/`room.c`, `tools/check_rooms.py`, a bot that plays room 1.
+
 2026-10-19 - One Geeko body (`geeko.c`) shared by race and rooms; time map; sprites measured per scene.
+
 2026-10-19 - Cheats `DEV_LEVEL_SELECT` and `DEV_INVULNERABLE`; stale HUD write and map timer wrap fixed; git history rewritten to drop references to another platform's game.
+
 2026-10-23 - Free art: CC0 city street for the race, traffic cone; lanes (Up/Down), hopping bugs, bobbing foes; Right is the throttle.
+
 2026-10-25 - Geeko drawn as `assets/geeko.png`; `pngart.py` reads it with Pillow; container gets Python 3.11 and Pillow.
+
 2026-10-25 - Nearest lane moved up so Geeko stays above line 232 (Nestopia hides 8 lines top and bottom).
+
 2026-10-25 - Rooms drawn as ASCII in `assets/rooms.txt`; `check_rooms.py` checks every platform; rooms 2-4 playable with their foes (patrol, hover, fall, laser, spark); build switched to `-Oz` (fixed PRG was full).
+
 2026-10-25 - Hover bob; race shortened to 30 s (start 54 MPH); clock 10 -> 8 minutes; score constants retuned.
+
 2026-10-26 - Level briefings (street and room); room hit costs 10 s; invulnerability 2 s with a 1 s screen shake.
+
 2026-10-26 - Street palette per era; `check_rooms.py` sized gaps for 1 px/frame, now 2 px/frame.
+
 2026-10-27 - Six music tracks, one per PRG bank (DPCM samples in fixed PRG); FamiStudio cannot read FamiTracker 0.3.0 modules.
+
 2026-10-27 - Boss built as a hybrid (hack a terminal, lick the eye, 9 hit points); street picture moved to bank 1; era-specific terminals.
+
 2026-10-27 - Falling CRTs became ceiling tiles, boss room got a firewall; street palettes darkened (neslib changes `$0D $1D $2D $3D`).
+
 2026-11-03 - Briefings ignore A/Start for 60 frames; credits screen (SELECT on the title) names CC-BY 3.0 authors.
+
 2026-11-16 - Cold screens of `screens.c` moved to bank 4 (about 2.2 KB fixed PRG free).
+
 2026-11-16 - 1990 room got a second drone so every route has a hop; audit items 1-3 done (drop gaps, `MAX_FOES`/`MAX_TERMS` check, one room per era); Containerfile pinned to `bci-base:15.7`.
+
 2026-11-16 - Hack Week 26 look: shared screens green on teal, title shows the banner's surfing Geeko (CHR ROM 16 KB, title tiles swapped in).
-2026-11-20 - `room_solid()` was the frame-time cost: now a bitmap built at room load (`tests/frametime.lua` guards it); duplicated helpers removed; Geeko blinks his eye and flicks his tail.
+
+2026-11-20 - `room_solid()` was the frame-time cost: now a bitmap built at room load (`tests/frametime.lua` guards it); duplicated helpers removed; 
+Geeko blinks his eye and flicks his tail.
+
 2026-11-22 - Files renamed by role: `player.[ch]` -> `race_geeko.[ch]`, `hero.[ch]` -> `room_geeko.[ch]` (prefixes, statics and tests follow; `geeko.[ch]` is the shared body); trace identical, `make test` passes.
+
 2026-11-22 - `DIARY.md` cut to one line per piece of work; `plan.md` lists only what is not built.
+
 2026-11-22 - Audit: four findings (score model awards bonuses the game never gives, no CI, duplicated Geeko plumbing, latent wrap above the screen) added to plan.md section 0.
+
+2026-11-27 - R1-R5 done: header comments reverted to HEAD, the new paragraph in main.c kept with the module map, autoconvert docstring moved above the imports; ROM code-identical.
+
+2026-11-27 - Game over and TO BE CONTINUED show the title surfing Geeko (shared title_art_draw_b, art at row 4, text left); hud_scroll always arms the IRQ: game over after a race was drawn shifted 87 px. Coyote time, jump buffer and pause on Start in rooms (gem worker).
+
+2026-11-30 - automated screenshots, updated also README and hackweek project page 

@@ -13,7 +13,7 @@ T.RAM = emu.memType.nesInternalRam
 T.PPU = emu.memType.nesPpuMemory   -- pattern tables at $0000, nametable A at $2000
 T.OAM = emu.memType.nesSpriteRam
 -- game_state values, keep in step with src/main.c
-T.STATE = {TITLE = 0, PLAYING = 1, GAMEOVER = 2, WARP = 3, ROOM = 4, RESULT = 5, MAP = 6, BRIEF_RACE = 7, BRIEF_ROOM = 8, CREDITS = 9}
+T.STATE = {TITLE = 0, RACE = 1, GAMEOVER = 2, WARP = 3, ROOM = 4, RESULT = 5, MAP = 6, BRIEF_RACE = 7, BRIEF_ROOM = 8, CREDITS = 9}
 
 T.sym = {}
 local mlb = io.open(ROOT .. "/hacktothefuture.mlb")
@@ -76,7 +76,7 @@ local ROOM_LOAD_FRAMES = 30       -- loading a room takes up to ~10 frames
 local BRIEF_WAIT_FRAMES = 120     -- a warp or a map timeout until a briefing
 -- The compiler may split a one-element-used array into name.0 (see T.geeko): accept both.
 local GEEKO_OFFSET = {[0] = 0, 2, 4, 6, 8, 9}     -- byte offsets in struct Geeko, for a build that keeps it whole (-Oz)
-local function field_addr(name)                        -- "player.1": the label, or the whole struct's label plus the offset
+local function field_addr(name)                        -- "race_geeko.1": the label, or the whole struct's label plus the offset
   local base, i = name:match("^(.-)%.(%d+)$")
   return sym[name] or (base and sym[base] and GEEKO_OFFSET[tonumber(i)] and sym[base] + GEEKO_OFFSET[tonumber(i)])
 end
@@ -109,7 +109,7 @@ end
 -- .1 = y, .2 = vx, .3 = vy, .4 = grounded, .5 = facing_left) or, in a smaller build (-Oz), lists it whole;
 -- the compiler may drop fields a level never uses (the race has no vx and no facing), so a missing
 -- field reads as nil.
--- T.geeko("player") is the race, T.geeko("hero") a room. x and y are 8.8 fixed point.
+-- T.geeko("race_geeko") is the race, T.geeko("room_geeko") a room. x and y are 8.8 fixed point.
 function T.geeko(name)
   local function addr(i) return field_addr(name .. "." .. i) end
   local function rd16(i) local a = addr(i); return a and emu.read(a, RAM) + BYTE_RADIX * emu.read(a + 1, RAM) end
@@ -132,9 +132,30 @@ function T.needs(name, value)
   T.check(ok, string.format("the tests need %s %d in src/tuning.h (it is %d)", name, value, T.tuning(name)))
   return ok
 end
+T.checks = 0
+local section_name, failed_sections = nil, {}   -- failed_sections: names in order, each once
+-- T.section("name") heads the checks that follow; the summary names the sections that failed.
+function T.section(name)
+  section_name = name
+  print("-- " .. name)
+end
 function T.check(cond, msg)
   print((cond and "PASS  " or "FAIL  ") .. msg)
-  if not cond then T.failures = T.failures + 1 end
+  T.checks = T.checks + 1
+  if not cond then
+    T.failures = T.failures + 1
+    local last = failed_sections[#failed_sections]
+    if section_name and last ~= section_name then failed_sections[#failed_sections + 1] = section_name end
+  end
+end
+-- local a, b = T.import("a b"): T.a, T.b (spares a line of "T.x, T.y, ..." in each test file).
+function T.import(names)
+  local out = {}
+  for name in names:gmatch("%S+") do
+    if T[name] == nil then error("T." .. name .. " does not exist", 2) end
+    out[#out + 1] = T[name]
+  end
+  return table.unpack(out)
 end
 -- Known bug: report, don't fail the run.
 function T.xfail(cond, msg)
@@ -255,7 +276,7 @@ function T.start_race()
   if not T.wait_until(function() return T.u8("game_state") == T.STATE.BRIEF_RACE end, STATE_FRAMES) then return false end
   wait_brief_skip()
   T.press({a = true}, TAP_FRAMES)
-  return T.wait_until(function() return T.u8("game_state") == T.STATE.PLAYING end, STATE_FRAMES)
+  return T.wait_until(function() return T.u8("game_state") == T.STATE.RACE end, STATE_FRAMES)
 end
 
 function T.start_game(button)
@@ -299,11 +320,11 @@ function T.lowest_sprite_line()
   end
   return low
 end
--- The race's lane (see player.c): the sprite's top y while standing. Sets it directly (movement is tested
+-- The race's lane (see race_geeko.c): the sprite's top y while standing. Sets it directly (movement is tested
 -- with the pad); Geeko lands in it.
 function T.set_lane(l)
-  T.poke(sym.player_ground, l)
-  T.poke16("player.1", l * FP_ONE)
+  T.poke(sym.race_geeko_ground, l)
+  T.poke16("race_geeko.1", l * FP_ONE)
 end
 -- Plant obstacle 0 right on top of the race's Geeko.
 local PLANT_X = 46             -- overlaps Geeko's box (his x is 36, src/game.h GEEKO_X)
@@ -355,7 +376,7 @@ local ROOM1_GATE_X = 4
 local HACKED_COUNT_COL, HACKED_COUNT_ROW = 6, 2              -- the HUD digit that counts the hacked terminals
 local HACK_MARGIN_FRAMES = 10                                -- on top of the hack time
 function T.finish_room()
-  local hero = T.geeko("hero")
+  local hero = T.geeko("room_geeko")
   local max = T.tuning("HACK_FRAMES_2020") + HACK_MARGIN_FRAMES        -- the longest era
   local function hacked() return T.nt_text(HACKED_COUNT_COL, HACKED_COUNT_ROW, 1) end
   for n, spot in ipairs(ROOM1_TERMINALS) do
@@ -374,7 +395,7 @@ local BOSS_GATE_X = 240                                    -- the gate at the ri
 function T.finish_boss()
   T.poke(T.sym.hp, 0)
   T.wait(T.tuning("BOSS_DEATH_FRAMES") + HACK_MARGIN_FRAMES)
-  T.geeko("hero").teleport(BOSS_GATE_X, FLOOR_Y)
+  T.geeko("room_geeko").teleport(BOSS_GATE_X, FLOOR_Y)
   local ok = T.wait_until(function() return T.u8("game_state") == T.STATE.RESULT end, STATE_FRAMES)
   T.wait(REACT_FRAMES)
   return ok
@@ -387,6 +408,8 @@ function T.run(body, max_frames)
   T.frame = 0          -- frames run so far (read it to time something)
   local function finish()
     done = true
+    print(string.format("%d checks, %d failed", T.checks, T.failures))
+    if #failed_sections > 0 then print("failed in: " .. table.concat(failed_sections, "; ")) end
     print(T.failures == 0 and "ALL PASSED" or (T.failures .. " FAILED"))
     emu.stop(T.failures == 0 and EXIT_OK or EXIT_FAILED)
   end

@@ -82,7 +82,7 @@ Final boss arena. In the centre a huge black monolith "mainframe" with one giant
 
 The first sketches named the three AI agents after real products (Clawd, ChatGPT, Gemini). For this game they are renamed and redrawn so they are not copies:
 
-| NES name | Stand-in for | Look | Behaviour (plan.md 5) |
+| NES name | Stand-in for | Look | Behaviour (plan.md 8b) |
 |---|---|---|---|
 | **PINCHBOT** | Clawd | Blocky orange pixel crab: raised claws, angry red eyes, cracked visor, glitching into green code | Fast, erratic |
 | **WHIRLY** | ChatGPT | Teal spiral drone | Sine-wave path |

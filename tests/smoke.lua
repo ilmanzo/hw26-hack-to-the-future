@@ -1,14 +1,14 @@
 -- Headless smoke test of the race for Mesen2 (--testRunner). Run with `make test`.
 -- Helpers live in tests/lib.lua; balance numbers come from src/tuning.h.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
-local OAM_SPRITES, OAM_X, BYTE_MAX, GEEKO_X, GEEKO_TILE, HUD_COL, BUG_H, BOOT_FRAMES, REACT_FRAMES, MAX_SPRITES_PER_LINE = T.OAM_SPRITES, T.OAM_X, T.BYTE_MAX, T.GEEKO_X, T.GEEKO_TILE, T.HUD_COL, T.BUG_H, T.BOOT_FRAMES, T.REACT_FRAMES, T.MAX_SPRITES_PER_LINE
-local sym, u8, u16, poke, check = T.sym, T.u8, T.u16, T.poke, T.check
-local wait, press, wait_until, tuning, STATE = T.wait, T.press, T.wait_until, T.tuning, T.STATE
+local OAM_SPRITES, OAM_X, BYTE_MAX, GEEKO_X, GEEKO_TILE, HUD_COL, BUG_H, BOOT_FRAMES, REACT_FRAMES, MAX_SPRITES_PER_LINE = T.import("OAM_SPRITES OAM_X BYTE_MAX GEEKO_X GEEKO_TILE HUD_COL BUG_H BOOT_FRAMES REACT_FRAMES MAX_SPRITES_PER_LINE")
+local sym, u8, u16, poke, check = T.import("sym u8 u16 poke check")
+local wait, press, wait_until, tuning, STATE = T.import("wait press wait_until tuning STATE")
 
 local FPS = 60                        -- time_left counts frames
 local PENALTY = tuning("HIT_TIME_PENALTY_S") * FPS      -- frames
-local OBS_SIZE, OBS_BUG, OBS_DRONE = T.OBS_SIZE, T.OBS_BUG, T.OBS_DRONE
-local start_game, set_obstacle, plant = T.start_game, T.set_obstacle, T.plant
+local OBS_SIZE, OBS_BUG, OBS_DRONE = T.import("OBS_SIZE OBS_BUG OBS_DRONE")
+local start_game, set_obstacle, plant = T.import("start_game set_obstacle plant")
 
 -- Screen, OAM and fixed point.
 local PPUSCROLL = 0x2005
@@ -25,10 +25,12 @@ local BLACK, SKY_BLUE, SKY_ENTRY = 0x0f, 0x21, 7                -- the race: bla
 local HUD_TOP_ROW, HUD_LOWER_ROW = 1, 2
 local HUD_TOP_LEN, HUD_LOWER_LEN = 25, 29                       -- clock, year and multiplier; speed, score and hi score
 local HUD_LABEL_LEN, HUD_CLOCK_COL, HUD_CLOCK_LEN, HUD_MULT_COL = 5, 6, 5, 25     -- "TIME ", "08:00", the digit after "X"
-local OVER_COL, OVER_ROW, OVER_TEXT = 11, 6, "GAME OVER"
-local SCORE_COL, SCORE_ROW = 10, 8
-local RANK_COL, RANK_ROW, RANK_TEXT = 7, 9, "RANK SYSADMIN     "
-local RESTART_COL, RESTART_ROW, RESTART_TEXT = 7, 11, "PRESS A TO RESTART"
+local TITLE_ART_COL, TITLE_ART_ROW = 20, 2
+local OVER_ART_ROW = 4
+local OVER_COL, OVER_ROW, OVER_TEXT = 1, 6, "GAME OVER"
+local SCORE_COL, SCORE_ROW = 1, 8
+local RANK_COL, RANK_ROW, RANK_TEXT = 1, 9, "RANK SYSADMIN     "
+local RESTART_COL, RESTART_ROW, RESTART_TEXT = 7, 20, "PRESS A TO RESTART"
 local BRIEF_COL, BRIEF_ROW, BRIEF_TITLE = 9, 4, "LEVEL 1: ROOM"
 local BRIEF_HINT_COL, BRIEF_HINT_ROW, BRIEF_HINT = 2, 7, "HACK ALL TERMINALS"
 local ROOM_HACK_LABEL, ROOM_HACK_TEXT = "HACK ", "HACK 0/2"     -- the HUD's lower row in room 1: two terminals to hack
@@ -112,7 +114,7 @@ local GAMEOVER_TEST_SCORE, GAMEOVER_TEST_LEFT = 14000, 120   -- the clock left (
 local RACE_S, RACE_NOMINAL_TOL_FRAMES = 30, 100       -- a clean race takes about RACE_S seconds, +- this many frames
 local MIN_CLEAN_DODGES = 25
 
--- Model of a flawless game (plan.md 8a.6/8a.7): races, terminals, clean rooms, times in rooms and boss are guesses (s).
+-- Model of a flawless game: races, terminals, clean rooms, times in rooms and boss are guesses (s).
 local MODEL_RACES, MODEL_TERMINALS, MODEL_CLEAN_ROOMS = 4, 18, 5
 local MODEL_ROOMS_S, MODEL_BOSS_S = 25 + 35 + 40 + 50, 60
 local MODEL_TARGET_POINTS, MODEL_TOL_POINTS = 26000, 500
@@ -172,7 +174,7 @@ local function plant_spawned_drone(lane)
   return false
 end
 
-local player = T.geeko("player")
+local player = T.geeko("race_geeko")
 
 local function wait_vulnerable() wait_until(function() return u8("invuln") == 0 end, INVULN_FRAMES) end
 
@@ -183,9 +185,10 @@ local function body()
   check(u8("music_playing") == INTRO_TRACK, "the title screen plays the intro track (track " .. u8("music_playing") .. ")")
   local blank = T.blank_glyphs()
   check(blank == "", "every character on the title screen has a glyph (blank: '" .. blank .. "')")
-  check(T.bg_hi_tile_from("assets/title.chr", 0), "the title switches in the CHR banks of its picture")
+  check(T.bg_hi_tile_from("assets/title.chr", 0) and T.nt_tile(TITLE_ART_COL, TITLE_ART_ROW + 1) ~= 0, "the title switches in the CHR banks of its picture and draws it")
   T.shot("title")
 
+  T.section("credits")
   -- The credits (SELECT on the title): every CC-BY 3.0 track of the README's credits is named, with the
   -- licence; A leads back to the title.
   check(T.on_screen("SELECT: CREDITS"), "the title announces the credits")
@@ -215,6 +218,7 @@ local function body()
   check(T.palette(0) == BLACK and T.palette(SKY_ENTRY) == SKY_BLUE, "the race is a black-backed street with a blue sky colour (background " .. hex(T.palette(0)) .. ", sky " .. hex(T.palette(SKY_ENTRY)) .. ")")
   no_spawns()
 
+  T.section("scroll split")
   -- The scroll split must land on SPLIT_LINE so the playfield scrolls from the line below.
   -- A hit earlier scrolls the bottom strokes of the HUD text.
   split_lines = {}
@@ -224,12 +228,13 @@ local function body()
   check(#lines == 1 and lines[1] == SPLIT_LINE, "scroll split lands on scanline " .. SPLIT_LINE .. " (found: " .. table.concat(lines, ",") .. ")")
 
   press({b = true}, DUCK_FRAMES)
-  check(u8("player_ducking") == 1, "B ducks")
+  check(u8("race_geeko_ducking") == 1, "B ducks")
   wait(STAND_FRAMES)
-  check(u8("player_ducking") == 0, "releasing B stands up")
+  check(u8("race_geeko_ducking") == 0, "releasing B stands up")
 
   local ground = player.y()
   local lane0 = math.floor(px(ground))       -- the start lane
+  T.section("hoverboard")
   -- The hoverboard floats: standing in his lane, Geeko is drawn up to GEEKO_BOB_PX px above it and never below.
   local blo, bhi = BYTE_MAX, 0
   for _ = 1, BOB_SAMPLE_FRAMES do
@@ -245,6 +250,7 @@ local function body()
   check(wait_until(function() return player.grounded() == 1 end, LAND_FRAMES)
         and player.y() == ground, "lands back on the ground")
 
+  T.section("jump")
   -- The jump is the code shared with the rooms (geeko.c): a held jump rises 49 px, a tap hops less.
   local top = ground
   T.hold({a = true})
@@ -265,6 +271,7 @@ local function body()
   check(wait_until(function() return T.sounding():find("square1") ~= nil end, MUSIC_FRAMES), "music plays while playing (Pulse 1 sounds)")
   T.shot("playing")
 
+  T.section("lanes")
   -- Lanes: Up and Down move Geeko across the road (LANE_SPEED px a frame, between LANE_TOP_Y and
   -- LANE_BOTTOM_Y); A still jumps and Up does not; a jump lands in its lane; obstacles hit by box
   -- overlap, so one on a far lane misses, one a few px off still hits; nearer ones are drawn over Geeko.
@@ -313,6 +320,7 @@ local function body()
   T.set_lane(lane0)
   wait(REACT_FRAMES)
 
+  T.section("throttle")
   -- Right is the throttle: holding it makes the MPH climb BOOST_MULT times faster.
   local MULT = tuning("BOOST_MULT")
   local m0, f0 = u8("mph"), THROTTLE_MPH * tuning("RACE_FRAMES_PER_MPH")
@@ -323,6 +331,7 @@ local function body()
   quiet(f0)
   check(u8("mph") - m0 >= THROTTLE_MPH - MPH_TOL and u8("mph") - m0 <= THROTTLE_MPH + MPH_TOL, "without Right the climb is the normal one (" .. (u8("mph") - m0) .. " MPH in " .. f0 .. " frames)")
 
+  T.section("obstacle aim")
   -- The game aims its obstacles at Geeko's lane: every spawn is within LANE_AIM of it.
   local AIM = tuning("LANE_AIM")
   for slot = 0, OBS_SLOTS - 1 do deactivate(slot) end      -- clear stale ones
@@ -379,7 +388,7 @@ local function body()
   local t0 = u16("time_left")
   plant_bug(lane0)
   T.hold({})
-  check(u8("game_state") == STATE.PLAYING and t0 - u16("time_left") <= CLOCK_SLACK_FRAMES, "jumping clears a ground obstacle")
+  check(u8("game_state") == STATE.RACE and t0 - u16("time_left") <= CLOCK_SLACK_FRAMES, "jumping clears a ground obstacle")
   wait_until(function() return player.grounded() == 1 end, LAND_FRAMES)
 
   -- A hit slows Geeko, costs time, starts the invulnerability; it does not end the game. Start well above
@@ -388,7 +397,7 @@ local function body()
   poke(sym.mph, M0)
   t0 = u16("time_left")
   plant_bug(lane0)
-  check(u8("game_state") == STATE.PLAYING, "a crash does not end the game")
+  check(u8("game_state") == STATE.RACE, "a crash does not end the game")
   check(u8("mph") == M0 - tuning("CRASH_MPH_LOSS"), "a crash costs " .. tuning("CRASH_MPH_LOSS") .. " MPH (now " .. u8("mph") .. ")")
   local lost = t0 - u16("time_left")
   check(lost >= PENALTY and lost <= PENALTY + CLOCK_SLACK_FRAMES, "a crash costs " .. tuning("HIT_TIME_PENALTY_S") .. " s of clock (lost " .. lost .. " frames)")
@@ -472,7 +481,7 @@ local function body()
   T.poke16("score", GAMEOVER_TEST_SCORE)
   T.poke16("time_left", GAMEOVER_TEST_LEFT)
   check(wait_until(function() return u8("game_state") == STATE.GAMEOVER end, CLOCK_OUT_FRAMES), "the game ends when the clock reaches 0")
-  wait(REACT_FRAMES)   -- the text reaches the PPU through the VRAM buffer, one NMI later
+  wait(REACT_FRAMES + 1)   -- the text reaches the PPU through the VRAM buffer, one NMI later
   check(shows(OVER_COL, OVER_ROW, OVER_TEXT) and shows(RESTART_COL, RESTART_ROW, RESTART_TEXT),
         "game over screen says GAME OVER / PRESS A TO RESTART")
   local score_text = string.format("SCORE %05d", u16("score"))
@@ -480,7 +489,9 @@ local function body()
   check(shows(RANK_COL, RANK_ROW, RANK_TEXT), "game over screen shows the rank (found '" .. T.nt_text(RANK_COL, RANK_ROW, #RANK_TEXT) .. "')")
   local want = string.format("SPD:%02dMPH  SCR:%05d HI:%05d", u8("mph"), u16("score"), u16("hi_score"))
   check(hud_row() == want, "HUD shows the real numbers (screen '" .. hud_row() .. "', want '" .. want .. "')")
-  check(shows(HUD_CLOCK_COL, HUD_TOP_ROW, "00:00"), "the HUD clock shows 00:00")
+  check(wait_until(function() return shows(HUD_CLOCK_COL, HUD_TOP_ROW, "00:00") end, REACT_FRAMES), "the HUD clock shows 00:00")
+  check(T.bg_hi_tile_from("assets/title.chr", 0) and T.nt_tile(TITLE_ART_COL, OVER_ART_ROW + 1) ~= 0, "the game over screen shows the surfing Geeko picture")
+  wait(REACT_FRAMES)
   T.shot("gameover")
 
   check(u8("music_playing") == GAMEOVER_TRACK and wait_until(function() return T.sounding() ~= "" end, OVER_TRACK_FRAMES), "the game over screen plays its own track (track " .. u8("music_playing") .. ", sounding '" .. T.sounding() .. "')")
@@ -504,7 +515,7 @@ local function body()
   check(race_dodges >= MIN_CLEAN_DODGES, "a clean race passes at least " .. MIN_CLEAN_DODGES .. " obstacles (" .. race_dodges .. ")")
   check(u16("time_left") >= full - frames - RACE_TOL_FRAMES, "no time lost in the clean race")
 
-  -- Model of a flawless game (plan.md 8a.6/8a.7): 4 clean races, 18 terminals, 5 clean rooms, and
+  -- Model of a flawless game: 4 clean races, 18 terminals, 5 clean rooms, and
   -- the clock left at the end times FINISH_POINTS_PER_S. Room and boss times are guesses until the
   -- rooms are measured; the target is 26,000.
   local races = MODEL_RACES

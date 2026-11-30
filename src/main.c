@@ -2,14 +2,19 @@
  * Hack to the Future: Geeko McFly
  * OpenSUSE Hack Week 26 - Retro NES race and hack
  *
+ * This file is the central entry point and "brain" of the game. It manages the
+ * main game loop and controls the overall state machine, transitioning the game
+ * between the title screen, level map, street racing segments, hacking rooms,
+ * boss fights, and the game over screen. It ties all the other modules together.
+ *
  * Built with llvm-mos (mos-nes-mmc3-clang), neslib, and nesdoug. Mapper: MMC3 (CHR banks, and the
  * scanline IRQ that splits the HUD from the scrolling road).
  *
  * main.c owns the game state machine; everything else lives in a module (see AGENTS.md):
- *   player / obstacles / progress  the race (Geeko on the road, score, clock)
- *   hero / room                    a hacking room (Geeko on foot, terminals, foes)
- *   render / hud / screens         what is on screen
- *   sfx                            music and sound effects (FamiTone2)
+ *   race_geeko / obstacles / progress  the race (Geeko on the road, score, clock)
+ *   room_geeko / room                  a hacking room (Geeko on foot, terminals, foes)
+ *   render / hud / screens             what is on screen
+ *   sfx                                music and sound effects (FamiTone2)
  */
 
 #include <6502.h>
@@ -19,12 +24,12 @@
 
 #include "game.h"
 #include "gfx.h"
-#include "hero.h"
+#include "room_geeko.h"
 #include "hud.h"
 #include "map.h"
 #include "obstacles.h"
 #include "palettes.h"
-#include "player.h"
+#include "race_geeko.h"
 #include "progress.h"
 #include "render.h"
 #include "room.h"
@@ -34,7 +39,7 @@
 
 // Keep in step with tests/lib.lua (T.STATE).
 #define STATE_TITLE        0
-#define STATE_PLAYING      1   // the race
+#define STATE_RACE         1   // the race
 #define STATE_GAMEOVER     2   // the clock ran out
 #define STATE_WARP         3   // flash at 88 MPH, the year rolls, the room appears
 #define STATE_ROOM         4
@@ -66,6 +71,7 @@ static unsigned char scene = SCENE_BLANK;   // SCENE_*; none on the title screen
 static unsigned char warp_timer;
 static unsigned char screen_timer;    // frames on the map or a briefing
 static unsigned char map_picked;      // the level-select cheat moved the selection: no timeout
+static unsigned char room_paused;
 
 static void screen_tick(void) {
     if (screen_timer < SCREEN_TIMER_MAX) ++screen_timer;
@@ -73,7 +79,7 @@ static void screen_tick(void) {
 
 // A fresh race: playfield, Geeko, obstacles, MPH_START. Score and clock carry over.
 static void race_begin(void) {
-    player_reset();
+    race_geeko_reset();
     race_start();
     obstacles_reset();
     scene = SCENE_RACE;
@@ -126,6 +132,7 @@ static void room_begin(void) {
     room_load(epoch);
     ppu_on_all();
     scene = SCENE_ROOM;
+    room_paused = 0;
 }
 
 static void game_over_begin(unsigned char finished) {
@@ -155,13 +162,13 @@ static void state_credits(unsigned char pad_new) {
 static void state_playing(unsigned char pad, unsigned char pad_new) {
     struct Box player_box;
 
-    player_update(pad, pad_new);
+    race_geeko_update(pad, pad_new);
     progress_update((pad & PAD_RIGHT) != 0);
     obstacles_update();
 
     // A hit slows Geeko and costs time; it never ends the run. No second hit while invulnerable.
     if (invuln == 0) {
-        player_get_box(&player_box);
+        race_geeko_get_box(&player_box);
         if (obstacles_hit(&player_box)) {
             progress_crash();
             sfx_crash();
@@ -200,7 +207,12 @@ static void state_warp(void) {
 }
 
 static void state_room(unsigned char pad, unsigned char pad_new) {
-    hero_update(pad, pad_new, room_hacking());
+    if (pad_new & PAD_START) {
+        room_paused = !room_paused;
+    }
+    if (room_paused) return;
+
+    room_geeko_update(pad, pad_new, room_hacking());
     room_update(pad, pad_new);
 
     if (!clock_tick()) {
@@ -267,7 +279,7 @@ static void state_brief(unsigned char pad_new) {
             game_state = STATE_ROOM;
         } else {
             race_begin();
-            game_state = STATE_PLAYING;
+            game_state = STATE_RACE;
         }
     }
 }
@@ -319,8 +331,8 @@ int main(void) {
 
         // HUD stays put, the ground below scrolls (only while racing): the MMC3 IRQ splits them. After a hit
         // the whole screen shakes (the invulnerability only counts down in the race and in a room).
-        render_shake_update(game_state == STATE_PLAYING || game_state == STATE_ROOM);
-        hud_scroll(game_state == STATE_PLAYING, shake_x, shake_y);
+        render_shake_update(game_state == STATE_RACE || game_state == STATE_ROOM);
+        hud_scroll(game_state == STATE_RACE, shake_x, shake_y);
 
         pad = pad_poll(0);
         pad_new = get_pad_new(0);
@@ -328,7 +340,7 @@ int main(void) {
         switch (game_state) {
         case STATE_TITLE:    state_title(pad_new); break;
         case STATE_CREDITS:  state_credits(pad_new); break;
-        case STATE_PLAYING:  state_playing(pad, pad_new); break;
+        case STATE_RACE:     state_playing(pad, pad_new); break;
         case STATE_WARP:     state_warp(); break;
         case STATE_ROOM:     state_room(pad, pad_new); break;
         case STATE_RESULT:   state_result(pad_new); break;
@@ -345,7 +357,7 @@ int main(void) {
         } else if (scene == SCENE_ROOM) {
             render_room_sprites(game_state == STATE_ROOM && room_hacking());
         } else {
-            render_all_sprites(game_state == STATE_PLAYING && invuln > INVULN_FRAMES - CRASH_POSE_FRAMES);
+            render_all_sprites(game_state == STATE_RACE && invuln > INVULN_FRAMES - CRASH_POSE_FRAMES);
         }
         render_shake_sprites();
     }
