@@ -70,3 +70,5 @@ Geeko blinks his eye and flicks his tail.
 2026-11-27 - Game over and TO BE CONTINUED show the title surfing Geeko (shared title_art_draw_b, art at row 4, text left); hud_scroll always arms the IRQ: game over after a race was drawn shifted 87 px. Coyote time, jump buffer and pause on Start in rooms (gem worker).
 
 2026-11-30 - automated screenshots, updated also README and hackweek project page 
+
+2026-11-30 - Font replaced by Press Start 2P (OFL, `assets/font/`, drawn at 8 px by `build_chr.py`); a rule under the HUD in nametable row 3 (the `_` tile). The two HUD lines are still 1 px apart: glyphs are 7 px in an 8 px cell.

@@ -111,6 +111,7 @@ The default output is `hacktothefuture.nes` (81,936 bytes, iNES 2.0). `make rele
   
   The CC-BY 3.0 tracks were converted to the NES sound engine (FamiTone2) without other changes.
 * Race background (a city street): "8-bit City Tile Set" by gnudist, from [OpenGameArt](https://opengameart.org/content/8-bit-city-tile-set), CC0; a 64-column loop of it is `assets/street.txt` (made by `tools/import_street.py`).
+* Font: "Press Start 2P" by CodeMan38, [SIL OFL 1.1](assets/font/OFL.txt), from [Google Fonts](https://fonts.google.com/specimen/Press+Start+2P); `tools/build_chr.py` draws it at 8 px into the font tiles (`assets/font/`).
 
 ## License
 
