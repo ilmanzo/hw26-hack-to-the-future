@@ -14,6 +14,7 @@ unsigned int  dodges = 0;
 unsigned char mult = 1;
 unsigned int  time_left = GAME_TIME_S * FRAMES_PER_S;
 unsigned char invuln = 0;
+unsigned char paused = 0;
 unsigned char epoch = 0;
 unsigned char year_idx = 0;
 unsigned int  race_frames = 0;

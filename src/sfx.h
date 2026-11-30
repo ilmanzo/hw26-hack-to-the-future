@@ -17,6 +17,8 @@ void sfx_init(void);   // load the music and effect data; call once at boot
 
 void sfx_music(unsigned char track);   // play the track from its start, unless it is already playing
 
+void sfx_pause(unsigned char on);      // pause or unpause music with confirmation beep
+
 void sfx_jump(void);
 void sfx_duck(void);
 void sfx_beep(void);

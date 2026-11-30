@@ -71,7 +71,7 @@ void geeko_box(const struct Geeko *g, unsigned char crouched, struct Box *box) {
 }
 
 unsigned char geeko_hidden(void) {
-    return invuln && ((invuln >> GEEKO_BLINK_SHIFT) & 1);
+    return invuln && !paused && ((invuln >> GEEKO_BLINK_SHIFT) & 1);
 }
 
 unsigned char geeko_bob(unsigned char tick) {

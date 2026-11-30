@@ -15,6 +15,7 @@ extern unsigned int  hi_score;    // survives restarts, lost on power-off
 extern unsigned int  dodges;      // obstacles passed untouched this game
 extern unsigned char mult;        // score multiplier, 1..MULT_MAX
 extern unsigned int  time_left;   // the clock, in frames (16 bits: 65535 frames = 1092 s at most)
+extern unsigned char paused;      // Start pressed in the race or a room: the game is frozen
 extern unsigned char invuln;      // frames of invulnerability left after a hit
 extern unsigned char epoch;       // 0-3: the era being played (the race before it, the room in it); 4: the boss
 extern unsigned char year_idx;    // index into the year names, see year_text()

@@ -30,7 +30,7 @@ Boss fight against The Mainframe.
 | Score: speed, dodge streaks (x1 to x5), hacked terminals, clean rooms; ranks NEWBIE to ROOT | Works |
 | HUD with an MMC3 IRQ scroll split, FamiTone2 sound effects and six music tracks (intro and menus, street, two for the rooms, boss, game over), each in its own PRG bank | Works, tested (which track plays where, that it sounds); nobody has listened to it in the game yet |
 | 88 MPH time warp: flash, the year rolls, the room appears | Works (draft) |
-| Rooms (1990, 2000, 2010, 2020): run and jump with coyote time (5 frames) and jump buffer (6 frames), pause on Start, hack terminals (hold `B`), era foes and hazards, exit gate | Playable drafts, tested by bots (`tests/room.lua`, `tests/rooms.lua`) |
+| Rooms (1990, 2000, 2010, 2020): run and jump with coyote time (5 frames) and jump buffer (6 frames), pause on Start (race and rooms: text, clock and music stop, a beep confirms), hack terminals (hold `B`), era foes and hazards, exit gate | Playable drafts, tested by bots (`tests/room.lua`, `tests/rooms.lua`, `tests/pause.lua`) |
 | Time map between levels (eras on a line, Geeko blinking over the next); dev cheats for testing (pick any level, invulnerability) overridable in `src/tuning.h` (disabled in release builds) | Works |
 | MMC3 port (scanline IRQ split) | Done |
 | Title, credits and shared screens: Hack Week 26 look (green on teal; surfing Geeko on title, game over and TO BE CONTINUED), credits screen on SELECT | Works |
