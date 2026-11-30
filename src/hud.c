@@ -9,10 +9,25 @@
 
 #define YEAR_DIGITS        4
 #define HUD_IRQ_COUNT      22     // MMC3 scanline count: the handler's writes land on scanline 23
+#define HUD_ROW2_LEN       29
 
 // What the screen shows now, so hud_update() only writes changes (0xff: unknown, write it).
 static unsigned int last_secs, last_score, last_hi;
 static unsigned char last_mult, last_a, last_total;
+static char row2_buf[HUD_ROW2_LEN];
+
+static void hud_row2_build(unsigned char in_room) {
+    unsigned char i;
+    if (in_room) {
+        const char *tag = (in_room == HUD_BOSS) ? "BOSS" : "HACK";
+        const char *tail = " 0/0   SCR:00000 HI:00000";
+        for (i = 0; i < 4; ++i) row2_buf[i] = tag[i];
+        for (i = 0; i < 25; ++i) row2_buf[4 + i] = tail[i];
+    } else {
+        const char *race = "SPD:20MPH  SCR:00000 HI:00000";
+        for (i = 0; i < HUD_ROW2_LEN; ++i) row2_buf[i] = race[i];
+    }
+}
 
 void hud_digits(unsigned int val, char *buf, unsigned char n) {
     while (n) {
@@ -46,18 +61,26 @@ void hud_draw_static(unsigned char in_room) {
     VRAM_TEXT("  X1");
 
     vram_adr(NTADR_A(1, 2));
-    if (in_room) {
-        vram_write(in_room == HUD_BOSS ? "BOSS" : "HACK", sizeof("BOSS") - 1);   // both are 4 characters
-        VRAM_TEXT(" 0/0   SCR:00000 HI:00000");
-    } else {
-        VRAM_TEXT("SPD:20MPH  SCR:00000 HI:00000");
-    }
+    hud_row2_build(in_room);
+    vram_write(row2_buf, sizeof row2_buf);
 
     vram_adr(NTADR_A(0, 3));
     vram_fill(TILE_HUD_RULE, 32);
 
     last_secs = last_score = last_hi = 0xffff;
     last_mult = last_a = last_total = 0xff;
+}
+
+void hud_pause_show(unsigned char on, unsigned char in_room) {
+    if (on) {
+        multi_vram_buffer_horz("PAUSED: PRESS START TO RESUME", HUD_ROW2_LEN, NTADR_A(1, 2));
+    } else {
+        hud_row2_build(in_room);
+        multi_vram_buffer_horz(row2_buf, sizeof row2_buf, NTADR_A(1, 2));
+        last_a = last_total = 0xff;
+        last_score = ~score;       // differs from what is shown even at SCORE_MAX
+        last_hi = ~hi_score;
+    }
 }
 
 void hud_update(unsigned char in_room, unsigned char hacked, unsigned char total) {

@@ -16,6 +16,10 @@
 // Static text. Rendering must be off. in_room: HUD_RACE, HUD_ROOM or HUD_BOSS.
 void hud_draw_static(unsigned char in_room);
 
+// Show or hide the pause banner on HUD row 2. on: 1 = show "PAUSED: PRESS START TO RESUME",
+// 0 = restore row 2 static text and queue digit updates. in_room: HUD_RACE, HUD_ROOM or HUD_BOSS.
+void hud_pause_show(unsigned char on, unsigned char in_room);
+
 // The last n decimal digits of v into buf, zero padded (no terminator).
 void hud_digits(unsigned int v, char *buf, unsigned char n);
 #define SCORE_DIGITS 5

@@ -71,10 +71,18 @@ static unsigned char scene = SCENE_BLANK;   // SCENE_*; none on the title screen
 static unsigned char warp_timer;
 static unsigned char screen_timer;    // frames on the map or a briefing
 static unsigned char map_picked;      // the level-select cheat moved the selection: no timeout
-static unsigned char room_paused;
 
 static void screen_tick(void) {
     if (screen_timer < SCREEN_TIMER_MAX) ++screen_timer;
+}
+
+static unsigned char pause_toggle(unsigned char pad_new, unsigned char hud_mode) {
+    if (pad_new & PAD_START) {
+        paused = !paused;
+        sfx_pause(paused);
+        hud_pause_show(paused, hud_mode);
+    }
+    return paused;
 }
 
 // A fresh race: playfield, Geeko, obstacles, MPH_START. Score and clock carry over.
@@ -92,6 +100,7 @@ static void race_begin(void) {
     background_draw(NTADR_B(0, 0)); // Second nametable for seamless scroll
     hud_draw_static(HUD_RACE);
     ppu_on_all();
+    paused = 0;
 }
 
 // The time map for the era about to start; the race follows.
@@ -132,7 +141,7 @@ static void room_begin(void) {
     room_load(epoch);
     ppu_on_all();
     scene = SCENE_ROOM;
-    room_paused = 0;
+    paused = 0;
 }
 
 static void game_over_begin(unsigned char finished) {
@@ -161,6 +170,8 @@ static void state_credits(unsigned char pad_new) {
 
 static void state_playing(unsigned char pad, unsigned char pad_new) {
     struct Box player_box;
+
+    if (pause_toggle(pad_new, HUD_RACE)) return;
 
     race_geeko_update(pad, pad_new);
     progress_update((pad & PAD_RIGHT) != 0);
@@ -207,10 +218,7 @@ static void state_warp(void) {
 }
 
 static void state_room(unsigned char pad, unsigned char pad_new) {
-    if (pad_new & PAD_START) {
-        room_paused = !room_paused;
-    }
-    if (room_paused) return;
+    if (pause_toggle(pad_new, epoch >= BOSS_EPOCH ? HUD_BOSS : HUD_ROOM)) return;
 
     room_geeko_update(pad, pad_new, room_hacking());
     room_update(pad, pad_new);
@@ -331,7 +339,7 @@ int main(void) {
 
         // HUD stays put, the ground below scrolls (only while racing): the MMC3 IRQ splits them. After a hit
         // the whole screen shakes (the invulnerability only counts down in the race and in a room).
-        render_shake_update(game_state == STATE_RACE || game_state == STATE_ROOM);
+        render_shake_update(!paused && (game_state == STATE_RACE || game_state == STATE_ROOM));   // a pause ends the shake (invuln stays frozen)
         hud_scroll(game_state == STATE_RACE, shake_x, shake_y);
 
         pad = pad_poll(0);

@@ -1,4 +1,5 @@
 #include <neslib.h>
+#include <famitone2.h>
 
 #include "sfx.h"
 
@@ -39,6 +40,11 @@ void sfx_music(unsigned char track) {
     music_stop();
     banked_music_init(tracks[track].bank, tracks[track].data);
     music_play(0);
+}
+
+void sfx_pause(unsigned char on) {
+    music_pause(on);
+    sfx_beep();
 }
 
 
