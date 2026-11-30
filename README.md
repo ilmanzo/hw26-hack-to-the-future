@@ -3,9 +3,23 @@
 *openSUSE Hack Week 26 (Nov 30 - Dec 4, 2026)*  
 *"Where We're Going, We Don't Need Roads"*
 
-An NES game starring **Geeko**, the openSUSE chameleon, on an anti-gravity hoverboard. Race down a city street from 20 to **88 MPH**: change lanes, hold Right to speed up, jump hopping bugs and traffic cones, duck under bobbing cyber drones.
+An NES game starring **Geeko**, the openSUSE chameleon, on an anti-gravity hoverboard. Race down a city street from 54 to **88 MPH**: change lanes, hold Right to speed up, jump hopping bugs and traffic cones, duck under bobbing cyber drones.
 
 The finished game has two halves: the **race** (an endless runner that ends in a time warp) and the **hack** (era rooms where Geeko hacks terminals to install openSUSE, ending at a boss called The Mainframe: hack a terminal to open its eye, then lick the eye with the tongue). See [`plan.md`](plan.md).
+
+## Screenshots
+
+![Title screen](docs/screenshots/title.png)  
+Title screen with the Hack Week 26 surfing Geeko.
+
+![Road run](docs/screenshots/race.png)  
+Street race: dodge bugs and drones on the road to 88 MPH.
+
+![Hacking a terminal in the 1990 room](docs/screenshots/hack.png)  
+Hacking a terminal in the 1990 room to install openSUSE.
+
+![Boss fight: THE MAINFRAME](docs/screenshots/boss.png)  
+Boss fight against The Mainframe.
 
 ## Status
 
@@ -16,12 +30,19 @@ The finished game has two halves: the **race** (an endless runner that ends in a
 | Score: speed, dodge streaks (x1 to x5), hacked terminals, clean rooms; ranks NEWBIE to ROOT | Works |
 | HUD with an MMC3 IRQ scroll split, FamiTone2 sound effects and six music tracks (intro and menus, street, two for the rooms, boss, game over), each in its own PRG bank | Works, tested (which track plays where, that it sounds); nobody has listened to it in the game yet |
 | 88 MPH time warp: flash, the year rolls, the room appears | Works (draft) |
-| Room 1 (1990): run and jump, hack two terminals (hold `B`), a patrolling drone, the gate | Playable draft, tested by a bot |
-| Time map between levels (eras on a line, Geeko blinking over the next); cheats for testing (pick any level, invulnerability) switched by `#define`s in `src/tuning.h` | Works |
+| Rooms (1990, 2000, 2010, 2020): run and jump with coyote time (5 frames) and jump buffer (6 frames), pause on Start, hack terminals (hold `B`), era foes and hazards, exit gate | Playable drafts, tested by bots (`tests/room.lua`, `tests/rooms.lua`) |
+| Time map between levels (eras on a line, Geeko blinking over the next); dev cheats for testing (pick any level, invulnerability) overridable in `src/tuning.h` (disabled in release builds) | Works |
 | MMC3 port (scanline IRQ split) | Done |
-| Rooms for the other eras | Playable drafts |
+| Title, credits and shared screens: Hack Week 26 look (green on teal; surfing Geeko on title, game over and TO BE CONTINUED), credits screen on SELECT | Works |
 | The boss, THE MAINFRAME: hack a terminal to open its eye, lick the eye with the tongue (9 hits), dodge its firewall (flame jets, a wall of flames) and a drone, which ramp up as it loses hit points | Playable draft, played through by a bot (`tests/boss.lua`); art and balance are a first sketch |
-| Story screens, the boss overload / WIN sequence | Not started |
+| Story screens, the boss overload / WIN sequence, per-era CHR banks | Not started |
+
+### Known limits
+
+* **Never played by hand:** tuning, physics, and enemy balance are automated guesses tested by emulator bots.
+* **Music unheard in game:** tests check which track plays where and that it sounds; nobody has listened to it in the game yet.
+* **PRG nearly full:** about 2.2 KB free in the fixed PRG region.
+* **No real hardware test:** only Mesen2 was checked: no second emulator and no physical NES yet.
 
 Open work is listed in [`plan.md`](plan.md) section 0.
 
@@ -36,33 +57,37 @@ Open work is listed in [`plan.md`](plan.md) section 0.
 | Run (room) | `D-Pad Left` / `Right` |
 | Hack a terminal (room) | hold `B` next to it |
 | Lick with the tongue (boss room) | tap `B` away from a terminal |
+| Pause (rooms) | `Start` |
 | Start / restart, skip the map | `Start` or `A` |
-| Cheat (build option `DEV_LEVEL_SELECT`, on by default): pick a level on the map | `Left` / `Right`, then `A` for its race or `Select` for its room |
+| View credits (title screen) | `Select` |
+| Cheat (dev ROM only, build option `DEV_LEVEL_SELECT`): pick a level on the map | `Left` / `Right`, then `A` for its race or `Select` for its room |
 
 ## Build
 
-`make` needs the llvm-mos compiler `mos-nes-mmc3-clang` on your `PATH` (or `make CC=<path>`) and Python 3 with Pillow; the container (`make podman`) has the SDK pinned by version and SHA256.
+`make` needs the llvm-mos compiler `mos-nes-mmc3-clang` on your `PATH` (or `make CC=<path>`) and Python 3 with Pillow; the container (`make podman` / `make release-podman`) has the SDK pinned by version and SHA256.
 
 ```bash
 # Container (podman or docker)
 podman build -t llvm-mos -f Containerfile .
-podman run --rm -v "$PWD":/src:Z llvm-mos make
+podman run --rm -v "$PWD":/src:Z llvm-mos make          # or 'make release'
+# Alternatively: make podman / make release-podman
 
 # Local llvm-mos SDK (its bin directory on PATH, or give the compiler)
 make CC=/path/to/llvm-mos/bin/mos-nes-mmc3-clang
+make release                                            # builds without dev cheats
 
 make clean   # removes the .nes and the generated assets/graphics.chr
 
 ./run.sh     # plays the ROM in the Nestopia flatpak
 ```
 
-The output is `hacktothefuture.nes` (73,744 bytes, iNES 2.0). It runs in any NES emulator (Mesen, FCEUX, Nestopia, RetroArch).
+The default output is `hacktothefuture.nes` (81,936 bytes, iNES 2.0). `make release` (or `make release-podman`) builds `hacktothefuture-release.nes` (81,936 bytes) without dev cheats (`DEV_LEVEL_SELECT=0`, `DEV_INVULNERABLE=0`). Both run in any NES emulator (Mesen, FCEUX, Nestopia, RetroArch).
 
-`make test` runs headless tests in [Mesen2](https://www.mesen.ca/): the race, clock, score and game over, and a bot that plays room 1. It needs a built ROM and the Mesen path; see [`AGENTS.md`](AGENTS.md).
+`make test` runs headless tests in [Mesen2](https://www.mesen.ca/): the race, clock, score, rooms, map, sprites, cheats, music, and boss. `make test-release` tests the release build (`tests/release.lua`). Both need a built ROM and the Mesen path; see [`AGENTS.md`](AGENTS.md).
 
 ## Technical specs
 
-* **Hardware target:** NES, MMC3 (mapper 4): 64 KB PRG-ROM image + 8 KB CHR-ROM so far (more CHR banks for the eras are planned).
+* **Hardware target:** NES, MMC3 (mapper 4): 64 KB PRG-ROM image + 16 KB CHR-ROM (more CHR banks for the eras are planned).
 * **Code:** C via [llvm-mos](https://github.com/llvm-mos/llvm-mos-sdk) with `neslib` and `nesdoug`.
 * **Art:** Geeko is a PNG sheet (`assets/geeko.png`, read by `tools/pngart.py`); the other tiles are ASCII art in `tools/build_chr.py` and `assets/street.txt` (the race background). They generate `assets/graphics.chr`.
 * **Video:** MMC3 scanline IRQ split (fixed HUD, scrolling playfield); a city street in the race, black rooms.

@@ -24,3 +24,5 @@ music-candidates/**/*.mp3
 music-candidates/**/*.ogg
 music-candidates/**/*.wav
 music-candidates/**/*.flac
+
+!docs/screenshots/*.png
