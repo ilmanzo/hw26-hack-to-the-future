@@ -1,7 +1,8 @@
 # Hack to the Future: Geeko McFly
 
 *openSUSE Hack Week 26 (Nov 30 - Dec 4, 2026)*  
-*"Where We're Going, We Don't Need Roads"*
+*"Where We're Going, We Don't Need Roads"*  
+🎮 **Play in Browser:** [https://ilmanzo.github.io/hw26-hack-to-the-future/](https://ilmanzo.github.io/hw26-hack-to-the-future/)
 
 An NES game starring **Geeko**, the openSUSE chameleon, on an anti-gravity hoverboard. Race down a city street from 54 to **88 MPH**: change lanes, hold Right to speed up, jump hopping bugs and traffic cones, duck under bobbing cyber drones.
 
@@ -89,10 +90,10 @@ The default output is `hacktothefuture.nes` (81,936 bytes, iNES 2.0). `make rele
 
 ## Play in Browser
 
-The game can be played directly in any modern web browser via WebAssembly (Nostalgist / FCEUmm core) with gamepad, keyboard, and touch controls:
+Play the game directly in any modern web browser via WebAssembly (Nostalgist / FCEUmm core) with gamepad, keyboard, and touch controls:
 
+* **Live site:** **[https://ilmanzo.github.io/hw26-hack-to-the-future/](https://ilmanzo.github.io/hw26-hack-to-the-future/)**
 * **Local play:** run `make web` and open `http://localhost:8000/docs/`.
-* **Online hosting (GitHub Pages):** point Pages to the `/docs` folder. Place `hacktothefuture.nes` in `docs/` or pass a custom ROM URL with `?rom=<url>`.
 * **Drag and drop:** dropping any `.nes` file directly into the browser page runs it immediately.
 
 ## Technical specs
