@@ -78,3 +78,7 @@ Geeko blinks his eye and flicks his tail.
 2026-12-01 - Text screens in colour: each line picks a sub-palette (green prose, white values, yellow headings, orange warnings), the title/game over use the picture palette, the map got yellow accents and the credits blank lines so a heading owns its rows; the game over screen ignores the pad for 3 s (`GAMEOVER_LOCK_FRAMES`) and restarts only on Start.
 
 2026-12-01 - Game over after a race or a room kept racing/room sprites on screen: `game_over_begin()` now sets `scene = SCENE_BLANK` (the loop redrew them every frame); `tests/smoke.lua` checks no sprite is shown.
+
+2026-12-01 - Moved from MMC3 to UNROM 512 (mapper 30, hardware constraints): fixed PRG 24 -> 16 KB, so room.c / room_geeko.c / boss.c (bank 2), screens.c / map.c and the street (bank 1), the music (bank 0) and the CHR data (bank 3) are banked whole with `#pragma clang section` (`src/banks.h`); CHR-RAM bank 0 = game, 1 = title (a register write instead of 2 MMC3 writes); the HUD split is a sprite 0 hit on the rule's line 31 instead of the IRQ at 23; a shim gives FamiTone2 the `__get/__set_prg_bank` the SDK's UNROM 512 lacks; llvm-mos SDK v23.3.0 -> v23.4.0 (Containerfile and deploy.yml). Fixed PRG 14.5 of 16 KB.
+
+2026-12-01 - Repacked into 64 KB (audio 0, CHR 1, screens + map + rooms + boss 2), string literals of bank files moved into their bank (`TEXT_LIT()`, fixed PRG 14.5 -> 13.6 KB); the SDK pin is only in the Containerfile (deploy.yml reads it); `tests/map.lua` follows `MAP_SKIP_FRAMES`.

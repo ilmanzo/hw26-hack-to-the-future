@@ -1,3 +1,5 @@
+#pragma clang section text=".prg_rom_2.text" rodata=".prg_rom_2.rodata"   // BANK_ROOM, see banks.h
+
 #include <neslib.h>
 #include <nesdoug.h>
 

@@ -1,0 +1,48 @@
+name: Build NES ROM
+
+on:
+  push:
+    branches: [ "**" ]
+  pull_request:
+    branches: [ "**" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install Pillow
+
+      - name: Run asset validation and room reachability checks
+        run: |
+          python3 tools/pngart.py --selftest
+          python3 tools/title_art.py --selftest
+          python3 tools/check_rooms.py
+
+      - name: Build llvm-mos container image
+        run: |
+          docker build -t llvm-mos -f Containerfile .
+
+      - name: Build ROMs (dev and release)
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/src llvm-mos make clean
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/src llvm-mos make
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/src llvm-mos make release
+
+      - name: Upload ROM artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nes-roms
+          path: |
+            hacktothefuture.nes
+            hacktothefuture-release.nes

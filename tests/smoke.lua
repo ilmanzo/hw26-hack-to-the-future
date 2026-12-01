@@ -15,7 +15,7 @@ local PPUSCROLL = 0x2005
 local SCREEN_LINES = 240              -- the first line below the picture; a sprite with y >= this is off screen
 local OAM_ENTRY = 4     -- sprites in OAM, bytes per sprite, offset of its x
 local FIXED = 256                     -- positions are 8.8 fixed point
-local SPLIT_LINE = 23                 -- the HUD occupies scanlines 8..23 (tile rows 1-2); the scroll split lands on 23
+local SPLIT_LINE = 31                 -- the HUD occupies scanlines 8..23 (tile rows 1-2), its rule 31; the scroll split lands on 31 (sprite 0 hit)
 
 -- Sprite tiles (OAM) and background colours.
 local BUG_TILE, SHADOW_TILE = 0x10, 0x22     -- Geeko's top-left, a bug's, the jump shadow

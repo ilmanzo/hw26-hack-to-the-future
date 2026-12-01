@@ -1,6 +1,10 @@
+#pragma clang section text=".prg_rom_2.text" rodata=".prg_rom_2.rodata"   // BANK_ROOM, see banks.h
+
 #include <neslib.h>
 #include <nesdoug.h>
+#include <mapper.h>
 
+#include "banks.h"
 #include "game.h"
 #include "boss.h"
 #include "gfx.h"
@@ -175,7 +179,7 @@ static unsigned char land_row(unsigned char col, unsigned char row) {
 static unsigned char term_row(unsigned char i) { return room->terms[i * 2]; }       // the tile row of the surface it stands on
 static unsigned char term_col(unsigned char i) { return room->terms[i * 2 + 1]; }   // its left tile column
 
-void room_load(unsigned char id) {
+static void load(unsigned char id) {
     unsigned char i, x, y;
 
     room = &room_defs[id];                    // era 4 is the boss
@@ -361,7 +365,7 @@ static void foe_background(unsigned char i, unsigned char on) {
     }
 }
 
-void room_update(unsigned char pad, unsigned char pad_new) {
+static void update(unsigned char pad, unsigned char pad_new) {
     unsigned char i, cx, foot, in_zone, at_terminal = 0;
     struct Box hb, fb;
 
@@ -434,7 +438,7 @@ void room_update(unsigned char pad, unsigned char pad_new) {
     }
 }
 
-void room_draw_foes(void) {
+static void draw_foes(void) {
     unsigned char i, t;
 
     for (i = 0; i < room->n_foes; ++i) {
@@ -454,10 +458,37 @@ void room_draw_foes(void) {
     }
 }
 
-unsigned char room_hacking(void) { return hacking; }
-unsigned char room_hacked(void)  { return n_hacked; }
-unsigned char room_total(void)   { return room->n_terms; }
-unsigned char room_bar(void)     { return boss ? boss_hp() : n_hacked; }
-unsigned char room_bar_max(void) { return boss ? BOSS_HP : room->n_terms; }
-unsigned char room_done(void)    { return finished; }
-unsigned char room_clean(void)   { return !hit_taken; }
+struct RoomStatus room_status;
+
+static void status_refresh(void) {
+    room_status.hacking = hacking;
+    room_status.hacked = n_hacked;
+    room_status.total = room->n_terms;
+    room_status.bar = boss ? boss_hp() : n_hacked;
+    room_status.bar_max = boss ? BOSS_HP : room->n_terms;
+    room_status.done = finished;
+    room_status.clean = !hit_taken;
+}
+
+BANK_FN void room_load_b(unsigned char id) {
+    load(id);
+    status_refresh();
+}
+
+BANK_FN void room_frame_b(unsigned char pad, unsigned char pad_new) {
+    room_geeko_update(pad, pad_new, hacking);
+    update(pad, pad_new);
+    status_refresh();
+}
+
+BANK_FN void room_draw_b(unsigned char hack) {
+    boss_draw(hack);          // the tongue: nothing outside the boss room
+    draw_foes();
+    room_geeko_draw(hack);
+}
+
+#pragma clang section text="" rodata=""
+
+void room_load(unsigned char id) { IN_BANK(BANK_ROOM, room_load_b(id)); }
+void room_frame(unsigned char pad, unsigned char pad_new) { IN_BANK(BANK_ROOM, room_frame_b(pad, pad_new)); }
+void room_draw(unsigned char hack) { IN_BANK(BANK_ROOM, room_draw_b(hack)); }

@@ -1,8 +1,8 @@
 # llvm-mos SDK on PATH (the container has it); another compiler: make CC=<path>
-CC = mos-nes-mmc3-clang
+CC = mos-nes-unrom-512-clang
 PYTHON = python3
 
-# -Oz: with -O2/-O3 the code overflows the 24 KB fixed PRG region; -Oz optimizes for code size.
+# -Oz: optimizes for code size to fit within the 16 KB fixed PRG region ($C000-$FFFF).
 # -flto enables full Link-Time Optimization, static stack analysis, and whole-program zero-page allocation.
 # -ffunction-sections/-fdata-sections combined with --gc-sections strips unreferenced library code and tables.
 CFLAGS = -Oz -flto -ffunction-sections -fdata-sections -Isrc -Iassets
@@ -46,14 +46,14 @@ $(TITLE_H): $(TITLE_CHR)
 $(TARGET): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H) $(AUDIO)
 	@command -v $(CC) >/dev/null || { echo "$(CC) not found: install llvm-mos (PATH or CC=<path>), or use 'make podman'"; exit 1; }
 	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDFLAGS)
-	@echo "[SUCCESS] Built $(TARGET) for NES MMC3"
+	@echo "[SUCCESS] Built $(TARGET) for NES UNROM 512 (Mapper 30)"
 
 release: $(TARGET_RELEASE)
 
 $(TARGET_RELEASE): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H) $(AUDIO)
 	@command -v $(CC) >/dev/null || { echo "$(CC) not found: install llvm-mos (PATH or CC=<path>), or use 'make release-podman'"; exit 1; }
 	$(CC) $(RELEASE_CFLAGS) $(SRCS) -o $(TARGET_RELEASE) $(LDFLAGS)
-	@echo "[SUCCESS] Built $(TARGET_RELEASE) for NES MMC3"
+	@echo "[SUCCESS] Built $(TARGET_RELEASE) for NES UNROM 512 (Mapper 30)"
 
 # No local llvm-mos SDK: build inside the Containerfile image.
 podman:

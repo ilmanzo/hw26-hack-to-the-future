@@ -1,4 +1,4 @@
-- [NES project facts and decisions](project_nes-game-state.md) — repo facts, user decisions (race+hack, no death, 8-min clock, hit costs, MMC3, 16x16 Geeko, free art, lanes); status is in plan.md section 0
+- [NES project facts and decisions](project_nes-game-state.md) — repo facts, user decisions (race+hack, no death, 8-min clock, hit costs, UNROM 512 (was MMC3), 16x16 Geeko, free art, lanes); status is in plan.md section 0
 - [Sibling projects](reference_nes-sibling-projects.md) — where the NES reference projects live, what each is for, licences
 - [Docs split](feedback_keep-docs-in-sync.md) — status only in plan.md, history in DIARY.md, AGENTS.md bare minimum, no handoff files; "save plan and memory"
 - [Art and image prompts](feedback_art-and-image-prompts.md) — Geeko head-first design, exact-text prompts, renamed AI agents

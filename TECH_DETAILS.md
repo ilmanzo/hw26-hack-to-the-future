@@ -68,43 +68,39 @@ The game runs on a central state machine in `src/main.c`. Everything flows throu
 
 ---
 
-## 2. NES Hardware & MMC3 Architecture
+## 2. NES Hardware & UNROM 512 Architecture
 
-The Nintendo Entertainment System uses an 8-bit Ricoh 2A03 CPU (MOS 6502 core with audio registers) running at ~1.79 MHz and a Picture Processing Unit (PPU) running at ~5.37 MHz. The game utilizes the **MMC3** (Memory Management Controller 3, iNES Mapper 4) cartridge board.
+The Nintendo Entertainment System uses an 8-bit Ricoh 2A03 CPU (MOS 6502 core with audio registers) running at ~1.79 MHz and a Picture Processing Unit (PPU) running at ~5.37 MHz. The game uses the **UNROM 512** cartridge board (iNES mapper 30): 16 KB PRG banks, 8 KB CHR-RAM banks, no scanline counter, vertical mirroring.
 
-### A. Split-Screen HUD with Scanline IRQs
+### A. Split-Screen HUD with a Sprite 0 Hit
 
-On standard NES hardware, changing horizontal or vertical scrolling shifts the entire screen at once. To keep the top HUD status bar stationary while the race road scrolls underneath, the engine uses the MMC3's hardware scanline counter:
+On standard NES hardware, changing horizontal or vertical scrolling shifts the entire screen at once. To keep the top HUD status bar stationary while the race road scrolls underneath, the engine waits for a sprite 0 hit:
 
 ```
 +----------------------------------------------------------------+
-| Scanlines 0 - 22: Stationary HUD (Nametable A)                 |
+| Scanlines 0 - 31: Stationary HUD (Nametable A)                 |
 |   TIME 07:42   YEAR 1990   X1                                  |
 |   SPD:54MPH    SCR:00240   HI:01200                            |
-+================================================================+ <-- MMC3 IRQ fires at line 23
-| Scanlines 23 - 239: Scrolling Playfield (Nametables A & B)     |
+|   (line 31: the rule, a solid line; sprite 0 hits it)          |
++================================================================+ <-- split: scroll written on line 31
+| Scanlines 32 - 239: Scrolling Playfield (Nametables A & B)     |
 |                                                                |
 |    [Geeko] ---->                                               |
 |            ================ Road / Platforms ================= |
 +----------------------------------------------------------------+
 ```
 
-1. At the beginning of each frame, `hud_scroll()` configures the PPU scroll registers for the stationary HUD at `(0, 0)` and arms the MMC3 IRQ counter for 22 scanlines (`HUD_IRQ_COUNT = 22`).
-2. The PPU decrements the MMC3 counter on every scanline that renders background and sprite tiles.
-3. When the counter hits zero on scanline 23, the MMC3 raises a hardware interrupt (`IRQ`).
-4. The IRQ handler quickly updates the PPU scroll registers (`$2000` and `$2005`) to apply the active road scroll position (plus any active screen-shake offset). Everything below scanline 23 now scrolls horizontally without locking up CPU time in a cycle-counting loop.
+1. `render_all_sprites()` puts sprite 0 first in the OAM (`hud_split_sprite()`): tile `0x42`, a solid top row, behind the background, at x 8 on line 31.
+2. `hud_scroll()`, called right after `ppu_wait_nmi()`, sets the HUD's scroll (the NMI applies it to the frame) and calls neslib's `split()`, which busy-waits for the hit.
+3. The hit happens at the rule (nametable row 3's bottom pixel row, solid and the same all along), and `split()` writes `$2005` / `$2000` a few dots later: the street scrolls from line 32, and the rest of line 31 looks the same either way.
+4. The wait costs about 31 scanlines of CPU time per race frame; the rest of the frame runs after it. Outside the race nothing is waited for. Without sprite 0 in the OAM the wait never ends.
 
 ### B. Bank Switching (PRG and CHR)
 
-* **PRG-ROM (Program Code & Data):**
-  The NES 6502 CPU only has a 16-bit address space (64 KB total), with memory from `$8000` to `$FFFF` (32 KB) allocated to cartridge ROM.
-  - `$C000-$FFFF` (24 KB) is mapped to the fixed bank (`prg_rom_fixed`), holding the core engine, physics, and global state.
-  - `$8000-$9FFF` (8 KB switchable bank) dynamically maps auxiliary data, including cold screens (`screens.c`), the race street layout, and individual FamiTone2 music tracks.
-* **CHR-ROM (Graphics Patterns):**
-  The PPU can address 8 KB of pattern tables (`$0000-$1FFF`). MMC3 divides this into switchable 1 KB and 2 KB banks. With `CHR_A12_INVERT` active:
-  - Pattern Table 0 (`$0000-$0FFF`) holds four 1 KB background banks (fonts, common tiles, and era-specific scenery).
-  - Pattern Table 1 (`$1000-$1FFF`) holds two 2 KB sprite banks (Geeko, foes, hazards, and VFX).
-  - The title screen swaps in CHR units 8 and 9 to stream the full-screen title illustration (`assets/title_geeko.png`).
+* **PRG-ROM (Program Code & Data):** 64 KB in 16 KB banks (`src/banks.h`).
+  - `$C000-$FFFF` (16 KB) is the fixed bank (`prg_rom_fixed`): the engine, the race, the HUD, the sfx data and the DPCM samples (the APU reads them only from `$C000` up).
+  - `$8000-$BFFF` is one of three switchable banks: 0 the six music tracks, 1 the CHR data, 2 the cold screens, the time map, the street and title pictures, the rooms, Geeko in a room and the boss. A bank file starts with `#pragma clang section text=... rodata=...` and ends its banked code with the same pragma reset; below that its entry points switch with `IN_BANK()` and switch back, so a call may come from any bank. The NMI's music engine saves and restores the bank itself (the shim in `sfx.c` gives FamiTone2 the two functions the SDK's UNROM 512 mapper lacks).
+* **CHR-RAM (Graphics Patterns):** 32 KB, four 8 KB banks, the PPU sees one. `chr_load()` copies the tiles from bank 1 at boot: CHR bank 0 is `graphics.chr`, bank 1 the font and the like with the title picture (`assets/title.chr`) over background tiles `0x80-0xFF`. `set_chr_bank()` is one register write: the title switches to bank 1, `gfx_screen_off()` back to bank 0. Banks 2 and 3 are free for the era tilesets (their source data needs ROM: the image is 64 KB, so more eras mean a bigger image).
 
 ### C. VRAM Queueing
 
@@ -124,8 +120,8 @@ Every iteration of the core loop in `main.c` executes the following sequence:
                    (Waits for VBlank to start frame)
                                   |
                                   v
-                      [ Screen Shake & HUD IRQ ]
-                   (Arms MMC3 IRQ on scanline 22/23)
+                      [ Screen Shake & HUD split ]
+                   (Waits for sprite 0, race only)
                                   |
                                   v
                         [ Poll Controller ]
@@ -149,7 +145,7 @@ Every iteration of the core loop in `main.c` executes the following sequence:
 ```
 
 1. **`ppu_wait_nmi()`**: Blocks until the PPU signals Vertical Blank. Pending VRAM buffer changes are transferred to VRAM during the NMI interrupt.
-2. **`render_shake_update()` / `hud_scroll()`**: Updates camera shake offsets and sets up the PPU scroll registers and MMC3 IRQ split.
+2. **`render_shake_update()` / `hud_scroll()`**: Updates camera shake offsets and sets up the PPU scroll registers and the sprite 0 split.
 3. **`pad_poll()` & `get_pad_new()`**: Reads Controller 1 inputs, calculating both held buttons and newly pressed edges (`pad_new`).
 4. **State Dispatch**: Invokes the logic for the current game state. Physics are stepped, collisions are tested, and tile updates are written to the VRAM buffer.
 5. **Sprite Rendering (`render.c`)**: Clears the OAM memory buffer and repopulates it with active entities. Sprites are sorted and prioritized to prevent exceeding the NES hardware limit of 8 sprites per horizontal scanline.
@@ -204,7 +200,7 @@ The 2020 era concludes with a multi-phase boss fight against The Mainframe:
 ### E. Audio Engine (`sfx.c`)
 
 Audio playback is powered by **FamiTone2**:
-* Music tracks are exported from FamiTracker/FamiStudio and stored in separate 8 KB PRG banks.
+* Music tracks are exported from FamiTracker/FamiStudio and stored together in PRG bank 0 (12 of 16 KB).
 * Sound effects use 4 dedicated APU channel slots (`SLOT_PULSE1`, `SLOT_PULSE2`, `SLOT_TRIANGLE`, `SLOT_NOISE`), preventing overlapping sounds from stepping on channel frequency registers.
 
 ---
@@ -247,7 +243,7 @@ The project features a fully automated, headless test suite executed inside the 
 
 #### 1. Dynamic Symbol Resolution via `.mlb`
 Hardcoding RAM memory addresses in test scripts creates fragile tests that break whenever variables move.
-* When `mos-nes-mmc3-clang` links the ROM, it produces a Mesen Label file (`hacktothefuture.mlb`).
+* When `mos-nes-unrom-512-clang` links the ROM, it produces a Mesen Label file (`hacktothefuture.mlb`).
 * `tests/lib.lua` parses this label file on startup:
   ```lua
   for line in mlb:lines() do
@@ -322,7 +318,7 @@ The test harness directly inspects internal NES hardware state without needing s
 │   ├── obstacles.c       # Street race obstacle spawning and behavior
 │   ├── room.c            # Platformer room logic, terminals, and foes
 │   ├── boss.c            # The Mainframe boss arena and tongue attack
-│   ├── hud.c             # MMC3 scanline IRQ and HUD status bar
+│   ├── hud.c             # HUD status bar and the sprite 0 scroll split
 │   ├── render.c          # OAM sprite compositing and screen shake
 │   ├── progress.c        # Score, speed, clock, and multiplier tracking
 │   ├── sfx.c             # FamiTone2 sound and music drivers
@@ -342,7 +338,7 @@ The test harness directly inspects internal NES hardware state without needing s
 │   ├── build_rooms.py    # Compiles rooms.txt into C headers
 │   ├── check_rooms.py    # Mathematical jump reachability validator
 │   ├── pngart.py         # Validates PNG palette constraints
-│   └── title_art.py      # Compiles title image into CHR banks
+│   └── title_art.py      # Compiles title image into CHR tiles for CHR-RAM bank 1
 ├── Containerfile         # Podman/Docker image with pinned llvm-mos SDK
 └── Makefile              # Build targets and test orchestration
 ```
@@ -351,9 +347,9 @@ The test harness directly inspects internal NES hardware state without needing s
 
 ## 7. Key Compiler & Toolchain Flags
 
-The project builds using `mos-nes-mmc3-clang` (Clang targeting the 6502 architecture):
+The project builds using `mos-nes-unrom-512-clang` (Clang targeting the 6502 architecture):
 
-* `-Oz`: Optimizes aggressively for binary size. (On the 6502, smaller instruction footprints avoid memory exhaustion in the fixed 24 KB PRG bank while reducing CPU cycle fetch overhead).
+* `-Oz`: Optimizes aggressively for binary size. (On the 6502, smaller instruction footprints avoid memory exhaustion in the fixed 16 KB PRG bank while reducing CPU cycle fetch overhead).
 * `-flto`: Enables whole-program Link-Time Optimization, allowing static stack frame overlaying and cross-module zero-page variable allocation.
 * `-ffunction-sections -fdata-sections` / `-Wl,--gc-sections`: Emits functions and global tables into distinct ELF sections and strips unreferenced library code.
 * `-Wl,--print-memory-usage`: Displays exact memory utilization across internal RAM, Zero Page, and PRG/CHR ROM banks at link time.

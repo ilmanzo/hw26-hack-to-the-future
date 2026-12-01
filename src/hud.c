@@ -1,6 +1,5 @@
 #include <neslib.h>
 #include <nesdoug.h>
-#include <mapper.h>
 
 #include "game.h"
 #include "gfx.h"
@@ -8,8 +7,15 @@
 #include "progress.h"
 
 #define YEAR_DIGITS        4
-#define HUD_IRQ_COUNT      22     // MMC3 scanline count: the handler's writes land on scanline 23
 #define HUD_ROW2_LEN       29
+
+// Sprite 0 sits on the rule's line (nametable row 3's bottom pixel row, 31): the hit is there and split() writes
+// the scroll a few dots later, so the street (row 4 on) scrolls from line 32. The rule is the same all along, so
+// the few dots of line 31 after the write look the same. x only has to be left of dot ~200.
+#define SPLIT_SPRITE_X     8
+#define SPLIT_SPRITE_Y     30     // a sprite is drawn from the line below its y
+#define TILE_SPLIT         0x42
+#define OAM_BEHIND_BG      0x20
 
 // What the screen shows now, so hud_update() only writes changes (0xff: unknown, write it).
 static unsigned int last_secs, last_score, last_hi;
@@ -132,31 +138,15 @@ void hud_update(unsigned char in_room, unsigned char hacked, unsigned char total
     }
 }
 
-// The IRQ array (nesdoug MMC3): a scanline count (one less than the lines to wait), then commands:
-// 0xf0 = $2000 write (the nametable bit), 0xf5 = $2005 write (the X scroll), 0xff = the end. The
-// handler's two writes land on scanline 23, before the PPU copies the scroll at dot 257, so the new
-// scroll applies from scanline 24. (A count of 23 landed on line 24; tests/smoke.lua asserts 23.)
-static char irq_array[6];
-
-void hud_irq_init(void) {
-    irq_array[0] = 0xff;
-    set_irq_ptr(irq_array);
+// The split needs a sprite 0 hit: this sprite is drawn behind the background (so it never shows) on the rule's
+// line, where the background is solid all along. Its tile has a solid top row (tools/build_chr.py).
+void hud_split_sprite(void) {
+    oam_spr(SPLIT_SPRITE_X, SPLIT_SPRITE_Y, TILE_SPLIT, OAM_BEHIND_BG);
 }
 
 void hud_scroll(unsigned char scrolling, unsigned char shake_x, unsigned char shake_y) {
-    unsigned int x = (scrolling ? scroll_x : 0) + shake_x;
-
-    set_scroll_x(shake_x);
-    set_scroll_y(shake_y);         // the Y scroll is not touched by the IRQ: the whole screen, HUD too, shifts up by shake_y
-    while (!is_irq_done()) {}      // the IRQ has consumed last frame's array: safe to rewrite
-    // Always armed: with the list empty (0xff first) the IRQ kept applying the last race scroll below the HUD
-    // (the game over screen after a race was drawn shifted), so a screen that does not scroll sets x = shake_x.
-    irq_array[0] = HUD_IRQ_COUNT;
-    irq_array[1] = 0xf0;
-    irq_array[2] = PPU_CTRL_BASE | ((x >> 8) & 1);
-    irq_array[3] = 0xf5;
-    irq_array[4] = x & 0xff;
-    irq_array[5] = 0xff;
+    scroll(shake_x, shake_y);                       // the HUD: the NMI sets it at the start of the next frame
+    if (scrolling) split(scroll_x + shake_x);       // waits for sprite 0, then scrolls the rest of the screen
 }
 
 void hud_year_show(unsigned int year) {

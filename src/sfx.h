@@ -7,7 +7,7 @@
 
 void sfx_init(void);   // load the music and effect data; call once at boot
 
-// The music tracks (one per bank, see assets/audio.s).
+// The music tracks (assets/audio.s).
 #define MUSIC_INTRO   0   // title, map, briefings, result card
 #define MUSIC_ROOM    1   // hacking rooms, the 1st and 3rd era
 #define MUSIC_STREET  2   // the race

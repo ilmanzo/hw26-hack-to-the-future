@@ -449,6 +449,8 @@ def make_spr_table():
         "        "
     ])
     # --- ROOM FOES (16x16 = 4 tiles each; first drafts from concept-art/candidates, metasprites in src/sprites.h) ---
+    # 0x42 sprite 0 of the race (src/hud.c): a solid top row, to hit the HUD rule's line
+    tiles[0x42] = encode_tile(["********"] + [" " * 8] * 7)
     # 0x40 tongue (src/boss.c, palette 3: 1 red, 2 orange): the middle of it, and its tip, drawn pointing right
     tiles[0x40] = encode_tile(["        ", "        ", "22222222", "11111111", "11111111", "22222222", "        ", "        "])
     tiles[0x41] = encode_tile(["        ", "        ", "22222   ", "111112  ", "111112  ", "22222   ", "        ", "        "])

@@ -106,12 +106,12 @@
 
 // The time map shown before each level: it stays this many frames, and A or Start skips it after
 // MAP_SKIP_FRAMES.
-#define MAP_FRAMES           180
-#define MAP_SKIP_FRAMES      20
+#define MAP_FRAMES           360
+#define MAP_SKIP_FRAMES      120
 
 // A briefing ignores A and Start for this many frames, so a player who mashes A through the map still
 // sees it (it never times out).
-#define BRIEF_SKIP_FRAMES    60
+#define BRIEF_SKIP_FRAMES    90
 
 // The game over / TO BE CONTINUED screen ignores the pad for this long, so the player can read it, and
 // then starts a new game only on Start (main.c: state_gameover).

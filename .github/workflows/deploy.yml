@@ -35,18 +35,27 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y make python3 python3-pil
 
+      - name: Read the llvm-mos SDK pin
+        id: sdk
+        # The Containerfile is the only place the SDK version and checksum are written.
+        run: |
+          echo "version=$(sed -n 's/^ARG LLVM_MOS_VERSION=//p' Containerfile)" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sed -n 's/^ARG LLVM_MOS_SHA256=//p' Containerfile)" >> "$GITHUB_OUTPUT"
+
       - name: Cache llvm-mos SDK
         id: cache-llvm-mos
         uses: actions/cache@v4
         with:
           path: /opt/llvm-mos
-          key: llvm-mos-v23.3.0
+          key: llvm-mos-${{ steps.sdk.outputs.sha256 }}
 
       - name: Install llvm-mos SDK
         if: steps.cache-llvm-mos.outputs.cache-hit != 'true'
+        env:
+          LLVM_MOS_VERSION: ${{ steps.sdk.outputs.version }}
+          LLVM_MOS_SHA256: ${{ steps.sdk.outputs.sha256 }}
         run: |
-          LLVM_MOS_VERSION=v23.3.0
-          LLVM_MOS_SHA256=9f694497bc93a7c876d8c62325c7d74e7860346d80fbcd0555e19ba6856658c8
+          test -n "$LLVM_MOS_VERSION" && test -n "$LLVM_MOS_SHA256"
           curl -fsSL -o /tmp/llvm-mos.tar.xz \
             https://github.com/llvm-mos/llvm-mos-sdk/releases/download/${LLVM_MOS_VERSION}/llvm-mos-linux.tar.xz
           echo "${LLVM_MOS_SHA256}  /tmp/llvm-mos.tar.xz" | sha256sum -c -

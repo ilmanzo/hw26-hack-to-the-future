@@ -1,6 +1,10 @@
+#pragma clang section text=".prg_rom_2.text" rodata=".prg_rom_2.rodata"   // BANK_SCREENS, see banks.h
+
 #include <neslib.h>
 #include <nesdoug.h>
+#include <mapper.h>
 
+#include "banks.h"
 #include "gfx.h"
 #include "hud.h"
 #include "map.h"
@@ -32,7 +36,7 @@ static unsigned char node_tile(unsigned char i, unsigned char epoch) {
     return i == NODES - 1 ? TILE_NODE_BOSS : i < epoch ? TILE_NODE_DONE : TILE_NODE_WAIT;
 }
 
-void map_show(unsigned char epoch) {
+BANK_FN void map_show_b(unsigned char epoch) {
     unsigned char i;
 
     gfx_screen_off();
@@ -72,7 +76,7 @@ void map_show(unsigned char epoch) {
     ppu_on_all();
 }
 
-void map_select(unsigned char epoch) {
+BANK_FN void map_select_b(unsigned char epoch) {
     unsigned char i, t;
 
     for (i = 0; i < NODES; ++i) {
@@ -83,7 +87,13 @@ void map_select(unsigned char epoch) {
     shown = epoch;
 }
 
-void map_draw_geeko(unsigned char epoch, unsigned char timer) {
+BANK_FN void map_draw_geeko_b(unsigned char epoch, unsigned char timer) {
     if ((timer >> 3) & 1) return;        // blink: 8 frames on, 8 off
     oam_meta_spr(node_col[epoch] * 8, NODE_ROW * 8 - 20, GeekoRide);
 }
+
+#pragma clang section text="" rodata=""
+
+void map_show(unsigned char epoch) { IN_BANK(BANK_SCREENS, map_show_b(epoch)); }
+void map_select(unsigned char epoch) { IN_BANK(BANK_SCREENS, map_select_b(epoch)); }
+void map_draw_geeko(unsigned char epoch, unsigned char timer) { IN_BANK(BANK_SCREENS, map_draw_geeko_b(epoch, timer)); }

@@ -1,7 +1,8 @@
 #ifndef SCREENS_H
 #define SCREENS_H
 
-// Full-screen layouts: the scrolling background and the title / game-over text.
+// Full-screen layouts: the scrolling background and the title / game-over text. Code and data are in
+// BANK_SCREENS (banks.h); these functions switch to it.
 
 // Draw sky, mountains, road and bedrock into the nametable at base_addr (NTADR_A / NTADR_B).
 // Rows 0-2 are left alone for the HUD. Rendering must be off.

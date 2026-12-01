@@ -1,8 +1,11 @@
+#pragma clang section text=".prg_rom_2.text" rodata=".prg_rom_2.rodata"   // BANK_SCREENS, see banks.h
+
 #include <string.h>
 #include <neslib.h>
 #include <nesdoug.h>
 #include <mapper.h>
 
+#include "banks.h"
 #include "game.h"
 #include "gfx.h"
 #include "hud.h"
@@ -21,7 +24,6 @@
 #define TERMINALS_CHARS    3      // "N/M"
 #define TITLE_ART_COL      20     // the picture's top-left tile (even: the attribute grid)
 #define TITLE_ART_ROW      2
-#define TITLE_CHR_BANK     8      // 1 KB CHR units 8-9: assets/title.chr, after the 8 KB of graphics.chr
 
 // The title and game over picture's palette (assets/title.h): sub-palette 0 draws the font white, 1 orange,
 // 2 green, 3 white.
@@ -35,46 +37,29 @@
 #define INK_HEAD           "\3"
 #define INK_ALERT          "\4"
 
-// The cold screens (everything but background_draw) are code in bank 4, next to the boss music (assets/audio.s),
-// to keep the fixed region free: the public functions at the end switch to it and back. The NMI's music engine
-// restores whatever bank it found, so it may interrupt. Banked code must not switch the $8000 bank itself and
-// leave it switched: background_draw puts the bank back.
-#define SCREENS_BANK       4
-#define BANKED             __attribute__((noinline, section(".prg_rom_4.text")))
-#define IN_SCREENS_BANK(call) do { \
-        unsigned char old_bank = get_prg_8000(); \
-        set_prg_8000(SCREENS_BANK); \
-        call; \
-        set_prg_8000(old_bank); \
-    } while (0)
-
 #define STR_(x)            #x
 #define STR(x)             STR_(x)   // a tuning.h number as text, so the briefing cannot drift from it
 
 // The race street (assets/street.txt, two screens wide: one nametable each): rows 0..3 are the HUD and
 // blank, the street fills rows 4..29. `base_addr` is NTADR_A(0, 0) or NTADR_B(0, 0).
-void background_draw(unsigned int base_addr) {
+BANK_FN void background_draw_b(unsigned int base_addr) {
     unsigned char nt = (base_addr >> 10) & 1;
-    unsigned char old_bank = get_prg_8000();
 
     vram_adr(base_addr);
     vram_fill(TILE_EMPTY, 3 * 32);
-    vram_fill(TILE_HUD_RULE, 32);        // row 3: the rule under the HUD (scrolls with the street: it is the same tile all along)
-    set_prg_8000(STREET_BANK);           // the street tables are not in the fixed region
+    vram_fill(TILE_HUD_RULE, 32);        // row 3: the rule under the HUD (the street scrolls from the line below it)
     vram_write(street_nt[nt], sizeof street_nt[nt]);
     vram_adr(base_addr + 0x3c0);
     vram_write(street_attr[nt], sizeof street_attr[nt]);
-    set_prg_8000(old_bank);
 }
 
-// The surfing Geeko of the Hack Week 26 banner (assets/title_geeko.png, tools/title_art.py) top right:
-// his tiles are 0x80-0xFF of two CHR banks of their own, switched in here; gfx_screen_off() puts the
-// game's back before the next screen. Used on the title screen and the game over / continue screen.
-static BANKED void title_art_draw_b(unsigned char row) {
+// The surfing Geeko of the Hack Week 26 banner (assets/title_geeko.png, tools/title_art.py) top right: his
+// tiles are 0x80-0xFF of a CHR-RAM bank of their own, switched in here; gfx_screen_off() puts the game's
+// back before the next screen. Used on the title screen and the game over / continue screen.
+static void title_art_draw_b(unsigned char row) {
     unsigned char r, c;
 
-    set_chr_bank(GFX_CHR_REG_BG_HI, TITLE_CHR_BANK);
-    set_chr_bank(GFX_CHR_REG_BG_HI + 1, TITLE_CHR_BANK + 1);
+    set_chr_bank(CHR_BANK_TITLE);
     pal_bg(title_bg_palette);
 
     for (r = 0; r < TITLE_ART_ROWS; ++r) {
@@ -89,7 +74,7 @@ static BANKED void title_art_draw_b(unsigned char row) {
     gfx_attr_flush();
 }
 
-static BANKED void title_screen_draw_b(void) {
+BANK_FN void title_screen_draw_b(void) {
     gfx_screen_off();
     gfx_wipe(0);
     title_art_draw_b(TITLE_ART_ROW);
@@ -109,7 +94,7 @@ static BANKED void title_screen_draw_b(void) {
     ppu_on_all();
 }
 
-static BANKED void game_over_show_b(unsigned char finished) {
+BANK_FN void game_over_show_b(unsigned char finished) {
     static char buf[SCORE_DIGITS];
 
     // Rendering off: this is more text than the VRAM buffer can flush in one vblank.
@@ -135,7 +120,7 @@ static BANKED void game_over_show_b(unsigned char finished) {
     ppu_on_all();
 }
 
-static BANKED void result_card_draw_b(unsigned char clean, unsigned char hacked, unsigned char total) {
+BANK_FN void result_card_draw_b(unsigned char clean, unsigned char hacked, unsigned char total) {
     static char buf[SCORE_DIGITS];
     unsigned int secs = race_frames / FRAMES_PER_S;
 
@@ -183,7 +168,7 @@ static BANKED void result_card_draw_b(unsigned char clean, unsigned char hacked,
 
 // One line per row, each starting with its ink code (INK_*, not written); keep in step with the README's credits
 // (the CC-BY 3.0 ones are a licence duty).
-static const char credits_text[] __attribute__((section(".prg_rom_4.rodata"))) =
+static const char credits_text[] =
     INK_HEAD "CREDITS\n"
     "\n"
     INK_ALERT "MUSIC BY SHIRU8BIT, CC-BY 3.0\n"
@@ -208,7 +193,7 @@ static const char credits_text[] __attribute__((section(".prg_rom_4.rodata"))) =
     INK_PROSE "CC-BY 3.0: CREATIVECOMMONS.ORG/\n"
     INK_PROSE "LICENSES/BY/3.0";
 
-static BANKED void credits_show_b(void) {
+BANK_FN void credits_show_b(void) {
     const char *p = credits_text;
     unsigned char row = CREDITS_ROW, n, i, ink;
 
@@ -233,16 +218,16 @@ static BANKED void credits_show_b(void) {
     ppu_on_all();
 }
 
-static BANKED void brief_show_b(unsigned char epoch, unsigned char room) {
+BANK_FN void brief_show_b(unsigned char epoch, unsigned char room) {
     static char head[16];
 
     gfx_screen_off();
     pal_bg(text_bg_palette);             // also when coming from the warp
     gfx_wipe(3);                         // the HUD rows stay
 
-    strcpy(head, room ? "LEVEL _: ROOM" : "LEVEL _: STREET");
+    strcpy(head, room ? TEXT_LIT("LEVEL _: ROOM") : TEXT_LIT("LEVEL _: STREET"));
     head[6] = '1' + epoch;
-    if (room && epoch >= 4) strcpy(head + 9, "BOSS");
+    if (room && epoch >= 4) strcpy(head + 9, TEXT_LIT("BOSS"));
     vram_adr(NTADR_A(room ? 9 : 8, 4));
     vram_write(head, strlen(head));
     gfx_attr_text(room ? 9 : 8, 4, strlen(head), TEXT_HEAD);
@@ -284,10 +269,13 @@ static BANKED void brief_show_b(unsigned char epoch, unsigned char room) {
     ppu_on_all();
 }
 
-void title_screen_draw(void) { IN_SCREENS_BANK(title_screen_draw_b()); }
-void game_over_show(unsigned char finished) { IN_SCREENS_BANK(game_over_show_b(finished)); }
+#pragma clang section text="" rodata=""
+
+void background_draw(unsigned int base_addr) { IN_BANK(BANK_SCREENS, background_draw_b(base_addr)); }
+void title_screen_draw(void) { IN_BANK(BANK_SCREENS, title_screen_draw_b()); }
+void game_over_show(unsigned char finished) { IN_BANK(BANK_SCREENS, game_over_show_b(finished)); }
 void result_card_draw(unsigned char clean, unsigned char hacked, unsigned char total) {
-    IN_SCREENS_BANK(result_card_draw_b(clean, hacked, total));
+    IN_BANK(BANK_SCREENS, result_card_draw_b(clean, hacked, total));
 }
-void credits_show(void) { IN_SCREENS_BANK(credits_show_b()); }
-void brief_show(unsigned char epoch, unsigned char room) { IN_SCREENS_BANK(brief_show_b(epoch, room)); }
+void credits_show(void) { IN_BANK(BANK_SCREENS, credits_show_b()); }
+void brief_show(unsigned char epoch, unsigned char room) { IN_BANK(BANK_SCREENS, brief_show_b(epoch, room)); }

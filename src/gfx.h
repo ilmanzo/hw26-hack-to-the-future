@@ -6,8 +6,12 @@
 #define ATTR_TABLE_A       0x23c0   // the attribute table of nametable A ...
 #define ATTR_BYTES         64       // ... one byte per 4x4 tiles (8 per row), a palette (2 bits) per 2x2 tiles in it
 
+// A string literal as a static array in the file's own rodata section: in a bank file (src/banks.h) it goes to the
+// bank, while a plain literal is merged by the compiler into the fixed region, whatever the pragma says.
+#define TEXT_LIT(s)        ({ static const char text_[] = s; text_; })
+
 // vram_write() of a string literal, its length counted by the compiler (not by hand).
-#define VRAM_TEXT(s)       vram_write((s), sizeof(s) - 1)
+#define VRAM_TEXT(s)       vram_write(TEXT_LIT(s), sizeof(s) - 1)
 
 // A string literal at tile (x, y) of nametable A. Rendering must be off.
 #define TEXT_AT(x, y, s)   do { vram_adr(NTADR_A(x, y)); VRAM_TEXT(s); } while (0)
@@ -20,13 +24,14 @@
 
 // Turn rendering off before drawing a whole screen. Writes still queued in the VRAM buffer (the HUD
 // numbers of the last frame) are flushed first, so they cannot land on top of the new screen later.
-// It also puts back the game's background tiles 0x80-0xFF, which the title replaces with its picture.
+// It also puts back the game's CHR-RAM bank, which the title replaces with its picture.
 void gfx_screen_off(void);
 
-// The MMC3 CHR bank registers of background tiles 0x80-0xBF and 0xC0-0xFF (A12 inverted: 1 KB banks), and the
-// 1 KB units of graphics.chr they hold during the game.
-#define GFX_CHR_REG_BG_HI  4
-#define GFX_CHR_UNIT_BG_HI 2
+// The two 8 KB banks of the UNROM 512's CHR-RAM, filled at boot by chr_load() (chr.c): the game's tiles, and the
+// title's, the same background tiles 0x00-0x7F with the title picture over 0x80-0xFF (and no sprite tiles).
+#define CHR_BANK_GAME      0
+#define CHR_BANK_TITLE     1
+void chr_load(void);
 
 // Blank the nametable from tile row first_row down (rows below 3 leave the HUD alone) and the whole
 // attribute table: palette 0 everywhere. Starts a fresh attribute buffer.

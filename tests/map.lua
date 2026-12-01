@@ -52,7 +52,7 @@ local BRIEF_HOLD_EXTRA = 60           -- on top of MAP_FRAMES, the briefing must
 local SKIP_MARGIN = 2                 -- on top of MAP_SKIP_FRAMES, A skips the map
 local BLINK_WINDOW = 32               -- frames over which Geeko's blinking is counted
 local BLINK_MIN, BLINK_MAX = 12, 20   -- frames he is drawn over a node, out of BLINK_WINDOW
-local MAX_RUN_FRAMES = 4000
+local MAX_RUN_FRAMES = 8000     -- whole run: every map wait is MAP_SKIP_FRAMES or MAP_FRAMES long
 
 local function centred(len) return (SCREEN_COLS - len) // 2 end
 local function at_centre(row, len) return T.nt_text(centred(len), row, len) end
@@ -102,6 +102,7 @@ local function body()
   local on = geeko_frames_over(1, BLINK_WINDOW)
   check(on >= BLINK_MIN and on <= BLINK_MAX, "Geeko blinks over the first era (visible in " .. on .. " of 32 frames)")
   check(u8("game_state") == STATE.MAP, "still on the map")
+  wait(tuning("MAP_SKIP_FRAMES") + SKIP_MARGIN)     -- A is ignored before that
   press({a = true}, TAP_FRAMES)
   check(reach(STATE.BRIEF_RACE), "A skips the map after the minimum time and shows the street briefing")
   wait(REACT_FRAMES)

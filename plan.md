@@ -12,7 +12,7 @@ Numbers marked *proposed* are starting values to tune, not decisions. Balance nu
 
 ---
 
-## 0. Status (2026-11-30)
+## 0. Status (2026-12-01)
 
 Everything not named here is built and checked by `make test`.
 
@@ -28,8 +28,8 @@ Everything not named here is built and checked by `make test`.
 Limits, so nobody is surprised:
 * The flow is hard-coded in the state functions of `main.c`. After the 2020 room the map shows the boss (no race), then its room, then TO BE CONTINUED.
 * Foes: at most 4 per room (`MAX_FOES`), no random numbers, the laser and the sparks are background tiles (too many sprites otherwise).
-* **PRG is nearly full**: about 2.2 KB free in the fixed region. More content needs smaller code, more code in a bank (the wrappers at the end of `screens.c` show how), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
-* Not tried: real hardware, a second emulator (MMC3A / MMC3B IRQ differences matter for reload value 0, which is not used).
+* **Fixed PRG has about 2.7 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 5.9, screens + rooms 1.6; the image is 64 KB, the UNROM 512 takes up to 512 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
+* Not tried: real hardware (UNROM 512 board wired for vertical mirroring; the sprite 0 split is timed in Mesen only), a second emulator, the browser build with its FCEUmm core.
 
 **Next (open):**
 * Play the rooms by hand (the map: LEFT/RIGHT pick the era, SELECT starts its room) and tune. Both the 30 s race and the 8-minute clock are untested by hand; other race ideas if 30 s still drags: the warp at a lower speed, a quicker climb.
@@ -103,7 +103,7 @@ Conflicts between the art and this plan:
 
 ## 7. NES constraints and what they force
 
-1. **CHR budget (the biggest issue).** One 8 KB tileset (256 background tiles, 256 sprite tiles) is shared by the font, the race street (it took the free ids), the room tiles and the map; (2026-10-27) only 0xA6, 0xA7 and the font's unused ASCII slots were free. The title picture lives in its own CHR units (8-9) switched in by the title. Four eras plus a boss with distinct terminals, platforms and foes will not fit: bank the CHR **per era** with the MMC3 (the warp flash is where to swap; M3).
+1. **CHR budget (the biggest issue).** One 8 KB tileset (256 background tiles, 256 sprite tiles) is shared by the font, the race street (it took the free ids), the room tiles and the map; (2026-10-27) only 0xA6, 0xA7 and the font's unused ASCII slots were free. The title picture lives in its own CHR units (8-9) switched in by the title. Four eras plus a boss with distinct terminals, platforms and foes will not fit: bank the CHR **per era** in the UNROM 512's CHR-RAM (the warp flash is where to swap; M3).
 2. **Sprites per scanline: 8.** Measured from OAM by `tests/sprites.lua` (race 6, crash burst 7, warp with the fire trail 8, rooms 4, boss 6). A room with three 2-tile foes would be 8; the boss with 3 agents is exactly 8. Draw order puts the least important sprites last.
 3. **RAM 2 KB.** Room layouts, foe lists and text stay `const` in PRG.
 4. **VRAM buffer:** about 100 bytes per vblank. Bigger updates need `ppu_off()`.
@@ -131,14 +131,14 @@ Rules for every step: it ends with `make test` green; logic gets a check (`tests
 | 2.5 | Warp at 88 MPH: a year table instead of one fixed year pair | smoke test: each era's warp ends in its room showing its year | S | Draft |
 | 2.7 | Story screens: text-only renderer `story_show(id)` and a text table (intro, one per epoch, pre-boss, ending) | each screen appears in sequence and Start advances; glyph test | M | Open |
 
-### M3. Era graphics foundation (MMC3 banking)
+### M3. Era graphics foundation (CHR-RAM banking)
 
-With `CHR_A12_INVERT`: R0 = `$1000-17FF` (2 KB), R1 = `$1800-1FFF` (2 KB), R2 `$0000-03FF`, R3 `$0400-07FF`, R4 `$0800-0BFF`, R5 `$0C00-0FFF` (1 KB each; from `mmc3_code.asm`). The font `0x20-0x5F` is in R2 and R3 (fixed, common), race scenery and room decor `0x80+` in R4 and R5 (the era banks), Geeko, obstacles and FX `0x00-0x23` in R0 (fixed, common). **Per era: R4 + R5 (BG tiles `0x80-0xFF`) and R1 (sprite tiles `0x80-0xFF`)**, three register writes. The title already swaps CHR units 8-9 in for `0x80-0xFF`, a first use of the same idea.
+The CHR-RAM has four 8 KB banks (`chr_load()`, `gfx.h`): bank 0 is the game's tileset, bank 1 the title's; banks 2 and 3 are free. **Per era: one bank** (a full 8 KB tileset: font and Geeko copied, the era's street, room decor and foes), switched with one `set_chr_bank()` during the warp flash; the loader copies each era's file from the CHR bank (`BANK_CHR` has 5.9 KB of 16 free, so the eras need a bigger image, or tiles shared between eras copied by the loader). The title already uses its own bank, a first use of the same idea.
 
 | # | Step | Done when | Size | State |
 |---|---|---|---|---|
-| 3.1 | `build_chr.py` emits 1 KB banks with a named layout (common BG, common sprites, era N BG, era N sprites); `chr-rom.s` includes the bigger file; `MAPPER_CHR_ROM_KB` raised | `graphics.chr` size asserted; ROM boots | M | Open |
-| 3.2 | `chr_set_era(n)`: the three writes, done during the warp flash. Use `set_chr_bank_retry` (a plain `set_chr_bank` "may have no effect" if interrupted; the HUD IRQ shares the register). Safe because the HUD IRQ array has no CHR commands | test: tile `0x80` read through `nesPpuMemory` differs between era 0 and era 1 after the warp | S | Open |
+| 3.1 | `build_chr.py` emits one 8 KB tileset per era (named layout: common tiles, era N tiles); `chr-rom.s` includes them, `chr_load()` copies them, `MAPPER_PRG_ROM_KB` / `MAPPER_CHR_RAM_KB` as needed | `graphics.chr` size asserted; ROM boots | M | Open |
+| 3.2 | `chr_set_era(n)`: one `set_chr_bank()`, done during the warp flash (the NMI re-syncs the register, so it is safe at any time) | test: tile `0x80` read through `nesPpuMemory` differs between era 0 and era 1 after the warp | S | Open |
 | 3.3 | Two throwaway era tilesets (recolour of the current one) to prove the swap in a screenshot | screenshot differs; palette per era in `palettes.h` | S | Open |
 
 ### M4. Room engine
@@ -178,7 +178,7 @@ The hybrid is built (an arena with two terminals, a tongue and 9 hit points). Th
 | # | Step | Done when | Size | State |
 |---|---|---|---|---|
 | 7.2 | Agents and lanes (8b.2): PINCHBOT, WHIRLY, TWINKLE; lane = (tier, side); fixed 16-entry spawn table, at most 3 on screen; a terminal closes its lane, both of a tier close the type; an agent hit costs the hit penalty | test: lanes close one per terminal (lane flags in RAM); a hit costs the penalty once | L | Open |
-| 7.4 | Overload (8b.3): 180 frames of flashes, eye cracks and a room-only shake through the IRQ array, then WIN with the time left and the finish bonus (`FINISH_POINTS_PER_S`) | test: beat the boss, WIN reached | M | Open |
+| 7.4 | Overload (8b.3): 180 frames of flashes, eye cracks and a room-only shake, then WIN with the time left and the finish bonus (`FINISH_POINTS_PER_S`) | test: beat the boss, WIN reached | M | Open |
 
 ### M8. Polish and release
 
@@ -268,7 +268,7 @@ An agent type belongs to a tier; a **lane** is (tier, side): agents of that tier
 ### 8b.3 HUD and finish
 
 * HUD row 1: `THE MAINFRAME` followed by one `#` per unhacked terminal; row 2: `TIME mm:ss` and score.
-* **Overload** (sixth terminal): 180 frames. Agents vanish, the eye cracks in 3 tile stages, the palette flashes every 8 frames, and the room shakes while the HUD stays still: the shake is the IRQ array `{22, 0xF5, shake_x, 0xFF}` (an MMC3 gain: the sprite-0 split could not shake only the room). Nametable B's left and right edge columns must be filled so the shake shows no garbage. Then the `WIN` row: ending story screen and the time left.
+* **Overload** (sixth terminal): 180 frames. Agents vanish, the eye cracks in 3 tile stages, the palette flashes every 8 frames, and the room shakes while the HUD stays still: the HUD keeps its own scroll (`hud_scroll()` writes the HUD part and the split part separately, so the room can shake while the HUD stays). Nametable B's left and right edge columns must be filled so the shake shows no garbage. Then the `WIN` row: ending story screen and the time left.
 * **Background colour (decided 2026-10-19):** a **deep violet** (`0x03`) rather than black: it makes the red eye, the orange agents and the green terminals stand out, and it is clearly not the black of the other rooms. Alternatives: a dark crimson (`0x06`, danger, but the red eye blends in) or the room black with red flashes. The overload flashes the whole palette (`pal_bright`) as the warp does.
 * **Tile budget (estimate, tight):** head about 12 + eye 2 frames x 16 = 32 + terminal 8 + cracks about 12 = 64 decor tiles, which is why the decor range is 96 tiles (`0x80-0xBF` and `0xE0-0xFF`).
 

@@ -29,11 +29,11 @@ Boss fight against The Mainframe.
 | Race: a city street Geeko moves up and down (lanes), jump/duck, 3 obstacle types that hop or bob, 54 → 88 MPH in about 30 s; a crash slows you and costs time, never ends the run | Works, smoke-tested |
 | One 8-minute clock for the whole game; game over only when it runs out, with score and rank | Works |
 | Score: speed, dodge streaks (x1 to x5), hacked terminals, clean rooms; ranks NEWBIE to ROOT | Works |
-| HUD with an MMC3 IRQ scroll split, FamiTone2 sound effects and six music tracks (intro and menus, street, two for the rooms, boss, game over), each in its own PRG bank | Works, tested (which track plays where, that it sounds); nobody has listened to it in the game yet |
+| HUD with a sprite 0 scroll split, FamiTone2 sound effects and six music tracks (intro and menus, street, two for the rooms, boss, game over), all in one PRG bank | Works, tested (which track plays where, that it sounds); nobody has listened to it in the game yet |
 | 88 MPH time warp: flash, the year rolls, the room appears | Works (draft) |
 | Rooms (1990, 2000, 2010, 2020): run and jump with coyote time (5 frames) and jump buffer (6 frames), pause on Start (race and rooms: text, clock and music stop, a beep confirms), hack terminals (hold `B`), era foes and hazards, exit gate | Playable drafts, tested by bots (`tests/room.lua`, `tests/rooms.lua`, `tests/pause.lua`) |
 | Time map between levels (eras on a line, Geeko blinking over the next); dev cheats for testing (pick any level, invulnerability) overridable in `src/tuning.h` (disabled in release builds) | Works |
-| MMC3 port (scanline IRQ split) | Done |
+| UNROM 512 (mapper 30) port: PRG banks, CHR-RAM banks, sprite 0 HUD split | Done |
 | Title, credits and shared screens: Hack Week 26 look (green prose, white values and yellow headings on teal; surfing Geeko on title, game over and TO BE CONTINUED), credits screen on SELECT | Works |
 | The boss, THE MAINFRAME: hack a terminal to open its eye, lick the eye with the tongue (9 hits), dodge its firewall (flame jets, a wall of flames) and a drone, which ramp up as it loses hit points | Playable draft, played through by a bot (`tests/boss.lua`); art and balance are a first sketch |
 | Story screens, the boss overload / WIN sequence, per-era CHR banks | Not started |
@@ -66,7 +66,7 @@ Open work is listed in [`plan.md`](plan.md) section 0.
 
 ## Build
 
-`make` needs the llvm-mos compiler `mos-nes-mmc3-clang` on your `PATH` (or `make CC=<path>`) and Python 3 with Pillow; the container (`make podman` / `make release-podman`) has the SDK pinned by version and SHA256.
+`make` needs the llvm-mos compiler `mos-nes-unrom-512-clang` on your `PATH` (or `make CC=<path>`) and Python 3 with Pillow; the container (`make podman` / `make release-podman`) has the SDK pinned by version and SHA256.
 
 ```bash
 # Container (podman or docker)
@@ -75,7 +75,7 @@ podman run --rm -v "$PWD":/src:Z llvm-mos make          # or 'make release'
 # Alternatively: make podman / make release-podman
 
 # Local llvm-mos SDK (its bin directory on PATH, or give the compiler)
-make CC=/path/to/llvm-mos/bin/mos-nes-mmc3-clang
+make CC=/path/to/llvm-mos/bin/mos-nes-unrom-512-clang
 make release                                            # builds without dev cheats
 
 make clean   # removes the .nes and the generated assets/graphics.chr
@@ -85,7 +85,7 @@ make web     # starts local HTTP server for in-browser play at http://localhost:
 ./run.sh     # plays the ROM in the Nestopia flatpak
 ```
 
-The default output is `hacktothefuture.nes` (81,936 bytes, iNES 2.0). `make release` (or `make release-podman`) builds `hacktothefuture-release.nes` (81,936 bytes) without dev cheats (`DEV_LEVEL_SELECT=0`, `DEV_INVULNERABLE=0`). Both run in any NES emulator (Mesen, FCEUX, Nestopia, RetroArch).
+The default output is `hacktothefuture.nes` (65,552 bytes, iNES 2.0). `make release` (or `make release-podman`) builds `hacktothefuture-release.nes` (65,552 bytes) without dev cheats (`DEV_LEVEL_SELECT=0`, `DEV_INVULNERABLE=0`). Both run in any NES emulator (Mesen, FCEUX, Nestopia, RetroArch).
 
 `make test` runs headless tests in [Mesen2](https://www.mesen.ca/): the race, clock, score, rooms, map, sprites, cheats, music, and boss. `make test-release` tests the release build (`tests/release.lua`). Both need a built ROM and the Mesen path; see [`AGENTS.md`](AGENTS.md).
 
@@ -99,11 +99,11 @@ Play the game directly in any modern web browser via WebAssembly (Nostalgist / F
 
 ## Technical specs
 
-* **Hardware target:** NES, MMC3 (mapper 4): 64 KB PRG-ROM image + 16 KB CHR-ROM (more CHR banks for the eras are planned).
+* **Hardware target:** NES, UNROM 512 (mapper 30; the board must be wired for vertical mirroring): 64 KB PRG-ROM image (a fixed 16 KB and three 16 KB banks: music, graphics, screens and map and rooms and boss) + 32 KB CHR-RAM (two 8 KB banks used: the game's tiles, the title's).
 * **Code:** C via [llvm-mos](https://github.com/llvm-mos/llvm-mos-sdk) with `neslib` and `nesdoug`.
 * **Art:** Geeko is a PNG sheet (`assets/geeko.png`, read by `tools/pngart.py`); the other tiles are ASCII art in `tools/build_chr.py` and `assets/street.txt` (the race background). They generate `assets/graphics.chr`.
-* **Video:** MMC3 scanline IRQ split (fixed HUD, scrolling playfield); a city street in the race, black rooms.
-* **Sound:** FamiTone2 music and effects (music exported from FamiTracker modules with FamiStudio, `tools/export_audio.sh`; one track per 8 KB PRG bank, switched by the engine; DPCM samples in the fixed region).
+* **Video:** sprite 0 hit split (fixed HUD, scrolling playfield); a city street in the race, black rooms.
+* **Sound:** FamiTone2 music and effects (music exported from FamiTracker modules with FamiStudio, `tools/export_audio.sh`; all tracks in one 16 KB PRG bank, switched by the engine; DPCM samples in the fixed region).
 
 ## More docs
 

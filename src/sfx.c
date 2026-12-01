@@ -1,7 +1,33 @@
 #include <neslib.h>
 #include <famitone2.h>
 
+#include "banks.h"
 #include "sfx.h"
+
+// FamiTone2's banked music calls __get_prg_bank / __set_prg_bank, which llvm-mos' UNROM 512 mapper does not
+// define (the MMC1 and MMC3 ones do): same job as its get_prg_bank() / set_prg_bank(), but touching only A, X
+// and Y, as FamiTone2 expects (it keeps __rc2/__rc3 across the calls). The NMI re-writes _BANK_SHADOW to the
+// register first thing, so an NMI between the shadow and the register write is safe.
+asm(".zeropage _BANK_SHADOW\n"
+    ".section .text.prg_bank_shim,\"ax\",@progbits\n"
+    ".globl __get_prg_bank\n"
+    "__get_prg_bank:\n"
+    "  lda _BANK_SHADOW\n"
+    "  and #$1f\n"
+    "  rts\n"
+    ".globl __set_prg_bank\n"
+    "__set_prg_bank:\n"
+    "  and #$1f\n"
+    "  pha\n"
+    "  lda _BANK_SHADOW\n"
+    "  and #$e0\n"
+    "  tsx\n"
+    "  ora $101,x\n"
+    "  sta _BANK_SHADOW\n"
+    "  tay\n"
+    "  sta __rom_poke_table,y\n"
+    "  pla\n"
+    "  rts\n");
 
 // Sound effect ids: the song order in assets/audio/sfx.txt.
 #define SFX_JUMP    0
@@ -22,10 +48,11 @@
 extern const unsigned char music_intro[], music_room[], music_street[], music_room2[], music_boss[], music_over[];
 extern const unsigned char sounds_data[];
 
-// MUSIC_*: the bank each track is in (assets/audio.s) and its data. The engine runs from the NMI and switches to the
-// bank itself.
-static const struct { unsigned char bank; const unsigned char *data; } tracks[] = {
-    { 0, music_intro }, { 1, music_room }, { 2, music_street }, { 3, music_room2 }, { 4, music_boss }, { 0, music_over },
+// MUSIC_*: the track's data. All of them sit in BANK_AUDIO (assets/audio.s); the engine runs from the NMI,
+// switches to it and puts the interrupted bank back.
+static const unsigned char *const tracks[] = {
+    [MUSIC_INTRO] = music_intro, [MUSIC_ROOM] = music_room, [MUSIC_STREET] = music_street,
+    [MUSIC_ROOM2] = music_room2, [MUSIC_BOSS] = music_boss, [MUSIC_OVER] = music_over,
 };
 
 static unsigned char music_playing = NO_TRACK;
@@ -38,7 +65,7 @@ void sfx_music(unsigned char track) {
     if (track == music_playing) return;
     music_playing = track;
     music_stop();
-    banked_music_init(tracks[track].bank, tracks[track].data);
+    banked_music_init(BANK_AUDIO, tracks[track]);
     music_play(0);
 }
 
