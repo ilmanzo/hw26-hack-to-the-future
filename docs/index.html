@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Hack to the Future: Geeko McFly (NES)</title>
+  <meta name="description" content="NES endless runner & terminal hacker game built for openSUSE Hack Week 26. Playable online in browser via WebAssembly.">
+  <meta name="theme-color" content="#121212">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --geeko-green: #73ba25;
+      --geeko-dark-green: #245c11;
+      --accent-cyan: #00d2ff;
+      --bg-dark: #0c0d10;
+      --panel-bg: #16181f;
+      --panel-border: #282c37;
+      --text-muted: #8b92a5;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: #e0e4ee;
+      font-family: 'Press Start 2P', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+      max-width: 640px;
+    }
+
+    h1 {
+      font-size: 16px;
+      color: var(--geeko-green);
+      text-shadow: 0 0 10px rgba(115, 186, 37, 0.4);
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+
+    .subtitle {
+      font-size: 9px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    #viewport-container {
+      position: relative;
+      width: 100%;
+      max-width: 576px; /* 256 * 2.25 */
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border: 3px solid var(--panel-border);
+      border-radius: 8px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.8), 0 0 15px rgba(115, 186, 37, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #nes-canvas {
+      width: 100% !important;
+      height: 100% !important;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      object-fit: contain;
+      background: #000;
+      display: block;
+    }
+
+    /* Start / Load Overlay */
+    #overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 13, 16, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      z-index: 10;
+      cursor: pointer;
+    }
+
+    #overlay.hidden {
+      display: none;
+    }
+
+    .start-btn {
+      background: var(--geeko-green);
+      color: #0c0d10;
+      border: none;
+      padding: 14px 22px;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      border-radius: 4px;
+      box-shadow: 0 4px 0 var(--geeko-dark-green);
+      transition: transform 0.1s, box-shadow 0.1s;
+      margin-bottom: 12px;
+    }
+
+    .start-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .start-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 var(--geeko-dark-green);
+    }
+
+    .overlay-tip {
+      font-size: 8px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      max-width: 400px;
+    }
+
+    /* Drop Zone / Fallback */
+    #drop-zone {
+      display: none;
+      border: 2px dashed var(--geeko-green);
+      border-radius: 6px;
+      padding: 20px;
+      margin-top: 10px;
+      cursor: pointer;
+      background: rgba(115, 186, 37, 0.05);
+    }
+
+    #drop-zone.active {
+      border-color: var(--accent-cyan);
+      background: rgba(0, 210, 255, 0.1);
+    }
+
+    #status-text {
+      font-size: 9px;
+      color: var(--accent-cyan);
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+
+    /* Toolbar Controls */
+    .toolbar {
+      width: 100%;
+      max-width: 576px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      margin-top: 12px;
+    }
+
+    .tool-btn {
+      background: var(--panel-bg);
+      color: #e0e4ee;
+      border: 1px solid var(--panel-border);
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .tool-btn:hover {
+      background: #202430;
+      border-color: var(--geeko-green);
+      color: var(--geeko-green);
+    }
+
+    /* On-Screen Touch Gamepad */
+    #touch-controls {
+      width: 100%;
+      max-width: 576px;
+      display: none; /* Auto-enabled on touch or mobile */
+      margin-top: 16px;
+      touch-action: none;
+    }
+
+    .touch-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+    }
+
+    .dpad-container {
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 4px;
+    }
+
+    .action-container {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .middle-container {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 10px;
+    }
+
+    .dpad-btn, .act-btn, .pill-btn {
+      background: var(--panel-bg);
+      border: 2px solid var(--panel-border);
+      color: #fff;
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .dpad-btn {
+      font-size: 10px;
+      border-radius: 6px;
+    }
+
+    .dpad-btn:active, .dpad-btn.pressed {
+      background: var(--geeko-dark-green);
+      border-color: var(--geeko-green);
+    }
+
+    .act-btn {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: bold;
+    }
+
+    .act-btn.b-btn {
+      background: #2a1b1b;
+      border-color: #aa3333;
+    }
+
+    .act-btn.b-btn:active, .act-btn.b-btn.pressed {
+      background: #d63031;
+    }
+
+    .act-btn.a-btn {
+      background: #1b281b;
+      border-color: var(--geeko-dark-green);
+    }
+
+    .act-btn.a-btn:active, .act-btn.a-btn.pressed {
+      background: var(--geeko-green);
+      color: #0c0d10;
+    }
+
+    .pill-btn {
+      padding: 6px 14px;
+      font-size: 7px;
+      border-radius: 12px;
+      color: var(--text-muted);
+    }
+
+    .pill-btn:active, .pill-btn.pressed {
+      background: #333;
+      color: #fff;
+    }
+
+    /* Info & Keymap Guide */
+    .guide-card {
+      width: 100%;
+      max-width: 576px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 18px;
+    }
+
+    .guide-title {
+      font-size: 10px;
+      color: var(--geeko-green);
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--panel-border);
+      padding-bottom: 6px;
+    }
+
+    .keymap-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      font-size: 8px;
+      line-height: 1.6;
+    }
+
+    .key-badge {
+      display: inline-block;
+      background: #282c37;
+      border: 1px solid #404554;
+      padding: 2px 6px;
+      border-radius: 3px;
+      color: #fff;
+      font-size: 7px;
+    }
+
+    footer {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 7px;
+      color: var(--text-muted);
+      line-height: 1.8;
+    }
+
+    footer a {
+      color: var(--geeko-green);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    @media (pointer: coarse) {
+      #touch-controls {
+        display: block;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>HACK TO THE FUTURE</h1>
+    <div class="subtitle">GEEKO McFLY &bull; NES MMC3 &bull; HACK WEEK 26</div>
+  </header>
+
+  <div id="viewport-container">
+    <canvas id="nes-canvas"></canvas>
+
+    <div id="overlay">
+      <button id="start-button" class="start-btn">&#9654; INSERT COIN (START)</button>
+      <div id="status-text">Click to load & unmute audio</div>
+      <div id="drop-zone">
+        <p style="font-size: 8px; line-height: 1.6;">Or drop <strong>hacktothefuture.nes</strong> here</p>
+        <input type="file" id="file-input" accept=".nes" style="display:none">
+      </div>
+      <div class="overlay-tip" style="margin-top: 14px;">
+        Race to 88 MPH &bull; Jump into past & future eras &bull; Overload the mainframe
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="tool-btn" id="btn-fullscreen" title="Toggle Fullscreen">
+      <span>&#x26F6;</span> Fullscreen
+    </button>
+    <button class="tool-btn" id="btn-pause" title="Pause / Resume">
+      <span id="pause-icon">&#x23F8;</span> Pause
+    </button>
+    <button class="tool-btn" id="btn-reset" title="Reset Game">
+      <span>&#x21BA;</span> Reset
+    </button>
+    <button class="tool-btn" id="btn-screenshot" title="Save Screenshot">
+      <span>&#x1F4F7;</span> Snapshot
+    </button>
+    <button class="tool-btn" id="btn-touch-toggle" title="Toggle Virtual Touchpad">
+      <span>&#x1F579;</span> Touch Pad
+    </button>
+  </div>
+
+  <!-- Virtual Touch Controls for mobile/tablet -->
+  <div id="touch-controls">
+    <div class="touch-row">
+      <div class="dpad-container">
+        <div></div>
+        <button class="dpad-btn" id="pad-up">&#9650;</button>
+        <div></div>
+        <button class="dpad-btn" id="pad-left">&#9664;</button>
+        <div></div>
+        <button class="dpad-btn" id="pad-right">&#9654;</button>
+        <div></div>
+        <button class="dpad-btn" id="pad-down">&#9660;</button>
+        <div></div>
+      </div>
+
+      <div class="action-container">
+        <button class="act-btn b-btn" id="pad-b">B</button>
+        <button class="act-btn a-btn" id="pad-a">A</button>
+      </div>
+    </div>
+
+    <div class="middle-container">
+      <button class="pill-btn" id="pad-select">SELECT</button>
+      <button class="pill-btn" id="pad-start">START</button>
+    </div>
+  </div>
+
+  <div class="guide-card">
+    <div class="guide-title">CONTROLS (PLAYER 1)</div>
+    <div class="keymap-grid">
+      <div><span class="key-badge">&uarr;&darr;&larr;&rarr;</span> / <span class="key-badge">WASD</span> : Move / Lane switch</div>
+      <div><span class="key-badge">X</span> or <span class="key-badge">J</span> : A button (Jump)</div>
+      <div><span class="key-badge">Z</span> / <span class="key-badge">Y</span> / <span class="key-badge">K</span> : B button (Action)</div>
+      <div><span class="key-badge">Enter</span> : Start (Pause / Menu)</div>
+      <div><span class="key-badge">Shift</span> : Select</div>
+      <div><span class="key-badge">Gamepad</span> : USB / Bluetooth plug & play</div>
+    </div>
+  </div>
+
+  <footer>
+    Made for openSUSE Hack Week 26 &bull; Powered by <a href="https://nostalgist.js.org/" target="_blank" rel="noopener">Nostalgist.js</a> (FCEUmm / Libretro WASM)<br>
+    <a href="https://github.com/ilmanzo/hw26-hack-to-the-future" target="_blank" rel="noopener">GitHub Repository</a>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/nostalgist/dist/nostalgist.umd.js"></script>
+  <script>
+    let nostalgist = null;
+    let isPaused = false;
+    const canvas = document.getElementById('nes-canvas');
+    const overlay = document.getElementById('overlay');
+    const startButton = document.getElementById('start-button');
+    const statusText = document.getElementById('status-text');
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+
+    // Prevent default scrolling for game keys
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        if (nostalgist && document.activeElement !== fileInput) {
+          e.preventDefault();
+        }
+      }
+    }, { passive: false });
+
+    async function fetchRomBlob(url) {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      return await resp.blob();
+    }
+
+    async function launchGame(romData) {
+      statusText.textContent = 'Booting NES MMC3 engine...';
+      try {
+        if (nostalgist) {
+          await nostalgist.exit();
+          nostalgist = null;
+        }
+
+        nostalgist = await Nostalgist.launch({
+          core: 'fceumm',
+          rom: romData,
+          element: canvas,
+          retroarchConfig: {
+            input_player1_a: 'x',
+            input_player1_b: 'z',
+            input_player1_start: 'enter',
+            input_player1_select: 'rshift',
+            input_player1_up: 'up',
+            input_player1_down: 'down',
+            input_player1_left: 'left',
+            input_player1_right: 'right',
+          }
+        });
+
+        overlay.classList.add('hidden');
+        isPaused = false;
+        document.getElementById('pause-icon').innerHTML = '&#x23F8;';
+      } catch (err) {
+        console.error('Launch failed:', err);
+        statusText.innerHTML = `<span style="color:#ff5555">Error: ${err.message || err}</span>`;
+        dropZone.style.display = 'block';
+      }
+    }
+
+    async function startFlow() {
+      startButton.disabled = true;
+      statusText.textContent = 'Locating ROM file...';
+
+      // Check URL query param first (?rom=...)
+      const params = new URLSearchParams(window.location.search);
+      const customRom = params.get('rom');
+      if (customRom) {
+        try {
+          statusText.textContent = `Fetching ${customRom}...`;
+          const blob = await fetchRomBlob(customRom);
+          await launchGame(blob);
+          return;
+        } catch (e) {
+          console.warn('Custom ROM fetch failed:', e);
+        }
+      }
+
+      // Try local path (for GitHub Pages: ./hacktothefuture.nes)
+      try {
+        const blob = await fetchRomBlob('./hacktothefuture.nes');
+        await launchGame(blob);
+        return;
+      } catch (e) {
+        console.log('Local ./hacktothefuture.nes not found, trying parent directory...');
+      }
+
+      // Try parent directory (when served via python3 -m http.server from project root)
+      try {
+        const blob = await fetchRomBlob('../hacktothefuture.nes');
+        await launchGame(blob);
+        return;
+      } catch (e) {
+        console.log('Parent ../hacktothefuture.nes not found.');
+      }
+
+      // If not automatically found, prompt user to select or drop ROM
+      statusText.innerHTML = '<span style="color:#f1c40f">ROM not found on server</span>';
+      dropZone.style.display = 'block';
+      startButton.textContent = 'SELECT .NES FILE';
+      startButton.disabled = false;
+      startButton.onclick = () => fileInput.click();
+    }
+
+    startButton.onclick = () => startFlow();
+
+    // File input & Drag-and-drop
+    dropZone.onclick = () => fileInput.click();
+    fileInput.onchange = (e) => {
+      if (e.target.files && e.target.files[0]) {
+        launchGame(e.target.files[0]);
+      }
+    };
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+      window.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropZone.classList.add('active');
+      }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+      window.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('active');
+      }, false);
+    });
+
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        const file = e.dataTransfer.files[0];
+        if (file.name.endsWith('.nes')) {
+          launchGame(file);
+        } else {
+          alert('Please drop a valid .nes ROM file.');
+        }
+      }
+    });
+
+    // Toolbar buttons
+    document.getElementById('btn-fullscreen').onclick = () => {
+      const container = document.getElementById('viewport-container');
+      if (!document.fullscreenElement) {
+        container.requestFullscreen().catch(err => alert(err.message));
+      } else {
+        document.exitFullscreen();
+      }
+    };
+
+    document.getElementById('btn-pause').onclick = async () => {
+      if (!nostalgist) return;
+      if (isPaused) {
+        await nostalgist.resume();
+        isPaused = false;
+        document.getElementById('pause-icon').innerHTML = '&#x23F8;';
+      } else {
+        await nostalgist.pause();
+        isPaused = true;
+        document.getElementById('pause-icon').innerHTML = '&#x25B6;';
+      }
+    };
+
+    document.getElementById('btn-reset').onclick = async () => {
+      if (!nostalgist) return;
+      await nostalgist.restart();
+    };
+
+    document.getElementById('btn-screenshot').onclick = async () => {
+      if (!nostalgist) return;
+      try {
+        const blob = await nostalgist.screenshot();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `hacktothefuture-${Date.now()}.png`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        console.error('Screenshot failed:', err);
+      }
+    };
+
+    document.getElementById('btn-touch-toggle').onclick = () => {
+      const pad = document.getElementById('touch-controls');
+      pad.style.display = (pad.style.display === 'block') ? 'none' : 'block';
+    };
+
+    // Touchpad button bindings
+    function bindTouch(btnId, retroarchKey) {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+
+      const down = (e) => {
+        e.preventDefault();
+        btn.classList.add('pressed');
+        if (nostalgist) nostalgist.pressDown(retroarchKey);
+      };
+
+      const up = (e) => {
+        e.preventDefault();
+        btn.classList.remove('pressed');
+        if (nostalgist) nostalgist.pressUp(retroarchKey);
+      };
+
+      btn.addEventListener('pointerdown', down);
+      btn.addEventListener('pointerup', up);
+      btn.addEventListener('pointercancel', up);
+    }
+
+    bindTouch('pad-up', 'up');
+    bindTouch('pad-down', 'down');
+    bindTouch('pad-left', 'left');
+    bindTouch('pad-right', 'right');
+    bindTouch('pad-a', 'a');
+    bindTouch('pad-b', 'b');
+    bindTouch('pad-start', 'start');
+    bindTouch('pad-select', 'select');
+  </script>
+</body>
+</html>

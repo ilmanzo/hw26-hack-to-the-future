@@ -78,12 +78,22 @@ make release                                            # builds without dev che
 
 make clean   # removes the .nes and the generated assets/graphics.chr
 
+make web     # starts local HTTP server for in-browser play at http://localhost:8000/docs/
+
 ./run.sh     # plays the ROM in the Nestopia flatpak
 ```
 
 The default output is `hacktothefuture.nes` (81,936 bytes, iNES 2.0). `make release` (or `make release-podman`) builds `hacktothefuture-release.nes` (81,936 bytes) without dev cheats (`DEV_LEVEL_SELECT=0`, `DEV_INVULNERABLE=0`). Both run in any NES emulator (Mesen, FCEUX, Nestopia, RetroArch).
 
 `make test` runs headless tests in [Mesen2](https://www.mesen.ca/): the race, clock, score, rooms, map, sprites, cheats, music, and boss. `make test-release` tests the release build (`tests/release.lua`). Both need a built ROM and the Mesen path; see [`AGENTS.md`](AGENTS.md).
+
+## Play in Browser
+
+The game can be played directly in any modern web browser via WebAssembly (Nostalgist / FCEUmm core) with gamepad, keyboard, and touch controls:
+
+* **Local play:** run `make web` and open `http://localhost:8000/docs/`.
+* **Online hosting (GitHub Pages):** point Pages to the `/docs` folder. Place `hacktothefuture.nes` in `docs/` or pass a custom ROM URL with `?rom=<url>`.
+* **Drag and drop:** dropping any `.nes` file directly into the browser page runs it immediately.
 
 ## Technical specs
 

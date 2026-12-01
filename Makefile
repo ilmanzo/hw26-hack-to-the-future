@@ -65,7 +65,11 @@ release-podman:
 	podman run --rm -v "$(CURDIR)":/src:Z llvm-mos make release
 
 clean:
-	rm -f $(TARGET) $(TARGET_RELEASE) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H)
+	rm -f $(TARGET) $(TARGET_RELEASE) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H) docs/hacktothefuture.nes
+
+web: $(TARGET)
+	@echo "Serving browser emulator at http://localhost:8000/docs/ (Ctrl+C to stop)..."
+	$(PYTHON) -m http.server 8000
 
 # Needs a built ROM (make, or make podman). Exit code 0 = all passed.
 TESTS = tests/smoke.lua tests/frametime.lua tests/room.lua tests/pause.lua tests/rooms.lua tests/map.lua tests/sprites.lua tests/cheats.lua tests/music.lua tests/boss.lua
@@ -93,4 +97,4 @@ test-release:
 		--nes.port1.type=NesController --debug.scriptWindow.allowIoOsAccess=true \
 		$(TARGET_RELEASE) tests/release.lua
 
-.PHONY: all podman clean test release release-podman test-release
+.PHONY: all podman clean test release release-podman test-release web
