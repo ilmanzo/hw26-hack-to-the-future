@@ -70,6 +70,7 @@ static unsigned char game_state = STATE_TITLE;
 static unsigned char scene = SCENE_BLANK;   // SCENE_*; none on the title screen
 static unsigned char warp_timer;
 static unsigned char screen_timer;    // frames on the map or a briefing
+static unsigned char over_timer;      // frames the game over screen has kept the pad to itself
 static unsigned char map_picked;      // the level-select cheat moved the selection: no timeout
 
 static void screen_tick(void) {
@@ -147,6 +148,7 @@ static void room_begin(void) {
 static void game_over_begin(unsigned char finished) {
     sfx_music(MUSIC_OVER);
     game_state = STATE_GAMEOVER;
+    over_timer = 0;
     progress_game_over();
     game_over_show(finished);
 }
@@ -292,8 +294,14 @@ static void state_brief(unsigned char pad_new) {
     }
 }
 
+// The game over / TO BE CONTINUED screen ignores the pad for GAMEOVER_LOCK_FRAMES so the player can read it;
+// after that START (not A) starts a new game.
 static void state_gameover(unsigned char pad_new) {
-    if (pad_new & (PAD_START | PAD_A)) {
+    if (over_timer < GAMEOVER_LOCK_FRAMES) {
+        ++over_timer;
+        return;
+    }
+    if (pad_new & PAD_START) {
         session_start();
     }
 }

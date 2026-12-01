@@ -55,6 +55,12 @@ void gfx_attr_set(unsigned char col, unsigned char row, unsigned char pal) {
     attr[i] = (attr[i] & ~(ATTR_PAL_MASK << shift)) | (pal << shift);
 }
 
+void gfx_attr_text(unsigned char col, unsigned char row, unsigned char len, unsigned char pal) {
+    unsigned char i;
+
+    for (i = 0; i < len; ++i) gfx_attr_set(col + i, row, pal);
+}
+
 void gfx_attr_flush(void) {
     vram_adr(ATTR_TABLE_A);
     vram_write(attr, ATTR_BYTES);

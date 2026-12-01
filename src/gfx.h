@@ -12,6 +12,12 @@
 // A string literal at tile (x, y) of nametable A. Rendering must be off.
 #define TEXT_AT(x, y, s)   do { vram_adr(NTADR_A(x, y)); VRAM_TEXT(s); } while (0)
 
+// The same, in background sub-palette pal (0-3). The attribute is buffered until gfx_attr_flush().
+#define TEXT_AT_PAL(x, y, s, pal) do { \
+        TEXT_AT(x, y, s); \
+        gfx_attr_text((x), (y), sizeof(s) - 1, (pal)); \
+    } while (0)
+
 // Turn rendering off before drawing a whole screen. Writes still queued in the VRAM buffer (the HUD
 // numbers of the last frame) are flushed first, so they cannot land on top of the new screen later.
 // It also puts back the game's background tiles 0x80-0xFF, which the title replaces with its picture.
@@ -34,6 +40,8 @@ void gfx_block(unsigned char col, unsigned char row, unsigned char first, unsign
 void gfx_block_queued(unsigned char col, unsigned char row, unsigned char first, unsigned char w, unsigned char h);
 // Give the 2x2 tile area containing (col, row) palette pal. Buffered until gfx_attr_flush().
 void gfx_attr_set(unsigned char col, unsigned char row, unsigned char pal);
+// The same for every column of a run of len tiles at (col, row): the attribute of a line of text.
+void gfx_attr_text(unsigned char col, unsigned char row, unsigned char len, unsigned char pal);
 
 // Write the buffered attribute table to the PPU.
 void gfx_attr_flush(void);

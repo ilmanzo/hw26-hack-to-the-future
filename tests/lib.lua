@@ -350,6 +350,7 @@ end
 -- the title), RIGHT picks the era, SELECT shows its room briefing, A starts the room.
 function T.open_map()
   T.poke(sym.game_state, T.STATE.TITLE)
+  T.wait(TAP_FRAMES)                    -- a Start still held from the caller must be seen released first
   T.press({start = true}, TAP_LONG_FRAMES)
   return T.wait_until(function() return T.u8("game_state") == T.STATE.MAP end, STATE_FRAMES)
 end

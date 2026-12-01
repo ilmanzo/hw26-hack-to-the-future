@@ -23,6 +23,18 @@
 #define TITLE_ART_ROW      2
 #define TITLE_CHR_BANK     8      // 1 KB CHR units 8-9: assets/title.chr, after the 8 KB of graphics.chr
 
+// The title and game over picture's palette (assets/title.h): sub-palette 0 draws the font white, 1 orange,
+// 2 green, 3 white.
+#define TITLE_INK_WHITE    0
+#define TITLE_INK_ORANGE   1
+#define TITLE_INK_GREEN    2
+
+// The credits' lines are coloured by a leading code (1-4: the sub-palettes of text_bg_palette), not written.
+#define INK_PROSE          "\1"
+#define INK_VALUE          "\2"
+#define INK_HEAD           "\3"
+#define INK_ALERT          "\4"
+
 // The cold screens (everything but background_draw) are code in bank 4, next to the boss music (assets/audio.s),
 // to keep the fixed region free: the public functions at the end switch to it and back. The NMI's music engine
 // restores whatever bank it found, so it may interrupt. Banked code must not switch the $8000 bank itself and
@@ -82,16 +94,17 @@ static BANKED void title_screen_draw_b(void) {
     gfx_wipe(0);
     title_art_draw_b(TITLE_ART_ROW);
 
-    // Font tiles are indexed by ASCII (tools/build_chr.py); sub-palette 0 of the title draws them white.
-    TEXT_AT(1, 6, "HACK TO THE FUTURE");
-    TEXT_AT(1, 9, "OPENSUSE");
-    TEXT_AT(1, 10, "HACK WEEK 26");
+    // Font tiles are indexed by ASCII (tools/build_chr.py); the attribute sets the ink of each line.
+    TEXT_AT_PAL(1, 6, "HACK TO THE FUTURE", TITLE_INK_ORANGE);
+    TEXT_AT_PAL(1, 9, "OPENSUSE", TITLE_INK_WHITE);
+    TEXT_AT_PAL(1, 10, "HACK WEEK 26", TITLE_INK_WHITE);
 
-    TEXT_AT(8, 18, "PRESS START OR A");
-    TEXT_AT(8, 20, "SELECT: CREDITS");
-    TEXT_AT(7, 23, "A: JUMP    B: DUCK");
-    TEXT_AT(8, 24, "UP/DOWN: MOVE");
-    TEXT_AT(4, 27, "\"WHERE WE GO, NO ROADS!\"");
+    TEXT_AT_PAL(8, 18, "PRESS START OR A", TITLE_INK_GREEN);
+    TEXT_AT_PAL(8, 20, "SELECT: CREDITS", TITLE_INK_GREEN);
+    TEXT_AT_PAL(7, 23, "A: JUMP    B: DUCK", TITLE_INK_WHITE);
+    TEXT_AT_PAL(8, 24, "UP/DOWN: MOVE", TITLE_INK_WHITE);
+    TEXT_AT_PAL(4, 27, "\"WHERE WE GO, NO ROADS!\"", TITLE_INK_ORANGE);
+    gfx_attr_flush();
 
     ppu_on_all();
 }
@@ -106,16 +119,19 @@ static BANKED void game_over_show_b(unsigned char finished) {
     title_art_draw_b(4);
 
     if (finished) {
-        TEXT_AT(1, 6, "TO BE CONTINUED");
+        TEXT_AT_PAL(1, 6, "TO BE CONTINUED", TITLE_INK_ORANGE);
     } else {
-        TEXT_AT(1, 6, "GAME OVER");
+        TEXT_AT_PAL(1, 6, "GAME OVER", TITLE_INK_ORANGE);
     }
     TEXT_AT(1, 8, "SCORE ");
     hud_digits(score, buf, SCORE_DIGITS);
     vram_write(buf, sizeof buf);
+    gfx_attr_text(1, 8, sizeof("SCORE ") - 1 + SCORE_DIGITS, TITLE_INK_WHITE);
     TEXT_AT(1, 9, "RANK ");
     vram_write(rank_name(), RANK_NAME_LEN);
-    TEXT_AT(7, 20, "PRESS A TO RESTART");
+    gfx_attr_text(1, 9, sizeof("RANK ") - 1 + RANK_NAME_LEN, TITLE_INK_WHITE);
+    TEXT_AT_PAL(5, 20, "PRESS START TO RESTART", TITLE_INK_GREEN);
+    gfx_attr_flush();
     ppu_on_all();
 }
 
@@ -124,10 +140,10 @@ static BANKED void result_card_draw_b(unsigned char clean, unsigned char hacked,
     unsigned int secs = race_frames / FRAMES_PER_S;
 
     gfx_screen_off();
-    pal_bg(screen_bg_palette);
+    pal_bg(text_bg_palette);
     gfx_wipe(3);                         // the HUD rows stay
 
-    TEXT_AT(8, 6, "INSTALL COMPLETE");
+    TEXT_AT_PAL(8, 6, "INSTALL COMPLETE", TEXT_HEAD);
 
     TEXT_AT(8, 8, "RACE TIME ");
     buf[0] = '0' + secs / 60;
@@ -135,71 +151,85 @@ static BANKED void result_card_draw_b(unsigned char clean, unsigned char hacked,
     buf[2] = '0' + (secs % 60) / 10;
     buf[3] = '0' + secs % 10;
     vram_write(buf, RACE_TIME_CHARS);
+    gfx_attr_text(8, 8, sizeof("RACE TIME ") - 1 + RACE_TIME_CHARS, TEXT_VALUE);
 
     TEXT_AT(8, 9, "TERMINALS ");
     buf[0] = '0' + hacked;
     buf[1] = '/';
     buf[2] = '0' + total;
     vram_write(buf, TERMINALS_CHARS);
+    gfx_attr_text(8, 9, sizeof("TERMINALS ") - 1 + TERMINALS_CHARS, TEXT_VALUE);
 
     if (clean) {
-        TEXT_AT(8, 10, "CLEAN ROOM BONUS");
+        TEXT_AT_PAL(8, 10, "CLEAN ROOM BONUS", TEXT_PROSE);
     } else {
-        TEXT_AT(8, 10, "HIT: NO BONUS");
+        TEXT_AT_PAL(8, 10, "HIT: NO BONUS", TEXT_ALERT);
     }
 
     TEXT_AT(8, 12, "SCORE ");
     hud_digits(score, buf, SCORE_DIGITS);
     vram_write(buf, sizeof buf);
+    gfx_attr_text(8, 12, sizeof("SCORE ") - 1 + SCORE_DIGITS, TEXT_VALUE);
 
     TEXT_AT(8, 13, "RANK  ");
     vram_write(rank_name(), RANK_NAME_LEN);
+    gfx_attr_text(8, 13, sizeof("RANK  ") - 1 + RANK_NAME_LEN, TEXT_VALUE);
 
-    TEXT_AT(6, 16, "PRESS A TO CONTINUE");
+    TEXT_AT_PAL(6, 16, "PRESS A TO CONTINUE", TEXT_HEAD);
+    gfx_attr_flush();
 
     ppu_on_all();
 }
 
-// One line per row; keep in step with the README's credits (the CC-BY 3.0 ones are a licence duty).
+// One line per row, each starting with its ink code (INK_*, not written); keep in step with the README's credits
+// (the CC-BY 3.0 ones are a licence duty).
 static const char credits_text[] __attribute__((section(".prg_rom_4.rodata"))) =
-    "CREDITS\n"
+    INK_HEAD "CREDITS\n"
     "\n"
-    "MUSIC BY SHIRU8BIT, CC-BY 3.0\n"
-    "DANGER STREETS, VOIDFILLER,\n"
-    "CAR CHASE (CONVERTED FOR NES)\n"
+    INK_ALERT "MUSIC BY SHIRU8BIT, CC-BY 3.0\n"
     "\n"
-    "MUSIC BY PHILLIP MILLER, CC0\n"
-    "NES 19 UPBEAT, NES 11 SOFT\n"
-    "THEN LOUD, NES 07 JAZZ\n"
+    INK_PROSE "DANGER STREETS, VOIDFILLER,\n"
+    INK_PROSE "CAR CHASE (CONVERTED FOR NES)\n"
     "\n"
-    "STREET: 8-BIT CITY TILE SET\n"
-    "BY GNUDIST, CC0\n"
+    INK_ALERT "MUSIC BY PHILLIP MILLER, CC0\n"
     "\n"
-    "FONT: PRESS START 2P\n"
-    "BY CODEMAN38, SIL OFL 1.1\n"
+    INK_PROSE "NES 19 UPBEAT, NES 11 SOFT,\n"
+    INK_PROSE "THEN LOUD, NES 07 JAZZ\n"
     "\n"
-    "ALL FROM OPENGAMEART.ORG\n"
-    "CC-BY 3.0: CREATIVECOMMONS.ORG/\n"
-    "LICENSES/BY/3.0";
+    INK_VALUE "STREET: 8-BIT CITY TILE SET\n"
+    "\n"
+    INK_PROSE "BY GNUDIST, CC0\n"
+    "\n"
+    INK_VALUE "FONT: PRESS START 2P\n"
+    "\n"
+    INK_PROSE "BY CODEMAN38, SIL OFL 1.1\n"
+    "\n"
+    INK_PROSE "ALL FROM OPENGAMEART.ORG\n"
+    INK_PROSE "CC-BY 3.0: CREATIVECOMMONS.ORG/\n"
+    INK_PROSE "LICENSES/BY/3.0";
 
 static BANKED void credits_show_b(void) {
     const char *p = credits_text;
-    unsigned char row = CREDITS_ROW, n;
+    unsigned char row = CREDITS_ROW, n, i, ink;
 
     gfx_screen_off();
-    pal_bg(screen_bg_palette);
+    pal_bg(text_bg_palette);
     gfx_wipe(0);
     while (*p) {
+        ink = TEXT_PROSE;
+        if (*p >= 1 && *p <= 4) ink = *p++ - 1;   // the line's ink code
         n = strcspn(p, "\n");
         if (n) {
             vram_adr(NTADR_A(CREDITS_COL, row));
             vram_write(p, n);
+            for (i = 0; i < n; ++i) gfx_attr_set(CREDITS_COL + i, row, ink);
         }
         p += n;
         if (*p) ++p;                     // the line break
         ++row;
     }
-    TEXT_AT(8, 25, "PRESS A OR START");
+    TEXT_AT_PAL(8, 27, "PRESS A OR START", TEXT_HEAD);
+    gfx_attr_flush();
     ppu_on_all();
 }
 
@@ -207,7 +237,7 @@ static BANKED void brief_show_b(unsigned char epoch, unsigned char room) {
     static char head[16];
 
     gfx_screen_off();
-    pal_bg(screen_bg_palette);           // also when coming from the warp
+    pal_bg(text_bg_palette);             // also when coming from the warp
     gfx_wipe(3);                         // the HUD rows stay
 
     strcpy(head, room ? "LEVEL _: ROOM" : "LEVEL _: STREET");
@@ -215,39 +245,41 @@ static BANKED void brief_show_b(unsigned char epoch, unsigned char room) {
     if (room && epoch >= 4) strcpy(head + 9, "BOSS");
     vram_adr(NTADR_A(room ? 9 : 8, 4));
     vram_write(head, strlen(head));
+    gfx_attr_text(room ? 9 : 8, 4, strlen(head), TEXT_HEAD);
 
     if (room && epoch >= 4) {
-        TEXT_AT(2, 7, "HACK A TERMINAL: EYE OPENS");
-        TEXT_AT(2, 8, "THEN TAP B TO LICK THE EYE");
-        TEXT_AT(2, 10, "D-PAD: RUN    A: JUMP");
-        TEXT_AT(2, 12, STR(BOSS_HITS_PER_WINDOW) " HITS SHUT THE EYE AGAIN");
-        TEXT_AT(2, 13, STR(BOSS_HP) " HITS BEAT THE MAINFRAME");
-        TEXT_AT(2, 15, "FOE HIT: -" STR(ROOM_HIT_TIME_PENALTY_S) " SEC, NO BONUS");
+        TEXT_AT_PAL(2, 7, "HACK A TERMINAL: EYE OPENS", TEXT_ALERT);
+        TEXT_AT_PAL(2, 8, "THEN TAP B TO LICK THE EYE", TEXT_ALERT);
+        TEXT_AT_PAL(2, 10, "D-PAD: RUN    A: JUMP", TEXT_VALUE);
+        TEXT_AT_PAL(2, 12, STR(BOSS_HITS_PER_WINDOW) " HITS SHUT THE EYE AGAIN", TEXT_PROSE);
+        TEXT_AT_PAL(2, 13, STR(BOSS_HP) " HITS BEAT THE MAINFRAME", TEXT_PROSE);
+        TEXT_AT_PAL(2, 15, "FOE HIT: -" STR(ROOM_HIT_TIME_PENALTY_S) " SEC, NO BONUS", TEXT_ALERT);
         hud_draw_static(HUD_BOSS);              // BOSS, not HACK
         hud_update(1, 0, 0);
     } else if (room) {
-        TEXT_AT(2, 7, "HACK ALL TERMINALS");
-        TEXT_AT(2, 8, "THEN REACH THE OPEN GATE");
-        TEXT_AT(2, 10, "D-PAD: RUN    A: JUMP");
-        TEXT_AT(2, 11, "STAND AT A TERMINAL AND");
-        TEXT_AT(2, 12, "HOLD B TO HACK IT");
-        TEXT_AT(2, 14, "HACKED: +" STR(TERMINAL_POINTS) " PTS, +" STR(HACK_TIME_BONUS_S) " SEC");
-        TEXT_AT(2, 15, "CLEAN ROOM: +" STR(CLEAN_ROOM_POINTS) " PTS");
-        TEXT_AT(2, 16, "FOE HIT: -" STR(ROOM_HIT_TIME_PENALTY_S) " SEC, NO BONUS");
+        TEXT_AT_PAL(2, 7, "HACK ALL TERMINALS", TEXT_ALERT);
+        TEXT_AT_PAL(2, 8, "THEN REACH THE OPEN GATE", TEXT_ALERT);
+        TEXT_AT_PAL(2, 10, "D-PAD: RUN    A: JUMP", TEXT_VALUE);
+        TEXT_AT_PAL(2, 11, "STAND AT A TERMINAL AND", TEXT_VALUE);
+        TEXT_AT_PAL(2, 12, "HOLD B TO HACK IT", TEXT_VALUE);
+        TEXT_AT_PAL(2, 14, "HACKED: +" STR(TERMINAL_POINTS) " PTS, +" STR(HACK_TIME_BONUS_S) " SEC", TEXT_PROSE);
+        TEXT_AT_PAL(2, 15, "CLEAN ROOM: +" STR(CLEAN_ROOM_POINTS) " PTS", TEXT_PROSE);
+        TEXT_AT_PAL(2, 16, "FOE HIT: -" STR(ROOM_HIT_TIME_PENALTY_S) " SEC, NO BONUS", TEXT_ALERT);
         hud_draw_static(HUD_ROOM);              // HACK, not SPD, and the room's year
         hud_update(1, 0, 0);
     } else {
-        TEXT_AT(2, 7, "REACH " STR(MPH_WARP) " MPH TO TIME WARP");
-        TEXT_AT(2, 9, "UP/DOWN: CHANGE LANE");
-        TEXT_AT(2, 10, "A: JUMP    B: DUCK");
-        TEXT_AT(2, 11, "HOLD RIGHT: GO FASTER");
-        TEXT_AT(2, 13, "CRASH: -" STR(CRASH_MPH_LOSS) " MPH, -" STR(HIT_TIME_PENALTY_S) " SEC");
-        TEXT_AT(2, 15, "DODGE: +" STR(DODGE_POINTS) " PTS EACH");
-        TEXT_AT(2, 16, "KEEP DODGING: SCORE UP TO X" STR(MULT_MAX));
-        TEXT_AT(2, 17, "A CRASH RESETS THE BONUS");
+        TEXT_AT_PAL(2, 7, "REACH " STR(MPH_WARP) " MPH TO TIME WARP", TEXT_ALERT);
+        TEXT_AT_PAL(2, 9, "UP/DOWN: CHANGE LANE", TEXT_VALUE);
+        TEXT_AT_PAL(2, 10, "A: JUMP    B: DUCK", TEXT_VALUE);
+        TEXT_AT_PAL(2, 11, "HOLD RIGHT: GO FASTER", TEXT_VALUE);
+        TEXT_AT_PAL(2, 13, "CRASH: -" STR(CRASH_MPH_LOSS) " MPH, -" STR(HIT_TIME_PENALTY_S) " SEC", TEXT_ALERT);
+        TEXT_AT_PAL(2, 15, "DODGE: +" STR(DODGE_POINTS) " PTS EACH", TEXT_PROSE);
+        TEXT_AT_PAL(2, 16, "KEEP DODGING: SCORE UP TO X" STR(MULT_MAX), TEXT_PROSE);
+        TEXT_AT_PAL(2, 17, "A CRASH RESETS THE BONUS", TEXT_PROSE);
     }
-    TEXT_AT(2, 20, "CLOCK AT ZERO: GAME OVER");
-    TEXT_AT(8, 25, "PRESS A OR START");
+    TEXT_AT_PAL(2, 20, "CLOCK AT ZERO: GAME OVER", TEXT_ALERT);
+    TEXT_AT_PAL(8, 25, "PRESS A OR START", TEXT_HEAD);
+    gfx_attr_flush();
 
     ppu_on_all();
 }

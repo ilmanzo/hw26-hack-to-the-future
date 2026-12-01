@@ -113,6 +113,13 @@
 // sees it (it never times out).
 #define BRIEF_SKIP_FRAMES    60
 
+// The game over / TO BE CONTINUED screen ignores the pad for this long, so the player can read it, and
+// then starts a new game only on Start (main.c: state_gameover).
+#define GAMEOVER_LOCK_FRAMES 180
+#if GAMEOVER_LOCK_FRAMES > 255
+#error "GAMEOVER_LOCK_FRAMES must fit the game over screen's frame counter (a byte)"
+#endif
+
 // Hacking: hold B this long next to a terminal.
 #define HACK_FRAMES_1990     60
 #define HACK_FRAMES_2000     75

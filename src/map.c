@@ -16,6 +16,7 @@
 
 #define NODES            5
 #define NODE_ROW         10      // top row of the 2x2 nodes (even, for the palette)
+#define MAP_ACCENT       3       // screen_bg_palette: yellow ink for the title, the years and the stop
 
 static const unsigned char node_col[NODES] = { 4, 10, 16, 22, 28 };   // left column (even)
 static const char years[NODES][4] = { {'1','9','9','0'}, {'2','0','0','0'}, {'2','0','1','0'},
@@ -39,7 +40,7 @@ void map_show(unsigned char epoch) {
 
     gfx_wipe(3);                         // the HUD rows stay
 
-    TEXT_AT(12, 5, "TIME MAP");
+    TEXT_AT_PAL(12, 5, "TIME MAP", MAP_ACCENT);
 
     for (i = 0; i < NODES; ++i) {
         unsigned char col = node_col[i];
@@ -51,12 +52,14 @@ void map_show(unsigned char epoch) {
         gfx_attr_set(col, NODE_ROW, i == NODES - 1 ? 2 : 1);
         vram_adr(NTADR_A(col - 1, NODE_ROW + 3));
         vram_write(years[i], sizeof years[i]);
+        gfx_attr_text(col - 1, NODE_ROW + 3, sizeof years[i], MAP_ACCENT);
     }
 
     TEXT_AT(11, 17, "NEXT STOP");
     vram_adr(NTADR_A(8, 19));
     vram_write(names[epoch], sizeof names[epoch]);
-    TEXT_AT(10, 24, "PRESS A TO GO");
+    gfx_attr_text(8, 19, sizeof names[epoch], MAP_ACCENT);
+    TEXT_AT_PAL(10, 24, "PRESS A TO GO", MAP_ACCENT);
 #if DEV_LEVEL_SELECT
     TEXT_AT(4, 26, "LEFT/RIGHT: PICK A LEVEL");
     TEXT_AT(5, 27, "A: RACE    SELECT: ROOM");

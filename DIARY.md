@@ -74,3 +74,5 @@ Geeko blinks his eye and flicks his tail.
 2026-11-30 - Font replaced by Press Start 2P (OFL, `assets/font/`, drawn at 8 px by `build_chr.py`); a rule under the HUD in nametable row 3 (the `_` tile). The two HUD lines are still 1 px apart: glyphs are 7 px in an 8 px cell.
 
 2026-11-30 - Pause on Start in the race and rooms: PAUSED text on HUD row 2, clock, music and hit shake stop, a beep confirms (`pause_toggle` in `main.c`, `tests/pause.lua`).
+
+2026-12-01 - Text screens in colour: each line picks a sub-palette (green prose, white values, yellow headings, orange warnings), the title/game over use the picture palette, the map got yellow accents and the credits blank lines so a heading owns its rows; the game over screen ignores the pad for 3 s (`GAMEOVER_LOCK_FRAMES`) and restarts only on Start.

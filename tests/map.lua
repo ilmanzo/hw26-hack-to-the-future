@@ -173,9 +173,14 @@ local function body()
   check(T.nt_text(ENDING_TITLE_COL, ENDING_TITLE_ROW, #"TO BE CONTINUED") == "TO BE CONTINUED", "the ending says TO BE CONTINUED")
   check(T.nt_text(ENDING_RANK_COL, ENDING_RANK_ROW, #"RANK ") == "RANK ", "the ending shows the rank")
   check(T.bg_hi_tile_from("assets/title.chr", 0) and T.nt_tile(TITLE_ART_COL, TITLE_ART_ROW + 1) ~= 0, "the ending shows the surfing Geeko picture")
+  wait(REACT_FRAMES)   -- the frame the screen was drawn in may still show it blank
   T.shot("ending")
   press({a = true}, TAP_FRAMES)
-  check(reach(STATE.MAP) and u8("epoch") == 0, "A starts a new game at the first era")
+  wait(REACT_FRAMES)
+  check(u8("game_state") == STATE.GAMEOVER, "A does not restart the ending")
+  wait(tuning("GAMEOVER_LOCK_FRAMES"))
+  press({start = true}, TAP_FRAMES)
+  check(reach(STATE.MAP) and u8("epoch") == 0, "Start after the ending's pause starts a new game at the first era")
 
   -- The level-select cheat (DEV_LEVEL_SELECT): LEFT/RIGHT pick a level, A races it, SELECT enters its room.
   check(T.open_map(), "open the map for the cheat")

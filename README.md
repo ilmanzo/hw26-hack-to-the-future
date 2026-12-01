@@ -34,7 +34,7 @@ Boss fight against The Mainframe.
 | Rooms (1990, 2000, 2010, 2020): run and jump with coyote time (5 frames) and jump buffer (6 frames), pause on Start (race and rooms: text, clock and music stop, a beep confirms), hack terminals (hold `B`), era foes and hazards, exit gate | Playable drafts, tested by bots (`tests/room.lua`, `tests/rooms.lua`, `tests/pause.lua`) |
 | Time map between levels (eras on a line, Geeko blinking over the next); dev cheats for testing (pick any level, invulnerability) overridable in `src/tuning.h` (disabled in release builds) | Works |
 | MMC3 port (scanline IRQ split) | Done |
-| Title, credits and shared screens: Hack Week 26 look (green on teal; surfing Geeko on title, game over and TO BE CONTINUED), credits screen on SELECT | Works |
+| Title, credits and shared screens: Hack Week 26 look (green prose, white values and yellow headings on teal; surfing Geeko on title, game over and TO BE CONTINUED), credits screen on SELECT | Works |
 | The boss, THE MAINFRAME: hack a terminal to open its eye, lick the eye with the tongue (9 hits), dodge its firewall (flame jets, a wall of flames) and a drone, which ramp up as it loses hit points | Playable draft, played through by a bot (`tests/boss.lua`); art and balance are a first sketch |
 | Story screens, the boss overload / WIN sequence, per-era CHR banks | Not started |
 
@@ -59,7 +59,8 @@ Open work is listed in [`plan.md`](plan.md) section 0.
 | Hack a terminal (room) | hold `B` next to it |
 | Lick with the tongue (boss room) | tap `B` away from a terminal |
 | Pause (rooms) | `Start` |
-| Start / restart, skip the map | `Start` or `A` |
+| Start / skip the map | `Start` or `A` |
+| Restart after game over (the screen ignores the pad for 3 s) | `Start` |
 | View credits (title screen) | `Select` |
 | Cheat (dev ROM only, build option `DEV_LEVEL_SELECT`): pick a level on the map | `Left` / `Right`, then `A` for its race or `Select` for its room |
 

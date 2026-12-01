@@ -36,9 +36,11 @@ static const unsigned char race_bg_palette[4][16] = {
 // brick (mortar, brick, highlight), the hack bar and the text; 1: the era's terminals (frame, waiting screen, hacked screen:
 // green in every era); 2: gate and laser (red, orange, green); 3: sparks and the sparking machine (dark grey, blue, white;
 // the boss's head). The boss has the terminals of 2020.
-#define ROOM_PAL_2_3 \
-    C_BLACK, C_FIRE_RED, C_MCFLY_ORANGE, 0x2a, \
+#define ROOM_PAL_2 \
+    C_BLACK, C_FIRE_RED, C_MCFLY_ORANGE, 0x2a
+#define ROOM_PAL_3 \
     C_BLACK, C_DARK_GRAY, C_ELECTRIC_BLU, C_WHITE
+#define ROOM_PAL_2_3 ROOM_PAL_2, ROOM_PAL_3
 #define TERM_GREEN 0x2a
 static const unsigned char room_bg_palette[5][16] = {
     { C_BLACK, 0x06, C_FIRE_RED, C_WHITE, C_BLACK, 0x37, 0x11, TERM_GREEN, ROOM_PAL_2_3 },               // 1990: red brick, beige CRT
@@ -48,14 +50,31 @@ static const unsigned char room_bg_palette[5][16] = {
     { 0x03, 0x02, 0x13, C_WHITE, C_BLACK, C_DARK_GRAY, 0x24, TERM_GREEN, ROOM_PAL_2_3 }                 // boss: violet, with brick of dark blue and purple
 };
 
-// The shared screens, coloured after the Hack Week 26 artwork (concept-art/hw26/). The map, briefings, credits, result
-// card and TO BE CONTINUED are the blueprint: green lines on dark teal (sub-palette 0 is the text and the HUD; 1 and 2
-// are the map's nodes, as room_bg_palette[0]). The title's palette comes with its picture (assets/title.h).
+// The shared screens, coloured after the Hack Week 26 artwork (concept-art/hw26/). The map is the blueprint: green
+// lines on dark teal (sub-palette 0 is the text and the HUD; 1 and 2 are the map's nodes, as room_bg_palette[0]);
+// sub-palette 3 is its yellow accent. The title's palette comes with its picture (assets/title.h).
 #define HW_TEAL        0x0c
 #define HW_LINE        0x2a
 static const unsigned char screen_bg_palette[16] = {
-    HW_TEAL, 0x06, C_FIRE_RED, HW_LINE, C_BLACK, 0x37, 0x11, TERM_GREEN, ROOM_PAL_2_3
+    HW_TEAL, 0x06, C_FIRE_RED, HW_LINE,
+    C_BLACK, 0x37, 0x11, TERM_GREEN,
+    ROOM_PAL_2,
+    HW_TEAL, C_BLACK, C_DARK_GRAY, C_FIRE_YELLOW
 };
+
+// The text screens (briefings, result card, credits): the same teal backdrop, but every sub-palette draws the font
+// in another colour. The font's pixels are colour 3 of the sub-palette, so that entry is the line's ink: 0 green
+// prose, 1 white values, 2 yellow headings, 3 orange warnings.
+static const unsigned char text_bg_palette[16] = {
+    HW_TEAL, 0x06, C_FIRE_RED, HW_LINE,
+    HW_TEAL, C_BLACK, C_DARK_GRAY, C_WHITE,
+    HW_TEAL, C_BLACK, C_DARK_GRAY, C_FIRE_YELLOW,
+    HW_TEAL, C_BLACK, C_DARK_GRAY, C_MCFLY_ORANGE
+};
+#define TEXT_PROSE     0
+#define TEXT_VALUE     1
+#define TEXT_HEAD      2
+#define TEXT_ALERT     3
 
 // Sprite Palette (4 sub-palettes of 4 colors each)
 static const unsigned char spr_palette[16] = {
