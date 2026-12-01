@@ -473,7 +473,9 @@
           core: 'fceumm',
           rom: romData,
           element: canvas,
+          size: { width: 768, height: 576 }, // 4:3 = NES aspect, matches #viewport-container
           retroarchConfig: {
+            video_scale_integer: false,
             input_player1_a: 'x',
             input_player1_b: 'z',
             input_player1_start: 'enter',
