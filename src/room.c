@@ -445,9 +445,11 @@ static void draw_foes(void) {
         t = foe_type[i];
         if (!((foe_mask >> i) & 1)) continue;
         switch (foe_move[t]) {
-        case MOVE_FALL:       // a shadow where it will land, then the tile itself
-            if (foe_cnt[i] < CEILING_SHADOW_FRAMES) oam_meta_spr(foe_x[i] >> 8, foe_land[i] + CEILING_SHADOW_DY, SprShadow);
-            else if (ceiling_falling(i)) oam_meta_spr(foe_x[i] >> 8, (unsigned char)ceiling_top(i), foe_sprite[t]);
+        case MOVE_FALL:       // the tile appears in the ceiling with a shadow where it will land, hangs there, then falls
+            if (foe_cnt[i] < CEILING_SHADOW_FRAMES) {
+                oam_meta_spr(foe_x[i] >> 8, foe_land[i] + CEILING_SHADOW_DY, SprShadow);
+                oam_meta_spr(foe_x[i] >> 8, (unsigned char)foe_y[i], foe_sprite[t]);
+            } else if (ceiling_falling(i)) oam_meta_spr(foe_x[i] >> 8, (unsigned char)ceiling_top(i), foe_sprite[t]);
             break;
         case MOVE_LASER:      // on the background
         case MOVE_SPARK:

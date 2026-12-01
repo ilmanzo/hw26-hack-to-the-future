@@ -184,7 +184,7 @@ Every iteration of the core loop in `main.c` executes the following sequence:
 * **Room Foes**: Run deterministic movement patterns:
   - `MOVE_PATROL`: Standard platform walker (drones, bugs, bots).
   - `MOVE_HOVER`: Sine-wave bobbing drone.
-  - `MOVE_FALL`: Ceiling hazard that displays a warning shadow on the floor before dropping.
+  - `MOVE_FALL`: Ceiling hazard that appears in the ceiling with a warning shadow on the floor, hangs for `CEILING_SHADOW_FRAMES`, then drops.
   - `MOVE_LASER` / `MOVE_SPARK`: Timed hazards that cycle between inactive, warning/telegraph, and dangerous states.
 
 ### D. The Boss: The Mainframe (`boss.c`)
