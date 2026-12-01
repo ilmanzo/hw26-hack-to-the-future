@@ -146,6 +146,7 @@ static void room_begin(void) {
 }
 
 static void game_over_begin(unsigned char finished) {
+    scene = SCENE_BLANK;            // the screen has no sprites left from the race or the room
     sfx_music(MUSIC_OVER);
     game_state = STATE_GAMEOVER;
     over_timer = 0;
@@ -240,7 +241,6 @@ static void state_room(unsigned char pad, unsigned char pad_new) {
 static void state_result(unsigned char pad_new) {
     if (pad_new & (PAD_START | PAD_A)) {
         if (epoch >= BOSS_EPOCH) {   // the boss room was the last
-            scene = SCENE_BLANK;
             game_over_begin(1);
         } else {
             ++epoch;        // the next era; BOSS_EPOCH is the boss

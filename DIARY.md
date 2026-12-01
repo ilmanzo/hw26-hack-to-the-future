@@ -76,3 +76,5 @@ Geeko blinks his eye and flicks his tail.
 2026-11-30 - Pause on Start in the race and rooms: PAUSED text on HUD row 2, clock, music and hit shake stop, a beep confirms (`pause_toggle` in `main.c`, `tests/pause.lua`).
 
 2026-12-01 - Text screens in colour: each line picks a sub-palette (green prose, white values, yellow headings, orange warnings), the title/game over use the picture palette, the map got yellow accents and the credits blank lines so a heading owns its rows; the game over screen ignores the pad for 3 s (`GAMEOVER_LOCK_FRAMES`) and restarts only on Start.
+
+2026-12-01 - Game over after a race or a room kept racing/room sprites on screen: `game_over_begin()` now sets `scene = SCENE_BLANK` (the loop redrew them every frame); `tests/smoke.lua` checks no sprite is shown.

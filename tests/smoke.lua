@@ -1,7 +1,7 @@
 -- Headless smoke test of the race for Mesen2 (--testRunner). Run with `make test`.
 -- Helpers live in tests/lib.lua; balance numbers come from src/tuning.h.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
-local OAM_SPRITES, OAM_X, BYTE_MAX, GEEKO_X, GEEKO_TILE, HUD_COL, BUG_H, BOOT_FRAMES, REACT_FRAMES, MAX_SPRITES_PER_LINE = T.import("OAM_SPRITES OAM_X BYTE_MAX GEEKO_X GEEKO_TILE HUD_COL BUG_H BOOT_FRAMES REACT_FRAMES MAX_SPRITES_PER_LINE")
+local OAM_SPRITES, OAM_ENTRY_BYTES, OAM_Y_HIDDEN, OAM_X, BYTE_MAX, GEEKO_X, GEEKO_TILE, HUD_COL, BUG_H, BOOT_FRAMES, REACT_FRAMES, MAX_SPRITES_PER_LINE = T.import("OAM_SPRITES OAM_ENTRY_BYTES OAM_Y_HIDDEN OAM_X BYTE_MAX GEEKO_X GEEKO_TILE HUD_COL BUG_H BOOT_FRAMES REACT_FRAMES MAX_SPRITES_PER_LINE")
 local sym, u8, u16, poke, check = T.import("sym u8 u16 poke check")
 local wait, press, wait_until, tuning, STATE = T.import("wait press wait_until tuning STATE")
 
@@ -490,6 +490,11 @@ local function body()
   wait(REACT_FRAMES)
   check(u8("game_state") == STATE.GAMEOVER, "A never restarts the game")
   wait(REACT_FRAMES + 1)   -- the text reaches the PPU through the VRAM buffer, one NMI later
+  local shown = 0
+  for i = 0, OAM_SPRITES - 1 do
+    if emu.read(i * OAM_ENTRY_BYTES, T.OAM) < OAM_Y_HIDDEN then shown = shown + 1 end
+  end
+  check(shown == 0, "game over screen has no sprites (" .. shown .. " on screen)")
   check(shows(OVER_COL, OVER_ROW, OVER_TEXT) and shows(RESTART_COL, RESTART_ROW, RESTART_TEXT),
         "game over screen says GAME OVER / PRESS START TO RESTART")
   local score_text = string.format("SCORE %05d", u16("score"))
