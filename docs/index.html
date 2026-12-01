@@ -77,7 +77,8 @@
       overflow: hidden;
     }
 
-    #nes-canvas {
+    /* Nostalgist renames the canvas id to "canvas", so select by parent */
+    #viewport-container canvas {
       width: 100% !important;
       height: 100% !important;
       image-rendering: pixelated;
@@ -473,7 +474,6 @@
           core: 'fceumm',
           rom: romData,
           element: canvas,
-          size: { width: 768, height: 576 }, // 4:3 = NES aspect, matches #viewport-container
           retroarchConfig: {
             video_scale_integer: false,
             input_player1_a: 'x',
