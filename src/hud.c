@@ -8,6 +8,7 @@
 
 #define YEAR_DIGITS        4
 #define HUD_ROW2_LEN       29
+#define CLOCK_BLINK_BIT    8      // time_left bit that blanks the clock in its last CLOCK_WARN_S: 8 frames blank, 8 shown
 
 // Sprite 0 sits on the rule's line (nametable row 3's bottom pixel row, 31): the hit is there and split() writes
 // the scroll a few dots later, so the street (row 4 on) scrolls from line 32. The rule is the same all along, so
@@ -19,7 +20,7 @@
 
 // What the screen shows now, so hud_update() only writes changes (0xff: unknown, write it).
 static unsigned int last_secs, last_score, last_hi;
-static unsigned char last_mult, last_a, last_total;
+static unsigned char last_mult, last_a, last_total, last_blank;
 static char row2_buf[HUD_ROW2_LEN];
 
 static void hud_row2_build(unsigned char in_room) {
@@ -96,12 +97,14 @@ void hud_update(unsigned char in_room, unsigned char hacked, unsigned char total
     static char buf_num[SCORE_DIGITS];
     unsigned int secs = (time_left + 59) / 60;   // rounded up: the full time until a full second has passed
     unsigned char a = in_room ? hacked : mph;
+    unsigned char blank = secs <= CLOCK_WARN_S && (time_left & CLOCK_BLINK_BIT);
 
     // Only what changed goes into the VRAM buffer: the NMI can flush about 100 bytes per vblank.
-    if (secs != last_secs) {
+    if (secs != last_secs || blank != last_blank) {
         last_secs = secs;
-        clock_to_str(secs, buf_time);
-        multi_vram_buffer_horz(buf_time, sizeof buf_time, NTADR_A(6, 1));
+        last_blank = blank;
+        if (!blank) clock_to_str(secs, buf_time);
+        multi_vram_buffer_horz(blank ? "     " : buf_time, sizeof buf_time, NTADR_A(6, 1));
     }
 
     if (mult != last_mult) {

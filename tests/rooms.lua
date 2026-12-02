@@ -61,7 +61,7 @@ local QUIET_FRAMES = 4            -- the beam has been blank this many frames in
 -- Frames to wait.
 local TAP_FRAMES = 2              -- a button held long enough to register
 local MAP_READY_FRAMES = 25       -- the map takes SELECT (it ignores buttons for MAP_SKIP_FRAMES first)
-local GHOST_FRAMES = 200          -- invuln, so that no hit counts
+local GHOST_FRAMES = 204          -- invuln, so that no hit counts; a multiple of 4 (no shake) that, after the frame's decrement, leaves Geeko drawn, not blinked out
 local SPRITE_SCAN_FRAMES = 300    -- watching the sprites per scanline
 local HACK_TIMEOUT_MARGIN = 10    -- on top of the era's hack frames, before a hack wait gives up
 local GATE_FRAMES = 20            -- touching the open gate ends the room
@@ -233,15 +233,54 @@ local foe_tests = {
     check(safe_for((spark.c0 - SPARK_SAFE_COLS) * TILE_PX, SPARK_STAND_Y, SPARKS_SAFE_FRAMES), "the left of the terminal's zone, 3 tiles from the sparks, is safe for a whole cycle")
   end,
   [3] = function(info)
-    local bots, hook = foes_of(info, "BOT"), foes_of(info, "HOOK")[1]
+    local bots, hooks = foes_of(info, "BOT"), foes_of(info, "HOOK")
     local r = watch(TILE.BOT, BOT_WATCH_FRAMES)
     check(near(r.xlo, bots[1].c0 * TILE_PX) and near(r.xhi, (bots[2].c1 + 1) * TILE_PX - SPRITE_PX), "the two bots patrol their paths (x " .. r.xlo .. ".." .. r.xhi .. ")")
     check(near(r.path, BOT_WATCH_FRAMES * tuning("ROOM_BOT_SPEED") / FP_ONE, BOT_PATH_TOL_PX), "a bot walks " .. r.path .. " px in " .. BOT_WATCH_FRAMES .. " frames")
     check(hit_within(bots[1].c0 * TILE_PX + BOT_HIT_DX, BOT_SHELF_Y, BOT_HIT_FRAMES), "a bot hurts Geeko")
-    r = watch(TILE.HOOK, HOOK_WATCH_FRAMES)
-    check(near(r.ylo, hook.row * TILE_PX - tuning("ROOM_HOOK_PX")) and near(r.yhi, hook.row * TILE_PX + tuning("ROOM_HOOK_PX")) and r.xlo == r.xhi,
-          "the hook bobs up and down on its column (y " .. r.ylo .. ".." .. r.yhi .. ")")
-    check(hit_within(hook.c0 * TILE_PX, FLOOR_Y, HOOK_HIT_FRAMES), "the hook hurts Geeko on the floor under it")
+    local left, right = hooks[1].c0 < hooks[2].c0 and hooks[1] or hooks[2], hooks[1].c0 < hooks[2].c0 and hooks[2] or hooks[1]
+    local left_top_y = left.row * TILE_PX - tuning("ROOM_HOOK_PX")
+    local right_bottom_y = right.row * TILE_PX + tuning("ROOM_HOOK_PX")
+    local lr = {xlo = BYTE_MAX, xhi = 0, ylo = BYTE_MAX, yhi = 0}
+    local rr = {xlo = BYTE_MAX, xhi = 0, ylo = BYTE_MAX, yhi = 0}
+    local right_at_left_top
+    for _ = 1, HOOK_WATCH_FRAMES do
+      ghost()
+      local ly, lx, ry, rx
+      for i = 0, OAM_SPRITES - 1 do
+        local y, t, x = sprite(i)
+        if y < OAM_Y_HIDDEN and t == TILE.HOOK then
+          if x == left.c0 * TILE_PX then ly, lx = y, x end
+          if x == right.c0 * TILE_PX then ry, rx = y, x end
+        end
+      end
+      if ly and lx then
+        lr.xlo, lr.xhi = math.min(lr.xlo, lx), math.max(lr.xhi, lx)
+        lr.ylo, lr.yhi = math.min(lr.ylo, ly), math.max(lr.yhi, ly)
+        if ly == left_top_y and ry then right_at_left_top = ry end
+      end
+      if ry and rx then
+        rr.xlo, rr.xhi = math.min(rr.xlo, rx), math.max(rr.xhi, rx)
+        rr.ylo, rr.yhi = math.min(rr.ylo, ry), math.max(rr.yhi, ry)
+      end
+      wait(1)
+    end
+    check(near(lr.ylo, left.row * TILE_PX - tuning("ROOM_HOOK_PX")) and near(lr.yhi, left.row * TILE_PX + tuning("ROOM_HOOK_PX")) and lr.xlo == lr.xhi,
+          "the left hook bobs up and down on its column (y " .. lr.ylo .. ".." .. lr.yhi .. ")")
+    check(near(rr.ylo, right.row * TILE_PX - tuning("ROOM_HOOK_PX")) and near(rr.yhi, right.row * TILE_PX + tuning("ROOM_HOOK_PX")) and rr.xlo == rr.xhi,
+          "the right hook bobs up and down on its column (y " .. rr.ylo .. ".." .. rr.yhi .. ")")
+    check(right_at_left_top and near(right_at_left_top, right_bottom_y, 4),
+          "the hooks move in opposite phase (right hook at y " .. tostring(right_at_left_top) .. " when left at top)")
+    check(hit_within(right.c0 * TILE_PX, FLOOR_Y, HOOK_HIT_FRAMES), "the right hook hurts Geeko on the floor under it")
+    hero.teleport(32, 160)
+    wait(REACT_FRAMES)
+    local shelf_worst = 0
+    for _ = 1, 256 do
+      ghost()
+      wait(1)
+      shelf_worst = math.max(shelf_worst, T.max_sprites_per_scanline())
+    end
+    check(shelf_worst <= MAX_SPRITES_PER_LINE, "at most 8 sprites on a scanline while standing on the shelf (" .. shelf_worst .. ")")
   end,
 }
 

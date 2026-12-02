@@ -112,9 +112,10 @@ local DRONE_BOB_SLACK_PX, BUG_HOP_SLACK_PX = 2, 4   -- a foe must rise to within
 local GAMEOVER_TRACK, INTRO_TRACK = 5, 0            -- music_playing
 local GAMEOVER_TEST_SCORE, GAMEOVER_TEST_LEFT = 14000, 120   -- the clock left (frames) when the game-over test starts
 local RACE_S, RACE_NOMINAL_TOL_FRAMES = 30, 100       -- a clean race takes about RACE_S seconds, +- this many frames
-local MIN_CLEAN_DODGES = 25
+local MIN_CLEAN_DODGES = 21                           -- era 0 is the easiest: measured ~26 dodges (was ~33 before difficulty scaling), with a ~20% margin
 
 -- Model of a flawless game: races, terminals, clean rooms, times in rooms and boss are guesses (s).
+-- Sum of clean races across all 4 eras.
 local MODEL_RACES, MODEL_TERMINALS, MODEL_CLEAN_ROOMS = 4, 18, 5
 local MODEL_ROOMS_S, MODEL_BOSS_S = 25 + 35 + 40 + 50, 60
 local MODEL_TARGET_POINTS, MODEL_TOL_POINTS = 26000, 500
@@ -152,7 +153,10 @@ local function plant_bug(lane) plant(OBS_BUG, lane - GROUND_LIFT, BUG_H) end
 
 -- Let the game spawn a drone itself (the type is random) and drop it onto the player's lane, keeping
 -- the height the game gives a drone above its lane. Other types are discarded.
+-- 1990 has no drones, so temporarily set epoch to 1 around the spawn.
 local function plant_spawned_drone(lane)
+  local old_epoch = u8("epoch")
+  poke(sym.epoch, 1)
   for _ = 1, DRONE_TRIES do
     spawn_now()
     wait(1)
@@ -160,6 +164,7 @@ local function plant_spawned_drone(lane)
       local o = slot_addr(slot)
       if emu.read(o + OBS_ACTIVE, T.RAM) == 1 then
         if emu.read(o + OBS_TYPE, T.RAM) == OBS_DRONE then
+          poke(sym.epoch, old_epoch)
           no_spawns()
           poke(o + OBS_X, GEEKO_BOX_X)    -- on Geeko: x, his lane, the lowest point of the bob
           poke(o + OBS_LANE, lane)
@@ -171,6 +176,7 @@ local function plant_spawned_drone(lane)
       end
     end
   end
+  poke(sym.epoch, old_epoch)
   return false
 end
 
@@ -217,6 +223,32 @@ local function body()
   check(hud_top() == T.full_clock() .. "  YEAR 1985  X1", "HUD row 1 shows the clock, year and multiplier (found '" .. hud_top() .. "')")
   check(T.palette(0) == BLACK and T.palette(SKY_ENTRY) == SKY_BLUE, "the race is a black-backed street with a blue sky colour (background " .. hex(T.palette(0)) .. ", sky " .. hex(T.palette(SKY_ENTRY)) .. ")")
   no_spawns()
+
+  T.section("clock blink")
+  -- In its last CLOCK_WARN_S seconds the clock blinks (hud.c): digits, then blank, for 8 frames each.
+  -- Read the PPU each frame of a watch, as the clock is drawn on the top row.
+  local BLINK_WATCH_FRAMES, BLANK_CLOCK = 32, string.rep(" ", HUD_CLOCK_LEN)
+  local function watch_clock()
+    local digits, blank, other = false, false, false
+    for _ = 1, BLINK_WATCH_FRAMES do
+      wait(1)
+      local text = T.nt_text(HUD_CLOCK_COL, HUD_TOP_ROW, HUD_CLOCK_LEN)
+      if text:match("^%d%d:%d%d$") then digits = true
+      elseif text == BLANK_CLOCK then blank = true
+      else other = true end
+    end
+    return digits, blank, other
+  end
+  local warn, saved_left = tuning("CLOCK_WARN_S"), u16("time_left")
+  T.poke16("time_left", (warn + 10) * FPS)
+  local digits, blank, other = watch_clock()
+  check(digits and not blank and not other, "the clock shows its digits above CLOCK_WARN_S (digits " .. tostring(digits) .. ", blank " .. tostring(blank) .. ")")
+  T.poke16("time_left", (warn - 10) * FPS)
+  digits, blank, other = watch_clock()
+  check(digits and blank and not other, "the clock blinks in its last CLOCK_WARN_S seconds (digits " .. tostring(digits) .. ", blank " .. tostring(blank) .. ")")
+  T.poke16("time_left", saved_left)
+  digits, blank, other = watch_clock()
+  check(digits and not blank and not other, "the clock stops blinking above CLOCK_WARN_S again")
 
   T.section("scroll split")
   -- The scroll split must land on SPLIT_LINE so the playfield scrolls from the line below.
@@ -524,23 +556,10 @@ local function body()
   check(reached and frames >= expected - RACE_TOL_FRAMES and frames <= expected + RACE_TOL_FRAMES
         and frames >= (RACE_S * FPS - RACE_NOMINAL_TOL_FRAMES) and frames <= (RACE_S * FPS + RACE_NOMINAL_TOL_FRAMES),
         "a clean race reaches 88 MPH in about " .. RACE_S .. " s (" .. frames .. " frames, expected " .. expected .. ")")
-  local race_score, race_dodges = u16("score"), u16("dodges")
-  print(string.format("INFO  clean race: %d points, %d dodges, multiplier %d", race_score, race_dodges, u8("mult")))
-  check(race_dodges >= MIN_CLEAN_DODGES, "a clean race passes at least " .. MIN_CLEAN_DODGES .. " obstacles (" .. race_dodges .. ")")
+  local race_score_1990, race_dodges_1990 = u16("score"), u16("dodges")
+  print(string.format("INFO  clean race 1990: %d points, %d dodges, multiplier %d", race_score_1990, race_dodges_1990, u8("mult")))
+  check(race_dodges_1990 >= MIN_CLEAN_DODGES, "a clean race passes at least " .. MIN_CLEAN_DODGES .. " obstacles (" .. race_dodges_1990 .. ")")
   check(u16("time_left") >= full - frames - RACE_TOL_FRAMES, "no time lost in the clean race")
-
-  -- Model of a flawless game: 4 clean races, 18 terminals, 5 clean rooms, and
-  -- the clock left at the end times FINISH_POINTS_PER_S. Room and boss times are guesses until the
-  -- rooms are measured; the target is 26,000.
-  local races = MODEL_RACES
-  local spent = races * frames // FPS + MODEL_ROOMS_S + MODEL_BOSS_S - MODEL_TERMINALS * tuning("HACK_TIME_BONUS_S")
-  local left = math.min(tuning("GAME_TIME_S") - spent, tuning("TIME_MAX_S"))
-  local perfect = races * race_score + MODEL_TERMINALS * tuning("TERMINAL_POINTS") + MODEL_CLEAN_ROOMS * tuning("CLEAN_ROOM_POINTS")
-                  + left * tuning("FINISH_POINTS_PER_S")
-  print(string.format("INFO  flawless game model: %d points (races %d, terminals %d, clean rooms %d, finish %d)",
-        perfect, races * race_score, MODEL_TERMINALS * tuning("TERMINAL_POINTS"), MODEL_CLEAN_ROOMS * tuning("CLEAN_ROOM_POINTS"),
-        left * tuning("FINISH_POINTS_PER_S")))
-  check(math.abs(perfect - MODEL_TARGET_POINTS) <= MODEL_TOL_POINTS, "a flawless game is worth about 26,000 points (model: " .. perfect .. ")")
 
   -- 88 MPH starts the time warp; for its first half second the race scene is frozen, with the fire trail.
   check(u8("game_state") == STATE.WARP, "88 MPH starts the warp")
@@ -574,6 +593,135 @@ local function body()
         "the HUD shows the room's year, 1990 (found '" .. hud_top() .. "')")
   check(shows(HUD_COL, HUD_LOWER_ROW, ROOM_HACK_TEXT), "the HUD shows the terminals to hack")
   T.shot("warp-room")
+
+  local function start_era_race(era)
+    check(T.open_map(), "open map for era " .. era)
+    for _ = 1, era do press({right = true}, 2); wait(2) end
+    wait(tuning("MAP_SKIP_FRAMES") + REACT_FRAMES)
+    press({a = true}, 2)
+    check(T.start_race(), "start era " .. era .. " race")
+    wait(REACT_FRAMES)
+    check(u8("epoch") == era, "race is in era " .. era)
+  end
+
+  local function run_clean_race()
+    local s0 = u16("score")
+    local d0 = u16("dodges")
+    local f = 0
+    local reached_race = wait_until(function()
+      poke(sym.invuln, INVULN_MAX)
+      f = f + 1
+      return u8("mph") >= tuning("MPH_WARP")
+    end, CLEAN_RACE_MAX_FRAMES)
+    return reached_race, u16("score") - s0, u16("dodges") - d0, f
+  end
+
+  start_era_race(1)
+  local reached_2000, score_2000, dodges_2000 = run_clean_race()
+  check(reached_2000, "clean race 2000 reaches 88 MPH")
+  print(string.format("INFO  clean race 2000: %d points, %d dodges", score_2000, dodges_2000))
+
+  start_era_race(2)
+  local reached_2010, score_2010, dodges_2010 = run_clean_race()
+  check(reached_2010, "clean race 2010 reaches 88 MPH")
+  print(string.format("INFO  clean race 2010: %d points, %d dodges", score_2010, dodges_2010))
+
+  start_era_race(3)
+  local reached_2020, score_2020, dodges_2020 = run_clean_race()
+  check(reached_2020, "clean race 2020 reaches 88 MPH")
+  print(string.format("INFO  clean race 2020: %d points, %d dodges", score_2020, dodges_2020))
+
+  local race_scores_sum = race_score_1990 + score_2000 + score_2010 + score_2020
+
+  -- Model of a flawless game: 4 clean races (sum of all 4 eras), 18 terminals, 5 clean rooms, and
+  -- the clock left at the end times FINISH_POINTS_PER_S. Room and boss times are guesses until the
+  -- rooms are measured; the target is 26,000.
+  local spent = MODEL_RACES * frames // FPS + MODEL_ROOMS_S + MODEL_BOSS_S - MODEL_TERMINALS * tuning("HACK_TIME_BONUS_S")
+  local left_s = math.min(tuning("GAME_TIME_S") - spent, tuning("TIME_MAX_S"))
+  local perfect = race_scores_sum + MODEL_TERMINALS * tuning("TERMINAL_POINTS") + MODEL_CLEAN_ROOMS * tuning("CLEAN_ROOM_POINTS")
+                  + left_s * tuning("FINISH_POINTS_PER_S")
+  print(string.format("INFO  flawless game model: %d points (races %d [1990: %d, 2000: %d, 2010: %d, 2020: %d], terminals %d, clean rooms %d, finish %d)",
+        perfect, race_scores_sum, race_score_1990, score_2000, score_2010, score_2020,
+        MODEL_TERMINALS * tuning("TERMINAL_POINTS"), MODEL_CLEAN_ROOMS * tuning("CLEAN_ROOM_POINTS"),
+        left_s * tuning("FINISH_POINTS_PER_S")))
+  check(math.abs(perfect - MODEL_TARGET_POINTS) <= MODEL_TOL_POINTS, "a flawless game is worth about 26,000 points (model: " .. perfect .. ")")
+
+  T.section("race difficulty by era")
+  local EASY = tuning("OBS_GAP_EASY_FRAMES")
+  local STEP = tuning("OBS_GAP_HARD_STEP_FRAMES")
+  local MIN_GAP = tuning("OBS_GAP_MIN_FRAMES")
+  local MIN_1990 = MIN_GAP + EASY
+  local MIN_2020 = MIN_GAP - 2 * STEP
+
+  -- In a 1990 race sampled at high speed (poke mph to 85 before each spawn so speed_px is at maximum
+  -- and warp never triggers): over 100 spawns, no OBS_DRONE, every gap >= OBS_GAP_MIN_FRAMES + EASY,
+  -- and at least one gap == that minimum (proves the clamp uses the ease).
+  -- spawn_timer is read right after wait(1), in the exact frame spawn() assigned it, before any decrement.
+  check(T.open_map(), "open map for 1990 difficulty check")
+  wait(tuning("MAP_SKIP_FRAMES") + REACT_FRAMES)
+  press({a = true}, 2)
+  check(T.start_race(), "start 1990 race")
+  wait(REACT_FRAMES)
+  check(u8("epoch") == 0, "race is in era 0 (1990)")
+
+  for slot = 0, OBS_SLOTS - 1 do deactivate(slot) end
+  local saw_drone_1990, all_gaps_ge_min_1990, saw_clamp_min_1990, spawns_1990 = false, true, false, 0
+  for _ = 1, 100 do
+    poke(sym.mph, 85)
+    poke(sym.speed_px, 5)
+    spawn_now()
+    wait(1)
+    -- Read in the same frame spawn() assigned it; obstacles_update only decrements when spawn_timer > 0.
+    local gap = u8("spawn_timer")
+    if gap < MIN_1990 then all_gaps_ge_min_1990 = false end
+    if gap == MIN_1990 then saw_clamp_min_1990 = true end
+    for slot = 0, OBS_SLOTS - 1 do
+      local o = slot_addr(slot)
+      if emu.read(o + OBS_ACTIVE, T.RAM) == 1 then
+        spawns_1990 = spawns_1990 + 1
+        if emu.read(o + OBS_TYPE, T.RAM) == OBS_DRONE then saw_drone_1990 = true end
+        deactivate(slot)
+      end
+    end
+  end
+  check(spawns_1990 >= 90 and not saw_drone_1990 and all_gaps_ge_min_1990 and saw_clamp_min_1990,
+        "in a 1990 race at high speed, no OBS_DRONE, all gaps >= OBS_GAP_MIN+EASY, and at least one == MIN+EASY")
+
+  -- In a 2020 race sampled at high speed (level-select cheat: map RIGHTx3, A):
+  -- over 100 spawns, every gap >= OBS_GAP_MIN_FRAMES - 2*STEP, at least one == that minimum,
+  -- at least one gap < OBS_GAP_MIN_FRAMES, and a drone appears.
+  -- spawn_timer is read in the same frame spawn() assigned it, before any decrement.
+  check(T.open_map(), "open map for 2020 difficulty check")
+  for _ = 1, 3 do press({right = true}, 2); wait(2) end
+  wait(tuning("MAP_SKIP_FRAMES") + REACT_FRAMES)
+  press({a = true}, 2)
+  check(T.start_race(), "start 2020 race")
+  wait(REACT_FRAMES)
+  check(u8("epoch") == 3, "race is in era 3 (2020)")
+
+  for slot = 0, OBS_SLOTS - 1 do deactivate(slot) end
+  local saw_drone_2020, saw_short_gap, all_gaps_ge_min_2020, saw_clamp_min_2020, spawns_2020 = false, false, true, false, 0
+  for _ = 1, 100 do
+    poke(sym.mph, 85)
+    poke(sym.speed_px, 5)
+    spawn_now()
+    wait(1)
+    -- Read in the same frame spawn() assigned it; obstacles_update only decrements when spawn_timer > 0.
+    local gap = u8("spawn_timer")
+    if gap < MIN_GAP then saw_short_gap = true end
+    if gap < MIN_2020 then all_gaps_ge_min_2020 = false end
+    if gap == MIN_2020 then saw_clamp_min_2020 = true end
+    for slot = 0, OBS_SLOTS - 1 do
+      local o = slot_addr(slot)
+      if emu.read(o + OBS_ACTIVE, T.RAM) == 1 then
+        spawns_2020 = spawns_2020 + 1
+        if emu.read(o + OBS_TYPE, T.RAM) == OBS_DRONE then saw_drone_2020 = true end
+        deactivate(slot)
+      end
+    end
+  end
+  check(spawns_2020 >= 90 and saw_short_gap and all_gaps_ge_min_2020 and saw_clamp_min_2020 and saw_drone_2020,
+        "in a 2020 race at high speed, all gaps >= MIN-2*STEP, at least one == MIN-2*STEP, and a drone appears")
 end
 
 T.run(body, WATCHDOG_FRAMES)

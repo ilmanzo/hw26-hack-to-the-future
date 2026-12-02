@@ -12,16 +12,18 @@ Numbers marked *proposed* are starting values to tune, not decisions. Balance nu
 
 ---
 
-## 0. Status (2026-12-01)
+## 0. Status (2026-12-02)
 
 Everything not named here is built and checked by `make test`.
 
 **Built, but never played by hand** (tuning and art are guesses):
-* The race economy: a 30 s race, the 8-minute clock, hit penalties, the flawless-game score model (`tests/smoke.lua`).
-* Rooms 1-4 and the boss: foe speeds and timings, clean times, hack frames, the draft art of the newer foes, the 7 s boss opening and its 9 hit points, a start spot that is safe (room 3's was moved: the padlock's path began next to it).
+* The race economy: a 30 s race, the 8-minute clock, hit penalties, the flawless-game score model (`tests/smoke.lua`, now the sum of a clean race per era: 3,457 / 4,157 / 4,457 / 4,757). The race densities per era and the clock blinking in its last 30 s (`CLOCK_WARN_S`).
+* Rooms 1-4 and the boss: the two 2020 hooks (±40 px, opposite phase; their rows 16 / 19 keep the bot rows under 8 sprites, `tests/rooms.lua`), foe speeds and timings, clean times, hack frames, the draft art of the newer foes, the 7 s boss opening and its 9 hit points, a start spot that is safe (room 3's was moved: the padlock's path began next to it).
 * Music and effects: nobody has listened to them in the game. The boss track `car_chase` is provisional.
 * The era colours of the street (a first guess), the Hack Week 26 look: the title uses the openSUSE banner's art, license and credit not settled.
 * The warp: one fixed year pair, no year table.
+
+**Broken on HEAD, not fixed:** `tests/room.lua` fails 8 checks (Geeko landing on the platform, pause resume, the 10 s room hit, five of the bot playthrough) since the 1990 room got its floor drone (aa1bce7 / 5997e78): `make test` stops there; run the other files one by one meanwhile.
 
 **Not started:** story screens, a sequence table, per-era CHR banks and era art, the overload / WIN sequence of the boss, "+10" / "-5" popups on the HUD, sounds of their own for the hack tick, a finished terminal, the gate and a hit.
 
@@ -33,7 +35,7 @@ Limits, so nobody is surprised:
 
 **Next (open):**
 * Play the rooms by hand (the map: LEFT/RIGHT pick the era, SELECT starts its room) and tune. Both the 30 s race and the 8-minute clock are untested by hand; other race ideas if 30 s still drags: the warp at a lower speed, a quicker climb.
-* **Difficulty should rise with the eras** (8a.4b): the first hazards to add are the hopping bug, the aimed ceiling tile and the charger (cheapest in code and PRG); then the turret, the slow homer and the decoy terminal.
+* **Difficulty should rise with the eras** (8a.4b). The races already do (1990 no drones and longer gaps, 2000 as before, 2010 / 2020 shorter gaps: `OBS_GAP_EASY_FRAMES`, `OBS_GAP_HARD_STEP_FRAMES`); the rooms do not yet: the first hazards to add are the hopping bug, the aimed ceiling tile and the charger (cheapest in code and PRG); then the turret, the slow homer and the decoy terminal.
 * **Music:** the picks `intruder_alert`, `lone_fighter`, `encounter` and `you_cant_stop_the_disco` are FamiTracker 0.3.0 modules, which FamiStudio cannot read: the user re-saves them in FamiTracker 0.4.6 (then add them to `TRACKS` in `tools/export_audio.sh` and a bank in `assets/audio.s`), or an NSF import (loses the volume of every note). The street music does not alternate yet.
 * **Boss:** the security cameras to hack (the user's idea, they would replace the terminals or be foes), the overload shake and WIN screen, the agents of 8b, sounds of its own (the lash reuses the duck chirp, a hit the crash noise), art beyond a grey head and a red eye. Other hazard ideas: 8a.4a.
 * The moving platform of 2020 (carry Geeko, step 5.4): the file draws its whole travel as a fixed platform.

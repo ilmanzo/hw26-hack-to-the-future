@@ -103,7 +103,7 @@ static unsigned char foe_mask;                 // bit i: foe i is active (the bo
 // How a foe moves, by type (the FOE_* ids 1..9 of assets/rooms.h: drone, bug, popup, ceiling tile, laser, sparking
 // machine, padlock, hook, bot; index 0 is unused).
 #define MOVE_PATROL      0       // walks between the two ends of its path at foe_speed (8.8 px per frame)
-#define MOVE_HOVER       1       // bobs up and down by foe_amp px around its start row (a 128-frame cycle)
+#define MOVE_HOVER       1       // bobs up and down by foe_amp px around its start row (a 128-frame cycle; consecutive hovers move in opposite phase)
 #define MOVE_FALL        2       // a shadow for CEILING_SHADOW_FRAMES, then falls from its start row to the first solid below
 #define MOVE_LASER       3       // a beam across its columns, drawn on the background
 #define MOVE_SPARK       4       // a machine on the ceiling and a column of sparks under it, on the background
@@ -130,9 +130,11 @@ static unsigned char foe_shown[MAX_FOES];
 static unsigned char foe_tick;
 
 // Top y of a foe that patrols (a drone bobs up from its row, each one a third of a cycle after the one
-// before) or hovers.
+// before) or hovers (consecutive hovers move in opposite phase).
 static unsigned char foe_top(unsigned char i) {
-    unsigned char t = foe_type[i], phase = (unsigned char)((foe_tick << 1) + i * FOE_PHASE_STEP);
+    unsigned char t = foe_type[i];
+    unsigned char offset = (foe_move[t] == MOVE_HOVER) ? (unsigned char)(i << 7) : (unsigned char)(i * FOE_PHASE_STEP);
+    unsigned char phase = (unsigned char)((foe_tick << 1) + offset);
 
     if (foe_move[t] == MOVE_HOVER) return foe_y[i] - foe_amp[t] + tri_wave(phase, foe_amp[t] * 2);
     return foe_y[i] - tri_wave(phase, foe_amp[t]);

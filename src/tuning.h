@@ -4,7 +4,7 @@
 // Game-balance numbers, all in one place. Plain numeric #defines (no expressions, no casts):
 // change a value, `make`, play. tests/*.lua read this file, so they follow your values.
 // Units: _S = seconds, _FRAMES = frames (60 per second, NTSC).
-// Used by progress.c, room_geeko.c, room.c, race_geeko.c, obstacles.c, main.c and read by the tests.
+// Used by progress.c, hud.c, room_geeko.c, room.c, race_geeko.c, obstacles.c, main.c and read by the tests.
 
 // The clock: one for the whole game.
 #define GAME_TIME_S          480    // 8 minutes: 28,800 frames, fits the 16-bit frame counter
@@ -12,6 +12,7 @@
 #define HIT_TIME_PENALTY_S   5      // lost on a race crash
 #define ROOM_HIT_TIME_PENALTY_S 10  // lost on contact with a foe in a room (a hacked terminal pays HACK_TIME_BONUS_S)
 #define HACK_TIME_BONUS_S    10     // gained for every hacked terminal
+#define CLOCK_WARN_S         30     // the clock blinks in its last this many seconds (hud.c)
 
 // The clock is a 16-bit count of frames: 65535 frames = 1092 s is the most it can hold.
 #if GAME_TIME_S > 1092 || TIME_MAX_S > 1092
@@ -50,6 +51,8 @@
 #define OBS_GAP_SPREAD       40
 #define OBS_GAP_PER_SPEED    4      // ... minus this per px of speed ...
 #define OBS_GAP_MIN_FRAMES   35     // ... never below this
+#define OBS_GAP_EASY_FRAMES  12     // 1990: every gap and its minimum this much longer (1990 also has no drones)
+#define OBS_GAP_HARD_STEP_FRAMES 5  // each era after 2000: gaps and minimum shorter by this
 #define DRONE_LIFT_PX        8      // race drone: flies this far above its lane (its box must clear the crouched hitbox)
 #define BUG_CYCLE_FRAMES     64     // race bug: on the ground for the first half of this, then a hop
 #define DRONE_BOB_PX         12     // race drone: rises this far and back (a 128-frame cycle)
@@ -68,7 +71,7 @@
 #define ROOM_FAST_SPEED      192    // Y2K bug
 #define ROOM_BOT_SPEED       160    // bots
 #define ROOM_POPUP_PX        16     // popup window: bobs this far up and down (a 128-frame cycle)
-#define ROOM_HOOK_PX         24     // phishing hook
+#define ROOM_HOOK_PX         40     // phishing hook
 #define ROOM_FOE_CYCLE       120
 #define LASER_ON_FRAMES      60     // the beam is on this long, off for the rest of the cycle
 #define SPARK_ON_FRAMES      40

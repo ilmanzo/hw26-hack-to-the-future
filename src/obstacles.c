@@ -71,8 +71,11 @@ static void place(struct Obstacle *o) {
 }
 
 static void spawn(struct Obstacle *o) {
-    unsigned char r = rand8() % OBS_TYPES;
+    static const signed char gap_ease[4] = { OBS_GAP_EASY_FRAMES, 0, -OBS_GAP_HARD_STEP_FRAMES, -2 * OBS_GAP_HARD_STEP_FRAMES };
+    // 1990 has no drones (OBS_DRONE is the last id)
+    unsigned char r = rand8() % (epoch ? OBS_TYPES : OBS_DRONE);
     int lane = (int)race_geeko_lane() + (int)(rand8() % (2 * LANE_AIM + 1)) - LANE_AIM;
+    int gap, min;
 
     if (lane < LANE_TOP_Y) lane = LANE_TOP_Y;
     if (lane > LANE_BOTTOM_Y) lane = LANE_BOTTOM_Y;
@@ -88,9 +91,11 @@ static void spawn(struct Obstacle *o) {
     o->height = (r == OBS_DRONE) ? OBS_DRONE_BOX_H : OBS_BOX_H;
     place(o);
 
-    // Random gap to next spawn
-    spawn_timer = OBS_GAP_BASE_FRAMES + (rand8() % OBS_GAP_SPREAD) - (speed_px * OBS_GAP_PER_SPEED);
-    if (spawn_timer < OBS_GAP_MIN_FRAMES) spawn_timer = OBS_GAP_MIN_FRAMES;
+    // Random gap to next spawn, adjusted by era difficulty
+    gap = (int)OBS_GAP_BASE_FRAMES + (int)(rand8() % OBS_GAP_SPREAD) - (int)(speed_px * OBS_GAP_PER_SPEED) + gap_ease[epoch];
+    min = (int)OBS_GAP_MIN_FRAMES + gap_ease[epoch];
+    if (gap < min) gap = min;
+    spawn_timer = (unsigned char)gap;
 }
 
 void obstacles_update(void) {
