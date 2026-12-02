@@ -1,7 +1,8 @@
 #ifndef SCREENS_H
 #define SCREENS_H
 
-// Full-screen layouts: the scrolling background and the title / game-over text.
+// Full-screen layouts: the scrolling background and the title / game-over text. Code and data are in
+// BANK_SCREENS (banks.h); these functions switch to it.
 
 // Draw sky, mountains, road and bedrock into the nametable at base_addr (NTADR_A / NTADR_B).
 // Rows 0-2 are left alone for the HUD. Rendering must be off.
@@ -10,12 +11,12 @@ void background_draw(unsigned int base_addr);
 // Turns rendering off, draws the title screen, turns rendering back on.
 void title_screen_draw(void);
 
-// The credits (music and street art authors and licences), a blank screen of text. Turns rendering off
+// The credits (music and street art authors and licenses), a blank screen of text. Turns rendering off
 // and on again.
 void credits_show(void);
 
-// Queue the game-over text (GAME OVER, score, rank, PRESS A TO RESTART) over the sky through the
-// direct writes (turns rendering off and on again).
+// The game-over screen (GAME OVER, score, rank, PRESS START TO RESTART; main.c ignores the pad for
+// GAMEOVER_LOCK_FRAMES first) over the sky through the direct writes (turns rendering off and on again).
 void game_over_show(unsigned char finished);   // finished: TO BE CONTINUED instead of GAME OVER
 
 // The card after a room: terminals, race time, clean-room bonus, score, rank. Turns rendering off

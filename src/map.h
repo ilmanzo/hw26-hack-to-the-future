@@ -4,6 +4,8 @@
 // The time map shown before each level: the eras on a line, finished ones green,
 // Geeko blinking over the one that comes next. State is private to map.c.
 
+// Code and data are in BANK_SCREENS (banks.h); these functions switch to it.
+
 // Draw the map for the era about to start (0-3, 4 = the boss). Turns rendering off and on again.
 void map_show(unsigned char epoch);
 

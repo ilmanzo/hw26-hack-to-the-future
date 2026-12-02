@@ -1,7 +1,7 @@
 -- Headless smoke test of the race for Mesen2 (--testRunner). Run with `make test`.
 -- Helpers live in tests/lib.lua; balance numbers come from src/tuning.h.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
-local OAM_SPRITES, OAM_X, BYTE_MAX, GEEKO_X, GEEKO_TILE, HUD_COL, BUG_H, BOOT_FRAMES, REACT_FRAMES, MAX_SPRITES_PER_LINE = T.import("OAM_SPRITES OAM_X BYTE_MAX GEEKO_X GEEKO_TILE HUD_COL BUG_H BOOT_FRAMES REACT_FRAMES MAX_SPRITES_PER_LINE")
+local OAM_SPRITES, OAM_ENTRY_BYTES, OAM_Y_HIDDEN, OAM_X, BYTE_MAX, GEEKO_X, GEEKO_TILE, HUD_COL, BUG_H, BOOT_FRAMES, REACT_FRAMES, MAX_SPRITES_PER_LINE = T.import("OAM_SPRITES OAM_ENTRY_BYTES OAM_Y_HIDDEN OAM_X BYTE_MAX GEEKO_X GEEKO_TILE HUD_COL BUG_H BOOT_FRAMES REACT_FRAMES MAX_SPRITES_PER_LINE")
 local sym, u8, u16, poke, check = T.import("sym u8 u16 poke check")
 local wait, press, wait_until, tuning, STATE = T.import("wait press wait_until tuning STATE")
 
@@ -15,7 +15,7 @@ local PPUSCROLL = 0x2005
 local SCREEN_LINES = 240              -- the first line below the picture; a sprite with y >= this is off screen
 local OAM_ENTRY = 4     -- sprites in OAM, bytes per sprite, offset of its x
 local FIXED = 256                     -- positions are 8.8 fixed point
-local SPLIT_LINE = 23                 -- the HUD occupies scanlines 8..23 (tile rows 1-2); the scroll split lands on 23
+local SPLIT_LINE = 31                 -- the HUD occupies scanlines 8..23 (tile rows 1-2), its rule 31; the scroll split lands on 31 (sprite 0 hit)
 
 -- Sprite tiles (OAM) and background colours.
 local BUG_TILE, SHADOW_TILE = 0x10, 0x22     -- Geeko's top-left, a bug's, the jump shadow
@@ -30,7 +30,7 @@ local OVER_ART_ROW = 4
 local OVER_COL, OVER_ROW, OVER_TEXT = 1, 6, "GAME OVER"
 local SCORE_COL, SCORE_ROW = 1, 8
 local RANK_COL, RANK_ROW, RANK_TEXT = 1, 9, "RANK SYSADMIN     "
-local RESTART_COL, RESTART_ROW, RESTART_TEXT = 7, 20, "PRESS A TO RESTART"
+local RESTART_COL, RESTART_ROW, RESTART_TEXT = 5, 20, "PRESS START TO RESTART"
 local BRIEF_COL, BRIEF_ROW, BRIEF_TITLE = 9, 4, "LEVEL 1: ROOM"
 local BRIEF_HINT_COL, BRIEF_HINT_ROW, BRIEF_HINT = 2, 7, "HACK ALL TERMINALS"
 local ROOM_HACK_LABEL, ROOM_HACK_TEXT = "HACK ", "HACK 0/2"     -- the HUD's lower row in room 1: two terminals to hack
@@ -190,7 +190,7 @@ local function body()
 
   T.section("credits")
   -- The credits (SELECT on the title): every CC-BY 3.0 track of the README's credits is named, with the
-  -- licence; A leads back to the title.
+  -- license; A leads back to the title.
   check(T.on_screen("SELECT: CREDITS"), "the title announces the credits")
   press({select = true}, TAP_FRAMES)
   check(wait_until(function() return u8("game_state") == STATE.CREDITS end, CREDITS_FRAMES), "SELECT on the title shows the credits")
@@ -202,7 +202,7 @@ local function body()
     by_count = by_count + 1
     check(T.on_screen(title:upper()), "the credits name the CC-BY track " .. title)
   end
-  check(by_count > 0 and T.on_screen("CC-BY 3.0") and T.on_screen("CREATIVECOMMONS.ORG/") and T.on_screen("LICENSES/BY/3.0"), "the credits give the CC-BY 3.0 licence (" .. by_count .. " tracks in the README)")
+  check(by_count > 0 and T.on_screen("CC-BY 3.0") and T.on_screen("CREATIVECOMMONS.ORG/") and T.on_screen("LICENSES/BY/3.0"), "the credits give the CC-BY 3.0 license (" .. by_count .. " tracks in the README)")
   check(T.blank_glyphs() == "", "every character of the credits has a glyph (blank: '" .. T.blank_glyphs() .. "')")
   T.shot("credits")
   wait(CREDITS_FRAMES)
@@ -476,14 +476,27 @@ local function body()
   check(u8("mph") == M0 and t0 - u16("time_left") <= DRONE_SPAWN_SLACK_FRAMES, "ducking player passes under a drone")
   T.hold({})
 
-  -- The clock running out is the only game over; the screen shows score and rank.
+  -- The clock running out is the only game over; the screen shows score and rank, and it keeps the pad to
+  -- itself for GAMEOVER_LOCK_FRAMES so it can be read. Then only Start restarts.
   poke(sym.invuln, INVULN_MAX)
   T.poke16("score", GAMEOVER_TEST_SCORE)
   T.poke16("time_left", GAMEOVER_TEST_LEFT)
   check(wait_until(function() return u8("game_state") == STATE.GAMEOVER end, CLOCK_OUT_FRAMES), "the game ends when the clock reaches 0")
+  local lock = tuning("GAMEOVER_LOCK_FRAMES")
+  press({start = true}, TAP_FRAMES)     -- too early: part of the lock
+  wait(REACT_FRAMES)
+  check(u8("game_state") == STATE.GAMEOVER, "Start in the first seconds of the game over screen is ignored")
+  press({a = true}, TAP_FRAMES)
+  wait(REACT_FRAMES)
+  check(u8("game_state") == STATE.GAMEOVER, "A never restarts the game")
   wait(REACT_FRAMES + 1)   -- the text reaches the PPU through the VRAM buffer, one NMI later
+  local shown = 0
+  for i = 0, OAM_SPRITES - 1 do
+    if emu.read(i * OAM_ENTRY_BYTES, T.OAM) < OAM_Y_HIDDEN then shown = shown + 1 end
+  end
+  check(shown == 0, "game over screen has no sprites (" .. shown .. " on screen)")
   check(shows(OVER_COL, OVER_ROW, OVER_TEXT) and shows(RESTART_COL, RESTART_ROW, RESTART_TEXT),
-        "game over screen says GAME OVER / PRESS A TO RESTART")
+        "game over screen says GAME OVER / PRESS START TO RESTART")
   local score_text = string.format("SCORE %05d", u16("score"))
   check(shows(SCORE_COL, SCORE_ROW, score_text), "game over screen shows the score")
   check(shows(RANK_COL, RANK_ROW, RANK_TEXT), "game over screen shows the rank (found '" .. T.nt_text(RANK_COL, RANK_ROW, #RANK_TEXT) .. "')")
@@ -495,7 +508,8 @@ local function body()
   T.shot("gameover")
 
   check(u8("music_playing") == GAMEOVER_TRACK and wait_until(function() return T.sounding() ~= "" end, OVER_TRACK_FRAMES), "the game over screen plays its own track (track " .. u8("music_playing") .. ", sounding '" .. T.sounding() .. "')")
-  check(start_game("a") and u16("score") == 0, "A after game over restarts with score 0")
+  wait(lock)      -- the pad is accepted again only now
+  check(start_game("start") and u16("score") == 0, "Start after the game over pause restarts with score 0")
   check(u16("time_left") > full - START_SLACK_FRAMES, "restart refills the clock")
 
   -- A clean race: with the invulnerability held up (no hits), 88 MPH takes about 30 s, and the points

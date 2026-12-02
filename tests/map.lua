@@ -52,7 +52,7 @@ local BRIEF_HOLD_EXTRA = 60           -- on top of MAP_FRAMES, the briefing must
 local SKIP_MARGIN = 2                 -- on top of MAP_SKIP_FRAMES, A skips the map
 local BLINK_WINDOW = 32               -- frames over which Geeko's blinking is counted
 local BLINK_MIN, BLINK_MAX = 12, 20   -- frames he is drawn over a node, out of BLINK_WINDOW
-local MAX_RUN_FRAMES = 4000
+local MAX_RUN_FRAMES = 8000     -- whole run: every map wait is MAP_SKIP_FRAMES or MAP_FRAMES long
 
 local function centred(len) return (SCREEN_COLS - len) // 2 end
 local function at_centre(row, len) return T.nt_text(centred(len), row, len) end
@@ -102,6 +102,7 @@ local function body()
   local on = geeko_frames_over(1, BLINK_WINDOW)
   check(on >= BLINK_MIN and on <= BLINK_MAX, "Geeko blinks over the first era (visible in " .. on .. " of 32 frames)")
   check(u8("game_state") == STATE.MAP, "still on the map")
+  wait(tuning("MAP_SKIP_FRAMES") + SKIP_MARGIN)     -- A is ignored before that
   press({a = true}, TAP_FRAMES)
   check(reach(STATE.BRIEF_RACE), "A skips the map after the minimum time and shows the street briefing")
   wait(REACT_FRAMES)
@@ -173,9 +174,14 @@ local function body()
   check(T.nt_text(ENDING_TITLE_COL, ENDING_TITLE_ROW, #"TO BE CONTINUED") == "TO BE CONTINUED", "the ending says TO BE CONTINUED")
   check(T.nt_text(ENDING_RANK_COL, ENDING_RANK_ROW, #"RANK ") == "RANK ", "the ending shows the rank")
   check(T.bg_hi_tile_from("assets/title.chr", 0) and T.nt_tile(TITLE_ART_COL, TITLE_ART_ROW + 1) ~= 0, "the ending shows the surfing Geeko picture")
+  wait(REACT_FRAMES)   -- the frame the screen was drawn in may still show it blank
   T.shot("ending")
   press({a = true}, TAP_FRAMES)
-  check(reach(STATE.MAP) and u8("epoch") == 0, "A starts a new game at the first era")
+  wait(REACT_FRAMES)
+  check(u8("game_state") == STATE.GAMEOVER, "A does not restart the ending")
+  wait(tuning("GAMEOVER_LOCK_FRAMES"))
+  press({start = true}, TAP_FRAMES)
+  check(reach(STATE.MAP) and u8("epoch") == 0, "Start after the ending's pause starts a new game at the first era")
 
   -- The level-select cheat (DEV_LEVEL_SELECT): LEFT/RIGHT pick a level, A races it, SELECT enters its room.
   check(T.open_map(), "open the map for the cheat")

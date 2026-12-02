@@ -1,9 +1,7 @@
 #include <neslib.h>
 #include <nesdoug.h>
 
-#include "boss.h"
 #include "game.h"
-#include "room_geeko.h"
 #include "hud.h"
 #include "map.h"
 #include "obstacles.h"
@@ -39,6 +37,7 @@ static void fire_trail_draw(void) {
 
 void render_all_sprites(unsigned char crashed) {
     oam_clear();
+    hud_split_sprite();         // slot 0, for the HUD split
 
     // OAM order = priority, and also depth: obstacles nearer than Geeko (lower on the road) cover him,
     // Geeko covers the farther ones. The PPU drops sprites past 8 per scanline, lowest priority first.
@@ -55,9 +54,7 @@ void render_all_sprites(unsigned char crashed) {
 
 void render_room_sprites(unsigned char hacking) {
     oam_clear();
-    boss_draw(hacking);         // the tongue: nothing outside the boss room
-    room_draw_foes();
-    room_geeko_draw(hacking);
+    room_draw(hacking);
 }
 
 unsigned char shake_x = 0, shake_y = 0;

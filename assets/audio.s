@@ -1,19 +1,18 @@
 ; FamiTone2 data for neslib's banked_music_init() / sounds_init(). Regenerate with tools/export_audio.sh.
-; Each track sits in a switchable 8 KB bank (.prg_rom_N): the bank numbers are the ones in src/sfx.c. Bank 1 also holds
-; the street picture (tools/street.py).
-; The DPCM samples must sit in the fixed region ($c000 up): the SDK's .dpcm section.
-.macro track bank, name
-.section .prg_rom_\bank\().music_\name,"a",@progbits
+; All music tracks sit in switchable bank 0 (BANK_AUDIO, src/banks.h): 12 KB of the 16.
+; The DPCM samples must sit in the fixed region ($C000 up): the SDK's .dpcm section.
+.macro track name
+.section .prg_rom_0.music_\name,"a",@progbits
 .globl music_\name
 .include "audio/music_\name\().s"
 .endm
 
-track 0, intro
-track 0, over
-track 1, room
-track 2, street
-track 3, room2
-track 4, boss
+track intro
+track over
+track room
+track street
+track room2
+track boss
 
 ; <name>_dpcm_ptr is what the track's sample table adds to its sample offsets: the SDK's __dpcm_offset (where .dpcm
 ; starts, in 64-byte units from $c000) plus where this track's samples start in .dpcm.

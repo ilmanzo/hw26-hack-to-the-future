@@ -1,8 +1,8 @@
 # llvm-mos SDK on PATH (the container has it); another compiler: make CC=<path>
-CC = mos-nes-mmc3-clang
+CC = mos-nes-unrom-512-clang
 PYTHON = python3
 
-# -Oz: with -O2/-O3 the code overflows the 24 KB fixed PRG region; -Oz optimizes for code size.
+# -Oz: optimizes for code size to fit within the 16 KB fixed PRG region ($C000-$FFFF).
 # -flto enables full Link-Time Optimization, static stack analysis, and whole-program zero-page allocation.
 # -ffunction-sections/-fdata-sections combined with --gc-sections strips unreferenced library code and tables.
 CFLAGS = -Oz -flto -ffunction-sections -fdata-sections -Isrc -Iassets
@@ -46,14 +46,14 @@ $(TITLE_H): $(TITLE_CHR)
 $(TARGET): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H) $(AUDIO)
 	@command -v $(CC) >/dev/null || { echo "$(CC) not found: install llvm-mos (PATH or CC=<path>), or use 'make podman'"; exit 1; }
 	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDFLAGS)
-	@echo "[SUCCESS] Built $(TARGET) for NES MMC3"
+	@echo "[SUCCESS] Built $(TARGET) for NES UNROM 512 (Mapper 30)"
 
 release: $(TARGET_RELEASE)
 
 $(TARGET_RELEASE): $(SRCS) $(HEADERS) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H) $(AUDIO)
 	@command -v $(CC) >/dev/null || { echo "$(CC) not found: install llvm-mos (PATH or CC=<path>), or use 'make release-podman'"; exit 1; }
 	$(CC) $(RELEASE_CFLAGS) $(SRCS) -o $(TARGET_RELEASE) $(LDFLAGS)
-	@echo "[SUCCESS] Built $(TARGET_RELEASE) for NES MMC3"
+	@echo "[SUCCESS] Built $(TARGET_RELEASE) for NES UNROM 512 (Mapper 30)"
 
 # No local llvm-mos SDK: build inside the Containerfile image.
 podman:
@@ -65,10 +65,14 @@ release-podman:
 	podman run --rm -v "$(CURDIR)":/src:Z llvm-mos make release
 
 clean:
-	rm -f $(TARGET) $(TARGET_RELEASE) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H)
+	rm -f $(TARGET) $(TARGET_RELEASE) $(CHR_ROM) $(ROOMS_H) $(STREET_H) $(TITLE_CHR) $(TITLE_H) docs/hacktothefuture.nes
+
+web: $(TARGET)
+	@echo "Serving browser emulator at http://localhost:8000/docs/ (Ctrl+C to stop)..."
+	$(PYTHON) -m http.server 8000
 
 # Needs a built ROM (make, or make podman). Exit code 0 = all passed.
-TESTS = tests/smoke.lua tests/frametime.lua tests/room.lua tests/rooms.lua tests/map.lua tests/sprites.lua tests/cheats.lua tests/music.lua tests/boss.lua
+TESTS = tests/smoke.lua tests/frametime.lua tests/room.lua tests/pause.lua tests/rooms.lua tests/map.lua tests/sprites.lua tests/cheats.lua tests/music.lua tests/boss.lua
 
 test:
 	@test -f $(TARGET) || { echo "build $(TARGET) first"; exit 1; }
@@ -93,4 +97,4 @@ test-release:
 		--nes.port1.type=NesController --debug.scriptWindow.allowIoOsAccess=true \
 		$(TARGET_RELEASE) tests/release.lua
 
-.PHONY: all podman clean test release release-podman test-release
+.PHONY: all podman clean test release release-podman test-release web

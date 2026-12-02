@@ -1,13 +1,13 @@
 # Music candidates
 
-Collected 2026-10-26 for the per-era soundtrack (see DIARY.md). **In the game since 2026-10-27:** `nes_19-upbeat`, `nes_11-soft_then_loud`, `nes_07-jazz`, Danger Streets, Voidfiller, Car Chase (their modules are copied to `assets/audio/`; the README credits them). Most of the rest is not. Every folder has a `SOURCE.txt` (author, licence, page, the attribution line to use); this file is the index.
+Collected 2026-10-26 for the per-era soundtrack (see DIARY.md). **In the game since 2026-10-27:** `nes_19-upbeat`, `nes_11-soft_then_loud`, `nes_07-jazz`, Danger Streets, Voidfiller, Car Chase (their modules are copied to `assets/audio/`; the README credits them). Most of the rest is not. Every folder has a `SOURCE.txt` (author, license, page, the attribution line to use); this file is the index.
 
 * Every track here has a FamiTracker module (`.ftm`, checked: each file starts with "FamiTracker Module"). FamiStudio converts only some of them to FamiTone2 data (`tools/export_audio.sh`): the 0.3.0 modules (Intruder Alert, Lone Fighter, Encounter, You Can't Stop The Disco, Downhill in a Dumpster, Spring Thing, Through Sewers, Transmission) are rejected (read from the file; not all tried), and so are After The Rain and Lost In Hyperspace (block version); re-save those in FamiTracker 0.4.6 first. The Shiru ones that convert: Danger Streets, Voidfiller, Car Chase.
 * The renders (`*.mp3`, `*.ogg`) are not tracked by git (`.gitignore`): re-download them from the page in each `SOURCE.txt`. The modules and these notes are tracked.
-* Licences are what each OpenGameArt page declares; nobody verified the authors' claims. CC-BY 3.0 needs the attribution line kept (and shown in the game's credits). CC0 needs nothing. CC-BY-SA 3.0 is not allowed (GPL-3.0 repo).
+* Licenses are what each OpenGameArt page declares; nobody verified the authors' claims. CC-BY 3.0 needs the attribution line kept (and shown in the game's credits). CC0 needs nothing. CC-BY-SA 3.0 is not allowed (GPL-3.0 repo).
 * Listen: `mpv music-candidates/shiru8bit/*/*.mp3`, or open a `.nsf` in an NSF player (the closest to what the NES will play).
 
-| Track | Author | Licence | Length | Folder | Page |
+| Track | Author | License | Length | Folder | Page |
 |---|---|---|---|---|---|
 | nes_02-doom | Phillip Miller (redactionary / OGA pmiller) | CC0 | 0:57 | `free-nes-music-pack-pmiller/` | https://opengameart.org/content/free-nes-music-pack |
 | nes_02-incomplete | Phillip Miller (redactionary / OGA pmiller) | CC0 | 0:16 | `free-nes-music-pack-pmiller/` | https://opengameart.org/content/free-nes-music-pack |

@@ -1,0 +1,181 @@
+name: Build, Deploy and Release
+
+on:
+  push:
+    branches: ["**"]
+    tags:
+      - 'v*'
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Target release tag (e.g. v1.0.0; defaults to rolling latest)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make python3 python3-pil
+
+      - name: Run asset validation and room reachability checks
+        run: |
+          python3 tools/pngart.py --selftest
+          python3 tools/title_art.py --selftest
+          python3 tools/check_rooms.py
+
+      - name: Read the llvm-mos SDK pin
+        id: sdk
+        # The Containerfile is the only place the SDK version and checksum are written.
+        run: |
+          echo "version=$(sed -n 's/^ARG LLVM_MOS_VERSION=//p' Containerfile)" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sed -n 's/^ARG LLVM_MOS_SHA256=//p' Containerfile)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache llvm-mos SDK
+        id: cache-llvm-mos
+        uses: actions/cache@v6
+        with:
+          path: /opt/llvm-mos
+          key: llvm-mos-${{ steps.sdk.outputs.sha256 }}
+
+      - name: Install llvm-mos SDK
+        if: steps.cache-llvm-mos.outputs.cache-hit != 'true'
+        env:
+          LLVM_MOS_VERSION: ${{ steps.sdk.outputs.version }}
+          LLVM_MOS_SHA256: ${{ steps.sdk.outputs.sha256 }}
+        run: |
+          test -n "$LLVM_MOS_VERSION" && test -n "$LLVM_MOS_SHA256"
+          curl -fsSL -o /tmp/llvm-mos.tar.xz \
+            https://github.com/llvm-mos/llvm-mos-sdk/releases/download/${LLVM_MOS_VERSION}/llvm-mos-linux.tar.xz
+          echo "${LLVM_MOS_SHA256}  /tmp/llvm-mos.tar.xz" | sha256sum -c -
+          sudo mkdir -p /opt/llvm-mos
+          sudo tar -xJf /tmp/llvm-mos.tar.xz -C /opt/llvm-mos --strip-components=1
+          rm /tmp/llvm-mos.tar.xz
+
+      - name: Build NES ROMs
+        run: |
+          export PATH=/opt/llvm-mos/bin:$PATH
+          make
+          make release
+          cp -f hacktothefuture-release.nes docs/hacktothefuture.nes
+          sha256sum hacktothefuture-release.nes hacktothefuture.nes > SHA256SUMS.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: nes-roms
+          path: |
+            hacktothefuture-release.nes
+            hacktothefuture.nes
+            SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Setup Pages
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: 'docs'
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download ROM artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: nes-roms
+
+      - name: Publish GitHub Release assets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG=""
+          IS_ROLLING="false"
+
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            TAG="latest"
+            IS_ROLLING="true"
+          elif [ -n "${{ github.event.release.tag_name }}" ]; then
+            TAG="${{ github.event.release.tag_name }}"
+          elif [ -n "${{ inputs.tag_name }}" ]; then
+            TAG="${{ inputs.tag_name }}"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="latest"
+            IS_ROLLING="true"
+          fi
+
+          RELEASE_FILES=(
+            "hacktothefuture-release.nes#Release ROM (no cheats)"
+            "hacktothefuture.nes#Dev ROM (cheats enabled)"
+            "SHA256SUMS.txt#SHA-256 Checksums"
+          )
+
+          if [ "$IS_ROLLING" = "true" ]; then
+            SHORT_SHA="$(git rev-parse --short "${{ github.sha }}")"
+            TITLE="Latest Build (${SHORT_SHA})"
+            NOTES="Automated rolling build from commit ${{ github.sha }} on $(date -u +'%Y-%m-%d %H:%M UTC')."
+
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag -f latest "${{ github.sha }}"
+            git push -f origin latest
+
+            if gh release view latest >/dev/null 2>&1; then
+              echo "Updating rolling release 'latest'..."
+              gh release edit latest --title "$TITLE" --notes "$NOTES" --prerelease --latest=false
+              gh release upload latest "${RELEASE_FILES[@]}" --clobber
+            else
+              echo "Creating rolling release 'latest'..."
+              gh release create latest "${RELEASE_FILES[@]}" \
+                --title "$TITLE" --notes "$NOTES" --prerelease --latest=false
+            fi
+          else
+            echo "Publishing assets for release tag: $TAG"
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "Release $TAG exists; uploading assets..."
+              gh release upload "$TAG" "${RELEASE_FILES[@]}" --clobber
+            else
+              echo "Creating release $TAG..."
+              gh release create "$TAG" "${RELEASE_FILES[@]}" --title "$TAG" --generate-notes
+            fi
+          fi

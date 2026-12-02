@@ -1,7 +1,7 @@
 8-bit Chiptune - Danger Streets
 
 Author:      shiru8bit (OpenGameArt)
-Licence:     CC-BY 3.0 (attribution required)
+License:     CC-BY 3.0 (attribution required)
 Found at:    https://opengameart.org/content/8-bit-chiptune-danger-streets
 Downloaded:  2026-10-26
 Attribution: "Danger Streets" by shiru8bit, CC-BY 3.0, https://opengameart.org/content/8-bit-chiptune-danger-streets

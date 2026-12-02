@@ -12,7 +12,7 @@ Numbers marked *proposed* are starting values to tune, not decisions. Balance nu
 
 ---
 
-## 0. Status (2026-11-30)
+## 0. Status (2026-12-01)
 
 Everything not named here is built and checked by `make test`.
 
@@ -20,7 +20,7 @@ Everything not named here is built and checked by `make test`.
 * The race economy: a 30 s race, the 8-minute clock, hit penalties, the flawless-game score model (`tests/smoke.lua`).
 * Rooms 1-4 and the boss: foe speeds and timings, clean times, hack frames, the draft art of the newer foes, the 7 s boss opening and its 9 hit points, a start spot that is safe (room 3's was moved: the padlock's path began next to it).
 * Music and effects: nobody has listened to them in the game. The boss track `car_chase` is provisional.
-* The era colours of the street (a first guess), the Hack Week 26 look: the title uses the openSUSE banner's art, licence and credit not settled.
+* The era colours of the street (a first guess), the Hack Week 26 look: the title uses the openSUSE banner's art, license and credit not settled.
 * The warp: one fixed year pair, no year table.
 
 **Not started:** story screens, a sequence table, per-era CHR banks and era art, the overload / WIN sequence of the boss, "+10" / "-5" popups on the HUD, sounds of their own for the hack tick, a finished terminal, the gate and a hit.
@@ -28,8 +28,8 @@ Everything not named here is built and checked by `make test`.
 Limits, so nobody is surprised:
 * The flow is hard-coded in the state functions of `main.c`. After the 2020 room the map shows the boss (no race), then its room, then TO BE CONTINUED.
 * Foes: at most 4 per room (`MAX_FOES`), no random numbers, the laser and the sparks are background tiles (too many sprites otherwise).
-* **PRG is nearly full**: about 2.2 KB free in the fixed region. More content needs smaller code, more code in a bank (the wrappers at the end of `screens.c` show how), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
-* Not tried: real hardware, a second emulator (MMC3A / MMC3B IRQ differences matter for reload value 0, which is not used).
+* **Fixed PRG has about 2.7 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 5.9, screens + rooms 1.6; the image is 64 KB, the UNROM 512 takes up to 512 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
+* Not tried: real hardware (UNROM 512 board wired for vertical mirroring; the sprite 0 split is timed in Mesen only), a second emulator, the browser build with its FCEUmm core.
 
 **Next (open):**
 * Play the rooms by hand (the map: LEFT/RIGHT pick the era, SELECT starts its room) and tune. Both the 30 s race and the 8-minute clock are untested by hand; other race ideas if 30 s still drags: the warp at a lower speed, a quicker climb.
@@ -103,7 +103,7 @@ Conflicts between the art and this plan:
 
 ## 7. NES constraints and what they force
 
-1. **CHR budget (the biggest issue).** One 8 KB tileset (256 background tiles, 256 sprite tiles) is shared by the font, the race street (it took the free ids), the room tiles and the map; (2026-10-27) only 0xA6, 0xA7 and the font's unused ASCII slots were free. The title picture lives in its own CHR units (8-9) switched in by the title. Four eras plus a boss with distinct terminals, platforms and foes will not fit: bank the CHR **per era** with the MMC3 (the warp flash is where to swap; M3).
+1. **CHR budget (the biggest issue).** One 8 KB tileset (256 background tiles, 256 sprite tiles) is shared by the font, the race street (it took the free ids), the room tiles and the map; (2026-10-27) only 0xA6, 0xA7 and the font's unused ASCII slots were free. The title picture lives in its own CHR units (8-9) switched in by the title. Four eras plus a boss with distinct terminals, platforms and foes will not fit: bank the CHR **per era** in the UNROM 512's CHR-RAM (the warp flash is where to swap; M3).
 2. **Sprites per scanline: 8.** Measured from OAM by `tests/sprites.lua` (race 6, crash burst 7, warp with the fire trail 8, rooms 4, boss 6). A room with three 2-tile foes would be 8; the boss with 3 agents is exactly 8. Draw order puts the least important sprites last.
 3. **RAM 2 KB.** Room layouts, foe lists and text stay `const` in PRG.
 4. **VRAM buffer:** about 100 bytes per vblank. Bigger updates need `ppu_off()`.
@@ -131,14 +131,14 @@ Rules for every step: it ends with `make test` green; logic gets a check (`tests
 | 2.5 | Warp at 88 MPH: a year table instead of one fixed year pair | smoke test: each era's warp ends in its room showing its year | S | Draft |
 | 2.7 | Story screens: text-only renderer `story_show(id)` and a text table (intro, one per epoch, pre-boss, ending) | each screen appears in sequence and Start advances; glyph test | M | Open |
 
-### M3. Era graphics foundation (MMC3 banking)
+### M3. Era graphics foundation (CHR-RAM banking)
 
-With `CHR_A12_INVERT`: R0 = `$1000-17FF` (2 KB), R1 = `$1800-1FFF` (2 KB), R2 `$0000-03FF`, R3 `$0400-07FF`, R4 `$0800-0BFF`, R5 `$0C00-0FFF` (1 KB each; from `mmc3_code.asm`). The font `0x20-0x5F` is in R2 and R3 (fixed, common), race scenery and room decor `0x80+` in R4 and R5 (the era banks), Geeko, obstacles and FX `0x00-0x23` in R0 (fixed, common). **Per era: R4 + R5 (BG tiles `0x80-0xFF`) and R1 (sprite tiles `0x80-0xFF`)**, three register writes. The title already swaps CHR units 8-9 in for `0x80-0xFF`, a first use of the same idea.
+The CHR-RAM has four 8 KB banks (`chr_load()`, `gfx.h`): bank 0 is the game's tileset, bank 1 the title's; banks 2 and 3 are free. **Per era: one bank** (a full 8 KB tileset: font and Geeko copied, the era's street, room decor and foes), switched with one `set_chr_bank()` during the warp flash; the loader copies each era's file from the CHR bank (`BANK_CHR` has 5.9 KB of 16 free, so the eras need a bigger image, or tiles shared between eras copied by the loader). The title already uses its own bank, a first use of the same idea.
 
 | # | Step | Done when | Size | State |
 |---|---|---|---|---|
-| 3.1 | `build_chr.py` emits 1 KB banks with a named layout (common BG, common sprites, era N BG, era N sprites); `chr-rom.s` includes the bigger file; `MAPPER_CHR_ROM_KB` raised | `graphics.chr` size asserted; ROM boots | M | Open |
-| 3.2 | `chr_set_era(n)`: the three writes, done during the warp flash. Use `set_chr_bank_retry` (a plain `set_chr_bank` "may have no effect" if interrupted; the HUD IRQ shares the register). Safe because the HUD IRQ array has no CHR commands | test: tile `0x80` read through `nesPpuMemory` differs between era 0 and era 1 after the warp | S | Open |
+| 3.1 | `build_chr.py` emits one 8 KB tileset per era (named layout: common tiles, era N tiles); `chr-rom.s` includes them, `chr_load()` copies them, `MAPPER_PRG_ROM_KB` / `MAPPER_CHR_RAM_KB` as needed | `graphics.chr` size asserted; ROM boots | M | Open |
+| 3.2 | `chr_set_era(n)`: one `set_chr_bank()`, done during the warp flash (the NMI re-syncs the register, so it is safe at any time) | test: tile `0x80` read through `nesPpuMemory` differs between era 0 and era 1 after the warp | S | Open |
 | 3.3 | Two throwaway era tilesets (recolour of the current one) to prove the swap in a screenshot | screenshot differs; palette per era in `palettes.h` | S | Open |
 
 ### M4. Room engine
@@ -178,13 +178,13 @@ The hybrid is built (an arena with two terminals, a tongue and 9 hit points). Th
 | # | Step | Done when | Size | State |
 |---|---|---|---|---|
 | 7.2 | Agents and lanes (8b.2): PINCHBOT, WHIRLY, TWINKLE; lane = (tier, side); fixed 16-entry spawn table, at most 3 on screen; a terminal closes its lane, both of a tier close the type; an agent hit costs the hit penalty | test: lanes close one per terminal (lane flags in RAM); a hit costs the penalty once | L | Open |
-| 7.4 | Overload (8b.3): 180 frames of flashes, eye cracks and a room-only shake through the IRQ array, then WIN with the time left and the finish bonus (`FINISH_POINTS_PER_S`) | test: beat the boss, WIN reached | M | Open |
+| 7.4 | Overload (8b.3): 180 frames of flashes, eye cracks and a room-only shake, then WIN with the time left and the finish bonus (`FINISH_POINTS_PER_S`) | test: beat the boss, WIN reached | M | Open |
 
 ### M8. Polish and release
 
 | # | Step | Done when | Size | State |
 |---|---|---|---|---|
-| 8.1 | Credits: add the licence notices of nesdoug (MIT), neslib (public domain) and FamiTone2 to the credits screen (it names the music and art authors) | screen text, glyph test | S | Partial |
+| 8.1 | Credits: add the license notices of nesdoug (MIT), neslib (public domain) and FamiTone2 to the credits screen (it names the music and art authors) | screen text, glyph test | S | Partial |
 | 8.2 | Sound: era music (more songs, same export path), dedicated effects for the hack tick, a finished terminal, the gate, a hit | `smoke.lua` audio checks extended | M | Open |
 | 8.3 | Ending screen; set both cheats (`DEV_LEVEL_SELECT`, `DEV_INVULNERABLE`) to 0 | screenshots | M | Open |
 | 8.4 | `README.md` and `AGENTS.md` match the finished game; real-hardware or flash-cart run if available | docs reviewed | S | Open |
@@ -268,7 +268,7 @@ An agent type belongs to a tier; a **lane** is (tier, side): agents of that tier
 ### 8b.3 HUD and finish
 
 * HUD row 1: `THE MAINFRAME` followed by one `#` per unhacked terminal; row 2: `TIME mm:ss` and score.
-* **Overload** (sixth terminal): 180 frames. Agents vanish, the eye cracks in 3 tile stages, the palette flashes every 8 frames, and the room shakes while the HUD stays still: the shake is the IRQ array `{22, 0xF5, shake_x, 0xFF}` (an MMC3 gain: the sprite-0 split could not shake only the room). Nametable B's left and right edge columns must be filled so the shake shows no garbage. Then the `WIN` row: ending story screen and the time left.
+* **Overload** (sixth terminal): 180 frames. Agents vanish, the eye cracks in 3 tile stages, the palette flashes every 8 frames, and the room shakes while the HUD stays still: the HUD keeps its own scroll (`hud_scroll()` writes the HUD part and the split part separately, so the room can shake while the HUD stays). Nametable B's left and right edge columns must be filled so the shake shows no garbage. Then the `WIN` row: ending story screen and the time left.
 * **Background colour (decided 2026-10-19):** a **deep violet** (`0x03`) rather than black: it makes the red eye, the orange agents and the green terminals stand out, and it is clearly not the black of the other rooms. Alternatives: a dark crimson (`0x06`, danger, but the red eye blends in) or the room black with red flashes. The overload flashes the whole palette (`pal_bright`) as the warp does.
 * **Tile budget (estimate, tight):** head about 12 + eye 2 frames x 16 = 32 + terminal 8 + cracks about 12 = 64 decor tiles, which is why the decor range is 96 tiles (`0x80-0xBF` and `0xE0-0xFF`).
 
@@ -291,27 +291,27 @@ Decisions already made are in `DIARY.md`.
 | D9 | Time economy amounts (`tuning.h`: race penalty 5 s, room penalty 10 s, bonus 10 s, cap 480 s). A flawless run needs about 2:30 of the 8:00; a first-time player at twice the guessed room and boss times is near the limit | keep the proposed amounts | tuning |
 | D10 | Hit knockback and invulnerability (10 frames of knockback, `INVULN_FRAMES` 120) are my values | keep | tuning |
 | D11 | Hazards per era (8a.4b): the table of targets, `MAX_FOES` 6, the per-era speed and on-time knobs, and which planned hazards (8a.4a) go in first | the table as written; hopping bug, aimed ceiling tile, charger first | 5.6 |
-| D12 | The Hack Week banner art on the title: licence and credit | ask the user | 8.1 |
+| D12 | The Hack Week banner art on the title: license and credit | ask the user | 8.1 |
 | D13 | A1: build the finish bonus and the WIN screen (the flawless game reaches ROOT, the score model stays), or fix the model and the rank thresholds to the real awards (boss terminals give no points or time) | build the bonus: the clock left at the end is the reward the design promised | A1 |
 
 ---
 
-## 10. Licences of the neighbouring projects
+## 10. Licenses of the neighbouring projects
 
-Checked 2026-10-12 from each project's `LICENSE` / README in `nesdev/` (siblings of this repo). Licence files cover the repo's *code*; art, music and levels can carry their own terms, noted where the README says so.
+Checked 2026-10-12 from each project's `LICENSE` / README in `nesdev/` (siblings of this repo). License files cover the repo's *code*; art, music and levels can carry their own terms, noted where the README says so.
 
-| Project (upstream) | Licence | Reusable here? |
+| Project (upstream) | License | Reusable here? |
 |---|---|---|
 | `nesdoug-llvm` (mysterymath's llvm-mos port of Doug Fraker's nesdoug tutorials) | MIT, Copyright 2018 Doug Fraker | Yes, with the notice kept. **Our ROM already links `nesdoug`** (and `neslib`) |
 | `neslib` (Shiru), as shipped in the SDK | Header says "consider it Public Domain" | Yes. Also linked already |
 | `file-fixers` (wendelscardua; computer-themed RPG, Game Off 2021) | MIT, 2021 Wendel Scardua | Yes. Closest in theme, MMC3, but uses cc65 and FamiTone 5 |
 | `mbh-A53-witchnwiz` (mhughson) | MIT, 2022 Matthew Hughson. Credits: Shiru (neslib, famitone), nesdoug, norill (donut integration, mapper 28), JRoatch (donut compression), each with their own terms | Yes for the game code; check the credited libraries separately |
-| `famidash` (tfdsoft; a Geometry Dash fan game) | MIT, 2023-2024 TFDSoft | Code yes. It is a fan game: names and levels are third-party IP, and the music/graphics are by many contributors with no separate licence stated. Do not copy content |
+| `famidash` (tfdsoft; a Geometry Dash fan game) | MIT, 2023-2024 TFDSoft | Code yes. It is a fan game: names and levels are third-party IP, and the music/graphics are by many contributors with no separate license stated. Do not copy content |
 | `nes-starter-kit` (cppchriscpp) | MIT text (copyright holder line left blank). README: art and music "technically public domain (CC0)", asks for credit | Code yes; assets per README, credit them |
-| `from-below` (mhughson/mbh-firstnes) | `game/License.txt` is **nesdoug's** MIT; the repo has no licence for the game itself | **No**: unlicensed game code/art/music means all rights reserved. Ideas only |
+| `from-below` (mhughson/mbh-firstnes) | `game/License.txt` is **nesdoug's** MIT; the repo has no license for the game itself | **No**: unlicensed game code/art/music means all rights reserved. Ideas only |
 | `MK1_NES` (Mojon Twins, MT Engine MK1) | **LGPL-3.0**; README: game assets in the testers and examples are donationware | Linking is fine; copying engine code carries LGPL terms. Do not copy assets |
 
 What this means for this repo (`LICENSE` is GPL-3.0 since 2026-10-15; the bullets below are the reasoning that led there):
 * Nothing here is *forced* on us as long as we copy no code or assets. We already ship MIT / public-domain library code (nesdoug, neslib, FamiTone2) in the ROM: keep a credits file with their notices (step 8.1; the README credits the music track).
-* Copying nothing from other projects, any licence works. MIT would match most of the neighbours. **Chosen: GPL-3.0** (`LICENSE`).
+* Copying nothing from other projects, any license works. MIT would match most of the neighbours. **Chosen: GPL-3.0** (`LICENSE`).
 * The MIT/CC0 projects (`file-fixers`, `witchnwiz`, `nes-starter-kit`, `nesdoug-llvm`) are safe sources if we want a reference implementation to copy from; `from-below` and `famidash` content are not.

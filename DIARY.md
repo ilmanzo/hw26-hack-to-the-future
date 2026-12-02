@@ -70,3 +70,15 @@ Geeko blinks his eye and flicks his tail.
 2026-11-27 - Game over and TO BE CONTINUED show the title surfing Geeko (shared title_art_draw_b, art at row 4, text left); hud_scroll always arms the IRQ: game over after a race was drawn shifted 87 px. Coyote time, jump buffer and pause on Start in rooms (gem worker).
 
 2026-11-30 - automated screenshots, updated also README and hackweek project page 
+
+2026-11-30 - Font replaced by Press Start 2P (OFL, `assets/font/`, drawn at 8 px by `build_chr.py`); a rule under the HUD in nametable row 3 (the `_` tile). The two HUD lines are still 1 px apart: glyphs are 7 px in an 8 px cell.
+
+2026-11-30 - Pause on Start in the race and rooms: PAUSED text on HUD row 2, clock, music and hit shake stop, a beep confirms (`pause_toggle` in `main.c`, `tests/pause.lua`).
+
+2026-12-01 - Text screens in colour: each line picks a sub-palette (green prose, white values, yellow headings, orange warnings), the title/game over use the picture palette, the map got yellow accents and the credits blank lines so a heading owns its rows; the game over screen ignores the pad for 3 s (`GAMEOVER_LOCK_FRAMES`) and restarts only on Start.
+
+2026-12-01 - Game over after a race or a room kept racing/room sprites on screen: `game_over_begin()` now sets `scene = SCENE_BLANK` (the loop redrew them every frame); `tests/smoke.lua` checks no sprite is shown.
+
+2026-12-01 - Moved from MMC3 to UNROM 512 (mapper 30, hardware constraints): fixed PRG 24 -> 16 KB, so room.c / room_geeko.c / boss.c (bank 2), screens.c / map.c and the street (bank 1), the music (bank 0) and the CHR data (bank 3) are banked whole with `#pragma clang section` (`src/banks.h`); CHR-RAM bank 0 = game, 1 = title (a register write instead of 2 MMC3 writes); the HUD split is a sprite 0 hit on the rule's line 31 instead of the IRQ at 23; a shim gives FamiTone2 the `__get/__set_prg_bank` the SDK's UNROM 512 lacks; llvm-mos SDK v23.3.0 -> v23.4.0 (Containerfile and deploy.yml). Fixed PRG 14.5 of 16 KB.
+
+2026-12-01 - Repacked into 64 KB (audio 0, CHR 1, screens + map + rooms + boss 2), string literals of bank files moved into their bank (`TEXT_LIT()`, fixed PRG 14.5 -> 13.6 KB); the SDK pin is only in the Containerfile (deploy.yml reads it); `tests/map.lua` follows `MAP_SKIP_FRAMES`.

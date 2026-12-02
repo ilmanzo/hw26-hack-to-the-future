@@ -1,8 +1,8 @@
 FROM registry.suse.com/bci/bci-base:15.7
 
 # Version and checksum must change together (sha256 of llvm-mos-linux.tar.xz for that release).
-ARG LLVM_MOS_VERSION=v23.3.0
-ARG LLVM_MOS_SHA256=9f694497bc93a7c876d8c62325c7d74e7860346d80fbcd0555e19ba6856658c8
+ARG LLVM_MOS_VERSION=v23.4.0
+ARG LLVM_MOS_SHA256=0b1dbc8a2b15db88a1a400a687ea24cf1a38548c5ba9fdd61a473e4580ba00c1
 
 # python311 and Pillow come from the SLE BCI repository (the image's own python3 is 3.6); python3 points to 3.11.
 RUN zypper --non-interactive install --no-recommends make python311 python311-Pillow tar xz curl libstdc++6 \

@@ -16,8 +16,7 @@ static unsigned char attr[ATTR_BYTES];    // the attribute table of nametable A
 void gfx_screen_off(void) {
     ppu_off();
     flush_vram_update2();
-    set_chr_bank(GFX_CHR_REG_BG_HI, GFX_CHR_UNIT_BG_HI);
-    set_chr_bank(GFX_CHR_REG_BG_HI + 1, GFX_CHR_UNIT_BG_HI + 1);
+    set_chr_bank(CHR_BANK_GAME);
 }
 
 void gfx_wipe(unsigned char first_row) {
@@ -53,6 +52,12 @@ void gfx_attr_set(unsigned char col, unsigned char row, unsigned char pal) {
     unsigned char shift = ((row >> 1) & 1) * ATTR_BOTTOM_SHIFT + ((col >> 1) & 1) * ATTR_RIGHT_SHIFT;
 
     attr[i] = (attr[i] & ~(ATTR_PAL_MASK << shift)) | (pal << shift);
+}
+
+void gfx_attr_text(unsigned char col, unsigned char row, unsigned char len, unsigned char pal) {
+    unsigned char i;
+
+    for (i = 0; i < len; ++i) gfx_attr_set(col + i, row, pal);
 }
 
 void gfx_attr_flush(void) {

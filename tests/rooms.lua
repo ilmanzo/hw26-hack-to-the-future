@@ -191,11 +191,15 @@ local foe_tests = {
     check(shadow and falling, "a ceiling tile shows its shadow, then falls")
     check(land and land >= CEILING_LAND_MIN_Y and land <= CEILING_LAND_MAX_Y, "it lands on the shelf below (last y " .. tostring(land) .. ")")
     -- it hurts while it falls: stand under the first ceiling tile when it comes down
+    local hang_y
     wait_until(function()
       ghost()
       for i = 0, OAM_SPRITES - 1 do
         local y, tile, x = sprite(i)
-        if tile == TILE.CEILING and x == tile_foe.c0 * TILE_PX and y < OAM_Y_HIDDEN then return true end
+        if tile == TILE.CEILING and x == tile_foe.c0 * TILE_PX and y < OAM_Y_HIDDEN then
+          hang_y = hang_y or y
+          if y > hang_y then return true end   -- it hangs first, it is falling once it moves
+        end
       end
     end, CEILING_FALL_FRAMES)
     check(hit_within(tile_foe.c0 * TILE_PX, SHELF_Y, CEILING_HIT_FRAMES), "a falling ceiling tile hurts Geeko")

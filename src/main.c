@@ -7,8 +7,8 @@
  * between the title screen, level map, street racing segments, hacking rooms,
  * boss fights, and the game over screen. It ties all the other modules together.
  *
- * Built with llvm-mos (mos-nes-mmc3-clang), neslib, and nesdoug. Mapper: MMC3 (CHR banks, and the
- * scanline IRQ that splits the HUD from the scrolling road).
+ * Built with llvm-mos (mos-nes-unrom-512-clang), neslib, and nesdoug. Mapper: UNROM 512 (mapper 30): PRG banks
+ * (src/banks.h), CHR-RAM banks, no scanline IRQ (the HUD split is a sprite 0 hit, hud.c).
  *
  * main.c owns the game state machine; everything else lives in a module (see AGENTS.md):
  *   race_geeko / obstacles / progress  the race (Geeko on the road, score, clock)
@@ -22,6 +22,7 @@
 #include <nesdoug.h>
 #include <mapper.h>
 
+#include "banks.h"
 #include "game.h"
 #include "gfx.h"
 #include "room_geeko.h"
@@ -59,22 +60,31 @@
 #define WARP_YEAR_STEP_MASK 3    // the HUD year rolls every 4 frames
 #define BRIGHT_NORMAL      4     // neslib pal_bright(): 4 is the palette as defined, 8 white
 #define BRIGHT_MAX         8
-#define SCREEN_TIMER_MAX   255   // the frame counter of the map and the briefings stops here
-#define CHR_BANK_REGS      6     // the MMC3's CHR bank registers 0-5
+#define SCREEN_TIMER_MAX   600   // the frame counter of the map and the briefings stops here
 
-// ROM image: 64 KB of PRG (the MMC3 linker script needs more than 32), one 8 KB tileset.
+// ROM image: 64 KB of PRG in 16 KB banks (the fixed one and BANK_*, see banks.h), and 32 KB of CHR-RAM in four
+// 8 KB banks (CHR_BANK_*, gfx.h).
 MAPPER_PRG_ROM_KB(64);
-MAPPER_CHR_ROM_KB(16);
+MAPPER_CHR_RAM_KB(32);
 
 static unsigned char game_state = STATE_TITLE;
 static unsigned char scene = SCENE_BLANK;   // SCENE_*; none on the title screen
 static unsigned char warp_timer;
-static unsigned char screen_timer;    // frames on the map or a briefing
+static unsigned int screen_timer;     // frames on the map or a briefing
+static unsigned char over_timer;      // frames the game over screen has kept the pad to itself
 static unsigned char map_picked;      // the level-select cheat moved the selection: no timeout
-static unsigned char room_paused;
 
 static void screen_tick(void) {
     if (screen_timer < SCREEN_TIMER_MAX) ++screen_timer;
+}
+
+static unsigned char pause_toggle(unsigned char pad_new, unsigned char hud_mode) {
+    if (pad_new & PAD_START) {
+        paused = !paused;
+        sfx_pause(paused);
+        hud_pause_show(paused, hud_mode);
+    }
+    return paused;
 }
 
 // A fresh race: playfield, Geeko, obstacles, MPH_START. Score and clock carry over.
@@ -92,6 +102,7 @@ static void race_begin(void) {
     background_draw(NTADR_B(0, 0)); // Second nametable for seamless scroll
     hud_draw_static(HUD_RACE);
     ppu_on_all();
+    paused = 0;
 }
 
 // The time map for the era about to start; the race follows.
@@ -132,12 +143,14 @@ static void room_begin(void) {
     room_load(epoch);
     ppu_on_all();
     scene = SCENE_ROOM;
-    room_paused = 0;
+    paused = 0;
 }
 
 static void game_over_begin(unsigned char finished) {
+    scene = SCENE_BLANK;            // the screen has no sprites left from the race or the room
     sfx_music(MUSIC_OVER);
     game_state = STATE_GAMEOVER;
+    over_timer = 0;
     progress_game_over();
     game_over_show(finished);
 }
@@ -161,6 +174,8 @@ static void state_credits(unsigned char pad_new) {
 
 static void state_playing(unsigned char pad, unsigned char pad_new) {
     struct Box player_box;
+
+    if (pause_toggle(pad_new, HUD_RACE)) return;
 
     race_geeko_update(pad, pad_new);
     progress_update((pad & PAD_RIGHT) != 0);
@@ -207,30 +222,25 @@ static void state_warp(void) {
 }
 
 static void state_room(unsigned char pad, unsigned char pad_new) {
-    if (pad_new & PAD_START) {
-        room_paused = !room_paused;
-    }
-    if (room_paused) return;
+    if (pause_toggle(pad_new, epoch >= BOSS_EPOCH ? HUD_BOSS : HUD_ROOM)) return;
 
-    room_geeko_update(pad, pad_new, room_hacking());
-    room_update(pad, pad_new);
+    room_frame(pad, pad_new);
 
     if (!clock_tick()) {
         game_over_begin(0);
-    } else if (room_done()) {
-        if (room_clean()) score_add(CLEAN_ROOM_POINTS);
-        result_card_draw(room_clean(), room_hacked(), room_total());
+    } else if (room_status.done) {
+        if (room_status.clean) score_add(CLEAN_ROOM_POINTS);
+        result_card_draw(room_status.clean, room_status.hacked, room_status.total);
         sfx_music(MUSIC_INTRO);
         game_state = STATE_RESULT;
     }
 
-    hud_update(1, room_bar(), room_bar_max());
+    hud_update(1, room_status.bar, room_status.bar_max);
 }
 
 static void state_result(unsigned char pad_new) {
     if (pad_new & (PAD_START | PAD_A)) {
         if (epoch >= BOSS_EPOCH) {   // the boss room was the last
-            scene = SCENE_BLANK;
             game_over_begin(1);
         } else {
             ++epoch;        // the next era; BOSS_EPOCH is the boss
@@ -284,37 +294,25 @@ static void state_brief(unsigned char pad_new) {
     }
 }
 
+// The game over / TO BE CONTINUED screen ignores the pad for GAMEOVER_LOCK_FRAMES so the player can read it;
+// after that START (not A) starts a new game.
 static void state_gameover(unsigned char pad_new) {
-    if (pad_new & (PAD_START | PAD_A)) {
+    if (over_timer < GAMEOVER_LOCK_FRAMES) {
+        ++over_timer;
+        return;
+    }
+    if (pad_new & PAD_START) {
         session_start();
     }
-}
-
-// The MMC3 powers on in an undefined state. CHR: the 8 KB tileset as 1 KB units 0-7, A12 inverted so
-// the background (pattern table 0) is units 0-3 as four 1 KB banks and the sprites (table 1) are
-// units 4-7 as two 2 KB banks. PRG mode 0, bank 0 at $8000. Vertical mirroring: the two nametables
-// sit side by side for the scroll. Then the HUD's scanline IRQ.
-static void mapper_init(void) {
-    static const unsigned char chr_banks[CHR_BANK_REGS] = { 4, 6, 0, 1, 2, 3 };
-    unsigned char i;
-
-    disable_irq();
-    CLI();
-    set_prg_mode(PRG_MODE_0);
-    set_chr_a12_inversion(CHR_A12_INVERT);
-    set_prg_8000(0);
-    for (i = 0; i < CHR_BANK_REGS; ++i) set_chr_bank(i, chr_banks[i]);
-    set_mirroring(MIRROR_VERTICAL);
-    hud_irq_init();
 }
 
 int main(void) {
     unsigned char pad;
     unsigned char pad_new;
 
-    mapper_init();
-    sfx_init();
     ppu_off();
+    chr_load();
+    sfx_init();
 
     pal_spr(spr_palette);
 
@@ -329,9 +327,9 @@ int main(void) {
     while (1) {
         ppu_wait_nmi();
 
-        // HUD stays put, the ground below scrolls (only while racing): the MMC3 IRQ splits them. After a hit
+        // HUD stays put, the ground below scrolls (only while racing): the sprite 0 hit splits them. After a hit
         // the whole screen shakes (the invulnerability only counts down in the race and in a room).
-        render_shake_update(game_state == STATE_RACE || game_state == STATE_ROOM);
+        render_shake_update(!paused && (game_state == STATE_RACE || game_state == STATE_ROOM));   // a pause ends the shake (invuln stays frozen)
         hud_scroll(game_state == STATE_RACE, shake_x, shake_y);
 
         pad = pad_poll(0);
@@ -355,7 +353,7 @@ int main(void) {
         } else if (game_state == STATE_MAP) {
             render_map_sprites(epoch, screen_timer);
         } else if (scene == SCENE_ROOM) {
-            render_room_sprites(game_state == STATE_ROOM && room_hacking());
+            render_room_sprites(game_state == STATE_ROOM && room_status.hacking);
         } else {
             render_all_sprites(game_state == STATE_RACE && invuln > INVULN_FRAMES - CRASH_POSE_FRAMES);
         }
