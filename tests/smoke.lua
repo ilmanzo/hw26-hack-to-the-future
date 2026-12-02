@@ -190,7 +190,7 @@ local function body()
 
   T.section("credits")
   -- The credits (SELECT on the title): every CC-BY 3.0 track of the README's credits is named, with the
-  -- licence; A leads back to the title.
+  -- license; A leads back to the title.
   check(T.on_screen("SELECT: CREDITS"), "the title announces the credits")
   press({select = true}, TAP_FRAMES)
   check(wait_until(function() return u8("game_state") == STATE.CREDITS end, CREDITS_FRAMES), "SELECT on the title shows the credits")
@@ -202,7 +202,7 @@ local function body()
     by_count = by_count + 1
     check(T.on_screen(title:upper()), "the credits name the CC-BY track " .. title)
   end
-  check(by_count > 0 and T.on_screen("CC-BY 3.0") and T.on_screen("CREATIVECOMMONS.ORG/") and T.on_screen("LICENSES/BY/3.0"), "the credits give the CC-BY 3.0 licence (" .. by_count .. " tracks in the README)")
+  check(by_count > 0 and T.on_screen("CC-BY 3.0") and T.on_screen("CREATIVECOMMONS.ORG/") and T.on_screen("LICENSES/BY/3.0"), "the credits give the CC-BY 3.0 license (" .. by_count .. " tracks in the README)")
   check(T.blank_glyphs() == "", "every character of the credits has a glyph (blank: '" .. T.blank_glyphs() .. "')")
   T.shot("credits")
   wait(CREDITS_FRAMES)

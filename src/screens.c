@@ -167,7 +167,7 @@ BANK_FN void result_card_draw_b(unsigned char clean, unsigned char hacked, unsig
 }
 
 // One line per row, each starting with its ink code (INK_*, not written); keep in step with the README's credits
-// (the CC-BY 3.0 ones are a licence duty).
+// (the CC-BY 3.0 ones are a license duty).
 static const char credits_text[] =
     INK_HEAD "CREDITS\n"
     "\n"

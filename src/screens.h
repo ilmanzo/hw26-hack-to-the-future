@@ -11,7 +11,7 @@ void background_draw(unsigned int base_addr);
 // Turns rendering off, draws the title screen, turns rendering back on.
 void title_screen_draw(void);
 
-// The credits (music and street art authors and licences), a blank screen of text. Turns rendering off
+// The credits (music and street art authors and licenses), a blank screen of text. Turns rendering off
 // and on again.
 void credits_show(void);
 

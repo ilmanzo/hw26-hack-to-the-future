@@ -1,7 +1,7 @@
 Free NES Music Pack (10 FamiTracker tracks)
 
 Author:      Phillip Miller ("redactionary"; OpenGameArt user pmiller)
-Licence:     CC0 (the pack's read_me.txt: free to use for anything, with or without attribution)
+License:     CC0 (the pack's read_me.txt: free to use for anything, with or without attribution)
 Found at:    https://opengameart.org/content/free-nes-music-pack
 Downloaded:  2026-10-26
 Attribution: none required (CC0); credit Phillip Miller anyway if a credits screen has room.

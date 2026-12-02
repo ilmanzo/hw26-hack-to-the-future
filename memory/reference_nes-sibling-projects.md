@@ -11,6 +11,6 @@ metadata:
 All under `/home/andrea/projects/hackweek/hackweek26/`:
 
 * `nesdev/nesdoug-llvm/` : the best reference for our exact toolchain (llvm-mos): numbered chapters incl. 18_Music, 19_SFX, 20_DPCM (FamiTone2), 21_Sprite_Zero, 24_Mappers, 32_MMC1, 33_MMC3. MIT.
-* `nesdev/file-fixers/` (computer-themed RPG, MMC3, FamiTone 5, MIT), `nesdev/mbh-A53-witchnwiz/` (Action53, FamiTone 5, MIT), `nesdev/nes-starter-kit/` (MIT, art/music CC0 per README), `nesdev/famidash/` (FamiStudio engine, Geometry Dash fan game: do not copy content), `nesdev/from-below/` (no licence for the game: do not copy), `nesdev/MK1_NES/` (LGPL-3.0).
+* `nesdev/file-fixers/` (computer-themed RPG, MMC3, FamiTone 5, MIT), `nesdev/mbh-A53-witchnwiz/` (Action53, FamiTone 5, MIT), `nesdev/nes-starter-kit/` (MIT, art/music CC0 per README), `nesdev/famidash/` (FamiStudio engine, Geometry Dash fan game: do not copy content), `nesdev/from-below/` (no license for the game: do not copy), `nesdev/MK1_NES/` (LGPL-3.0).
 
-Per-project licence table: `plan.md` section 10 in this repo.
+Per-project license table: `plan.md` section 10 in this repo.

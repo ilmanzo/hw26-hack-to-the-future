@@ -20,7 +20,7 @@ Everything not named here is built and checked by `make test`.
 * The race economy: a 30 s race, the 8-minute clock, hit penalties, the flawless-game score model (`tests/smoke.lua`).
 * Rooms 1-4 and the boss: foe speeds and timings, clean times, hack frames, the draft art of the newer foes, the 7 s boss opening and its 9 hit points, a start spot that is safe (room 3's was moved: the padlock's path began next to it).
 * Music and effects: nobody has listened to them in the game. The boss track `car_chase` is provisional.
-* The era colours of the street (a first guess), the Hack Week 26 look: the title uses the openSUSE banner's art, licence and credit not settled.
+* The era colours of the street (a first guess), the Hack Week 26 look: the title uses the openSUSE banner's art, license and credit not settled.
 * The warp: one fixed year pair, no year table.
 
 **Not started:** story screens, a sequence table, per-era CHR banks and era art, the overload / WIN sequence of the boss, "+10" / "-5" popups on the HUD, sounds of their own for the hack tick, a finished terminal, the gate and a hit.
@@ -184,7 +184,7 @@ The hybrid is built (an arena with two terminals, a tongue and 9 hit points). Th
 
 | # | Step | Done when | Size | State |
 |---|---|---|---|---|
-| 8.1 | Credits: add the licence notices of nesdoug (MIT), neslib (public domain) and FamiTone2 to the credits screen (it names the music and art authors) | screen text, glyph test | S | Partial |
+| 8.1 | Credits: add the license notices of nesdoug (MIT), neslib (public domain) and FamiTone2 to the credits screen (it names the music and art authors) | screen text, glyph test | S | Partial |
 | 8.2 | Sound: era music (more songs, same export path), dedicated effects for the hack tick, a finished terminal, the gate, a hit | `smoke.lua` audio checks extended | M | Open |
 | 8.3 | Ending screen; set both cheats (`DEV_LEVEL_SELECT`, `DEV_INVULNERABLE`) to 0 | screenshots | M | Open |
 | 8.4 | `README.md` and `AGENTS.md` match the finished game; real-hardware or flash-cart run if available | docs reviewed | S | Open |
@@ -291,27 +291,27 @@ Decisions already made are in `DIARY.md`.
 | D9 | Time economy amounts (`tuning.h`: race penalty 5 s, room penalty 10 s, bonus 10 s, cap 480 s). A flawless run needs about 2:30 of the 8:00; a first-time player at twice the guessed room and boss times is near the limit | keep the proposed amounts | tuning |
 | D10 | Hit knockback and invulnerability (10 frames of knockback, `INVULN_FRAMES` 120) are my values | keep | tuning |
 | D11 | Hazards per era (8a.4b): the table of targets, `MAX_FOES` 6, the per-era speed and on-time knobs, and which planned hazards (8a.4a) go in first | the table as written; hopping bug, aimed ceiling tile, charger first | 5.6 |
-| D12 | The Hack Week banner art on the title: licence and credit | ask the user | 8.1 |
+| D12 | The Hack Week banner art on the title: license and credit | ask the user | 8.1 |
 | D13 | A1: build the finish bonus and the WIN screen (the flawless game reaches ROOT, the score model stays), or fix the model and the rank thresholds to the real awards (boss terminals give no points or time) | build the bonus: the clock left at the end is the reward the design promised | A1 |
 
 ---
 
-## 10. Licences of the neighbouring projects
+## 10. Licenses of the neighbouring projects
 
-Checked 2026-10-12 from each project's `LICENSE` / README in `nesdev/` (siblings of this repo). Licence files cover the repo's *code*; art, music and levels can carry their own terms, noted where the README says so.
+Checked 2026-10-12 from each project's `LICENSE` / README in `nesdev/` (siblings of this repo). License files cover the repo's *code*; art, music and levels can carry their own terms, noted where the README says so.
 
-| Project (upstream) | Licence | Reusable here? |
+| Project (upstream) | License | Reusable here? |
 |---|---|---|
 | `nesdoug-llvm` (mysterymath's llvm-mos port of Doug Fraker's nesdoug tutorials) | MIT, Copyright 2018 Doug Fraker | Yes, with the notice kept. **Our ROM already links `nesdoug`** (and `neslib`) |
 | `neslib` (Shiru), as shipped in the SDK | Header says "consider it Public Domain" | Yes. Also linked already |
 | `file-fixers` (wendelscardua; computer-themed RPG, Game Off 2021) | MIT, 2021 Wendel Scardua | Yes. Closest in theme, MMC3, but uses cc65 and FamiTone 5 |
 | `mbh-A53-witchnwiz` (mhughson) | MIT, 2022 Matthew Hughson. Credits: Shiru (neslib, famitone), nesdoug, norill (donut integration, mapper 28), JRoatch (donut compression), each with their own terms | Yes for the game code; check the credited libraries separately |
-| `famidash` (tfdsoft; a Geometry Dash fan game) | MIT, 2023-2024 TFDSoft | Code yes. It is a fan game: names and levels are third-party IP, and the music/graphics are by many contributors with no separate licence stated. Do not copy content |
+| `famidash` (tfdsoft; a Geometry Dash fan game) | MIT, 2023-2024 TFDSoft | Code yes. It is a fan game: names and levels are third-party IP, and the music/graphics are by many contributors with no separate license stated. Do not copy content |
 | `nes-starter-kit` (cppchriscpp) | MIT text (copyright holder line left blank). README: art and music "technically public domain (CC0)", asks for credit | Code yes; assets per README, credit them |
-| `from-below` (mhughson/mbh-firstnes) | `game/License.txt` is **nesdoug's** MIT; the repo has no licence for the game itself | **No**: unlicensed game code/art/music means all rights reserved. Ideas only |
+| `from-below` (mhughson/mbh-firstnes) | `game/License.txt` is **nesdoug's** MIT; the repo has no license for the game itself | **No**: unlicensed game code/art/music means all rights reserved. Ideas only |
 | `MK1_NES` (Mojon Twins, MT Engine MK1) | **LGPL-3.0**; README: game assets in the testers and examples are donationware | Linking is fine; copying engine code carries LGPL terms. Do not copy assets |
 
 What this means for this repo (`LICENSE` is GPL-3.0 since 2026-10-15; the bullets below are the reasoning that led there):
 * Nothing here is *forced* on us as long as we copy no code or assets. We already ship MIT / public-domain library code (nesdoug, neslib, FamiTone2) in the ROM: keep a credits file with their notices (step 8.1; the README credits the music track).
-* Copying nothing from other projects, any licence works. MIT would match most of the neighbours. **Chosen: GPL-3.0** (`LICENSE`).
+* Copying nothing from other projects, any license works. MIT would match most of the neighbours. **Chosen: GPL-3.0** (`LICENSE`).
 * The MIT/CC0 projects (`file-fixers`, `witchnwiz`, `nes-starter-kit`, `nesdoug-llvm`) are safe sources if we want a reference implementation to copy from; `from-below` and `famidash` content are not.
