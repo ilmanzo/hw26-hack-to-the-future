@@ -271,8 +271,8 @@ def make_bg_table():
 
     # The cracks a hit leaves on the head (src/boss.c): the same panel, split by a jagged line that enters one edge
     # and leaves another. The body is colour 0 (the backdrop, the metal reads as broken) with a colour-3 white lip
-    # along its top-left side, lit like the panel's top edge (0xD7). 0xA6 is a one-pixel crack, 0xA7 a two-pixel one
-    # with branches, so the damage deepens with every hit; the dots the crack misses stay.
+    # along its top-left side, lit like the panel's top edge (0xD7). 0xA6 is a one-pixel zig-zag, 0xA7 a wider one
+    # that forks into two legs (an upside-down Y), so the damage deepens with every hit; the dots the crack misses stay.
     def crack(body, branches=()):
         art = [list(r) for r in panel]
         body = set(body)
@@ -286,11 +286,11 @@ def make_bg_table():
         return [''.join(r) for r in art]
     assert tiles[0xA6] == blank_tile() and tiles[0xA7] == blank_tile(), "crack tiles 0xA6/0xA7 clash with another background tile"
     tiles[0xA6] = encode_tile(crack(
-        [(1, 0), (2, 0), (2, 1), (3, 1), (3, 2), (3, 3), (4, 3), (4, 4),
-         (5, 4), (5, 5), (5, 6), (6, 6), (6, 7)]))
+        [(3, 0), (4, 1), (5, 2), (5, 3), (4, 4), (3, 5), (3, 6), (4, 7)]))
     tiles[0xA7] = encode_tile(crack(
-        [(x, y) for y, span in enumerate([(1, 2), (2, 3), (3, 4), (3, 4), (4, 5), (5, 6), (5, 6), (6, 7)]) for x in span],
-        [[(6, 4), (6, 3), (7, 3)]]))                     # a branch up to the right edge
+        [(3, 0), (4, 0), (4, 1), (5, 1), (4, 2), (3, 3), (4, 3)],      # the zig-zag stem, two pixels wide
+        [[(2, 4), (2, 5), (1, 6), (0, 7)],                              # left leg to the bottom-left corner
+         [(5, 4), (5, 5), (6, 6), (6, 7)]]))                            # right leg to the bottom edge
 
     # The race street: last, so that a clash with a tile placed above fails the build (street.FREE_TILES)
     for idx, art in street.build()[0].items():
