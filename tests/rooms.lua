@@ -207,6 +207,20 @@ local foe_tests = {
       end
     end, CEILING_FALL_FRAMES), "it falls at the aimed column (x " .. want_x .. ")")
     check(hit_within(AIM_X, AIM_Y, CEILING_HIT_FRAMES), "the falling ceiling tile hurts Geeko under it")
+    -- Hacking pins Geeko in place (and resets the bar if he steps away), so a tile must not aim at him there.
+    local term = info.terms[1]
+    poke(sym.foe_mask, 1 << tiles[1])
+    poke(sym.invuln, 0)
+    hero.teleport(term[2] * TILE_PX, term[1] * TILE_PX - SPRITE_PX)
+    wait(REACT_FRAMES)
+    poke(sym.foe_cnt + tiles[1], tuning("ROOM_FOE_CYCLE") - 1)     -- its shadow would appear next frame
+    T.hold({b = true})
+    wait(CEILING_HANG_FRAMES)
+    check(emu.read(sym.foe_cnt + tiles[1], T.RAM) == tuning("ROOM_FOE_CYCLE") - 1,
+          "a ceiling tile waits while Geeko hacks: it cannot aim at a spot he cannot leave")
+    T.hold({})
+    wait(2)
+    check(emu.read(sym.foe_cnt + tiles[1], T.RAM) < tuning("CEILING_SHADOW_FRAMES"), "it aims again once he lets go")
     poke(sym.foe_mask, 1 << bug_idx)
     check(hit_within(BUG_HIT_X, FLOOR_Y, BUG_HIT_FRAMES), "the bug hurts Geeko (it walks over his spot)")
     poke(sym.foe_mask, 0xff)

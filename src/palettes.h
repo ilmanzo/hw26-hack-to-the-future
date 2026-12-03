@@ -76,12 +76,13 @@ static const unsigned char text_bg_palette[16] = {
 #define TEXT_HEAD      2
 #define TEXT_ALERT     3
 
-// Sprite Palette (4 sub-palettes of 4 colors each)
+// Sprite Palette (4 sub-palettes of 4 colors each). Two of them tell Geeko what to do at a glance: the ground
+// hazards (bug, cone, the room's foes) are yellow and orange, the flying one (drone) is blue/cyan.
 static const unsigned char spr_palette[16] = {
     C_BLACK, C_GEEKO_GREEN, C_DARK_GREEN, C_WHITE,    // 0: Geeko McFly (Light green, Dark green, White)
-    C_BLACK, 0x08, C_MCFLY_ORANGE, C_WHITE,          // 1: Traffic cone (dark brown, orange, white)
-    C_BLACK, C_ELECTRIC_BLU, C_PURPLE, C_WHITE,       // 2: Bugs / Cyber Drone
-    C_BLACK, C_FIRE_RED, C_MCFLY_ORANGE, C_FIRE_YELLOW // 3: 88 MPH Fire Trail & FX
+    C_BLACK, C_BLACK, C_ELECTRIC_BLU, C_WHITE,        // 1: Cyber Drone (black shading, cyan, white) and Geeko's shadow
+    C_BLACK, 0x08, C_FIRE_YELLOW, C_WHITE,            // 2: Bug and the room's foes (dark brown outline, yellow, white)
+    C_BLACK, C_FIRE_RED, C_MCFLY_ORANGE, C_WHITE          // 3: Traffic cone, the tongue, 88 MPH Fire Trail & FX (red, orange, white)
 };
 
 #endif // PALETTES_H

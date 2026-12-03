@@ -180,7 +180,8 @@ static unsigned char land_row(unsigned char col, unsigned char row) {
 }
 
 // A ceiling tile aims at Geeko when its shadow appears: the tile column under him, kept in the room. It falls
-// where it aimed, so moving away after the 30-frame shadow (CEILING_SHADOW_FRAMES) is safe.
+// where it aimed, so moving away after the 30-frame shadow (CEILING_SHADOW_FRAMES) is safe. It never aims while
+// he hacks, because hacking pins him in place until the bar fills: it waits in the ceiling until he lets go.
 static void ceiling_aim(unsigned char i) {
     unsigned char col = (room_geeko_x() & TILE_MASK) >> TILE_SHIFT;
 
@@ -305,7 +306,7 @@ static void terminals_lock(unsigned char locked) {
     for (i = 0; i < room->n_terms; ++i) {
         term_done[i] = locked;
         term_prog[i] = 0;
-        draw_bar(i, 0);
+        if (term_fill[i]) draw_bar(i, 0);      // an empty bar costs nothing: leave it out of the NMI's flush (see below)
         term_draw(i, locked ? term_idle + TERM_DONE_OFFSET : term_idle);
     }
 }
@@ -360,6 +361,9 @@ static unsigned char foe_box(unsigned char i, struct Box *b) {
 
 // A laser or the sparks: draw or erase them on the background when their state changes (queued: rendering is on).
 // Before they turn on they blink for FOE_WARN_FRAMES. A foe that is not `on` shows nothing.
+// Keep an update short: the NMI flush of the VRAM buffer must fit in vblank. A longer one spills into rendering,
+// and those last PPU data writes land at whatever address the PPU is fetching from: CHR-RAM (dots in every tile)
+// or the nametable. The spark column is the biggest: two vertical runs, not one horizontal run per row.
 static void foe_background(unsigned char i, unsigned char on) {
     unsigned char p = foe_cnt[i], laser = foe_type[i] == FOE_LASER;
     unsigned char show = on && (p < (laser ? LASER_ON_FRAMES : SPARK_ON_FRAMES) ||
@@ -373,9 +377,16 @@ static void foe_background(unsigned char i, unsigned char on) {
         n = (foe_w[i] >> TILE_SHIFT) - LASER_EMITTERS;
         for (r = 0; r < n; ++r) tiles[r] = show ? skin[SKIN_BEAM] : 0;
         if (n) multi_vram_buffer_horz(tiles, n, NTADR_A(col + 1, foe_y[i] >> TILE_SHIFT));
-    } else {
-        tiles[0] = tiles[1] = show ? skin[SKIN_SPARK] : 0;
-        for (r = (foe_y[i] >> TILE_SHIFT) + 2; r < (foe_land[i] >> TILE_SHIFT); ++r) multi_vram_buffer_horz(tiles, 2, NTADR_A(col, r));
+    } else {                                  // one vertical run per column: 2 entries, not one per row
+        unsigned char c, r0 = (foe_y[i] >> TILE_SHIFT) + 2, r1 = foe_land[i] >> TILE_SHIFT;
+        unsigned char rows = r1 > r0 ? r1 - r0 : 0;
+
+        if (rows > NT_COLS) rows = NT_COLS;
+        for (c = 0; c < rows; ++c) tiles[c] = show ? skin[SKIN_SPARK] : 0;
+        if (rows) {
+            multi_vram_buffer_vert(tiles, rows, NTADR_A(col, r0));
+            multi_vram_buffer_vert(tiles, rows, NTADR_A(col + 1, r0));
+        }
     }
 }
 
@@ -425,8 +436,9 @@ static void update(unsigned char pad, unsigned char pad_new) {
     ++foe_tick;
     for (i = 0; i < room->n_foes; ++i) {
         unsigned char t = foe_type[i], on = (foe_mask >> i) & 1;
+        unsigned char hangs = hacking && foe_move[t] == MOVE_FALL && !ceiling_falling(i);
 
-        if (++foe_cnt[i] >= ROOM_FOE_CYCLE) {
+        if (!hangs && ++foe_cnt[i] >= ROOM_FOE_CYCLE) {    // hangs: in the ceiling, its cycle kept
             foe_cnt[i] = 0;
             if (foe_move[t] == MOVE_FALL) ceiling_aim(i);    // its shadow appears now, aimed at Geeko
         }

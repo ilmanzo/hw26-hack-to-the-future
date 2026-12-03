@@ -300,7 +300,7 @@ def make_spr_table():
     put_sprite(tiles, 0x0A, cell(DUCK_ALT, 1, 0))    # ducking, eye shut: 0x0A (top) and 0x0B (bottom)
     put_sprite(tiles, 0x0B, cell(DUCK_ALT, 1, 1))
 
-    # --- OBSTACLE 1: BUG / GLITCH (16x16 = 4 tiles: 0x10..0x13) ---
+    # --- OBSTACLE 1: BUG / GLITCH (16x16 = 4 tiles: 0x10..0x13, sprite palette 2: 1 dark brown, 2 yellow, 3 white) ---
     # Top Left
     tiles[0x10] = encode_tile([
         " 1      ",
@@ -346,7 +346,7 @@ def make_spr_table():
         "        "
     ])
 
-    # --- OBSTACLE 2: TRAFFIC CONE (16x16 = 4 tiles: 0x14..0x17, sprite palette 1: 1 dark brown, 2 orange, 3 white) ---
+    # --- OBSTACLE 2: TRAFFIC CONE (16x16 = 4 tiles: 0x14..0x17, sprite palette 3: 1 red, 2 orange, 3 white) ---
     CONE = [
         "................",
         ".......11.......",
@@ -367,53 +367,53 @@ def make_spr_table():
     ]
     put_sprite(tiles, 0x14, CONE)
 
-    # --- OBSTACLE 3: AIRBORNE FLYING DRONE (16x16 = 4 tiles: 0x18..0x1B) ---
+    # --- OBSTACLE 3: AIRBORNE FLYING DRONE (16x16 = 4 tiles: 0x18..0x1B, sprite palette 1: 1 black, 2 cyan, 3 white) ---
     # Top Left
     tiles[0x18] = encode_tile([
         "        ",
         "   33333",
-        "  311111",
-        " 3113333",
-        "32213333",
-        "32222111",
-        " 3322222",
+        "  322222",
+        " 3223333",
+        "31123333",
+        "31111222",
+        " 3311111",
         "   33333"
     ])
     # Top Right
     tiles[0x19] = encode_tile([
         "        ",
         "33333   ",
-        "111113  ",
-        "3333113 ",
-        "33331223",
-        "11122223",
-        "2222233 ",
+        "222223  ",
+        "3333223 ",
+        "33332113",
+        "22211113",
+        "1111133 ",
         "33333   "
     ])
     # Bottom Left
     tiles[0x1A] = encode_tile([
-        "  11   3",
-        " 11    1",
-        "11      ",
-        "11      ",
-        " 11     ",
-        "  11    ",
+        "  22   3",
+        " 22    2",
+        "22      ",
+        "22      ",
+        " 22     ",
+        "  22    ",
         "        ",
         "        "
     ])
     # Bottom Right
     tiles[0x1B] = encode_tile([
-        "3   11  ",
-        "1    11 ",
-        "      11",
-        "      11",
-        "     11 ",
-        "    11  ",
+        "3   22  ",
+        "2    22 ",
+        "      22",
+        "      22",
+        "     22 ",
+        "    22  ",
         "        ",
         "        "
     ])
 
-    # --- GEEKO'S SHADOW (16x8 = 2 tiles: 0x22..0x23, sprite palette 1: 1 dark brown) ---
+    # --- GEEKO'S SHADOW (16x8 = 2 tiles: 0x22..0x23, sprite palette 1: 1 black) ---
     put_sprite(tiles, 0x22, [
         "................",
         "..111111111111..",
@@ -451,11 +451,11 @@ def make_spr_table():
     # --- ROOM FOES (16x16 = 4 tiles each; first drafts from concept-art/candidates, metasprites in src/sprites.h) ---
     # 0x42 sprite 0 of the race (src/hud.c): a solid top row, to hit the HUD rule's line
     tiles[0x42] = encode_tile(["********"] + [" " * 8] * 7)
-    # 0x40 tongue (src/boss.c, palette 3: 1 red, 2 orange): the middle of it, and its tip, drawn pointing right
-    tiles[0x40] = encode_tile(["        ", "        ", "22222222", "11111111", "11111111", "22222222", "        ", "        "])
-    tiles[0x41] = encode_tile(["        ", "        ", "22222   ", "111112  ", "111112  ", "22222   ", "        ", "        "])
+    # 0x40 tongue (src/boss.c, palette 3: one colour, the red, 2 px tall): the middle of it, and its tip, pointing right
+    tiles[0x40] = encode_tile(["        ", "        ", "        ", "        ", "11111111", "11111111", "        ", "        "])
+    tiles[0x41] = encode_tile(["        ", "        ", "        ", "        ", "111111  ", "11111   ", "        ", "        "])
 
-    # 0x28 popup window (palette 2), 0x2C falling ceiling tile (palette 1), 0x30 malware padlock (palette 1),
+    # 0x28 popup window (palette 2), 0x2C falling ceiling tile (palette 2), 0x30 malware padlock (palette 2),
     # 0x34 phishing hook (palette 3), 0x38 bot (palette 2)
     put_sprite(tiles, 0x28, [
         "................",

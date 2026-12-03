@@ -44,7 +44,7 @@
 #define TONGUE_BOX_DY   2
 #define TONGUE_BOX_H    6
 #define TONGUE_EDGE_FRAMES 3
-#define TONGUE_ATTR     3                          // palette 3: red and orange
+#define TONGUE_ATTR     3                          // palette 3: one colour, the red
 #define TONGUE_ATTR_L   (TONGUE_ATTR | OAM_FLIP_H)
 #define DEATH_FLASH_SHIFT 2                        // the backdrop flashes every 4 frames while the boss dies
 
@@ -56,7 +56,7 @@
 #define BOSS_ONE_THIRD     (BOSS_HP / 3)
 #define BOSS_TWO_THIRDS    (2 * BOSS_HP / 3)
 
-// Sprite tiles: the middle of the tongue and its tip, drawn pointing right (attribute 3: red and orange).
+// Sprite tiles: the middle of the tongue and its tip, drawn pointing right (attribute 3: one colour, 2 px thick).
 #define TILE_TONGUE     0x40
 #define TILE_TONGUE_TIP 0x41
 
