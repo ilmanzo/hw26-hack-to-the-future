@@ -12,8 +12,10 @@ local EXIT_OK, EXIT_FAILED, EXIT_ERROR = 0, 1, 2   -- the runner's exit codes
 T.RAM = emu.memType.nesInternalRam
 T.PPU = emu.memType.nesPpuMemory   -- pattern tables at $0000, nametable A at $2000
 T.OAM = emu.memType.nesSpriteRam
--- game_state values, keep in step with src/main.c
-T.STATE = {TITLE = 0, RACE = 1, GAMEOVER = 2, WARP = 3, ROOM = 4, RESULT = 5, MAP = 6, BRIEF_RACE = 7, BRIEF_ROOM = 8, CREDITS = 9}
+-- game_state values (src/main.c STATE_*); the helper is defined below, so this is set after it.
+local STATE_DEFINES = {TITLE = "STATE_TITLE", RACE = "STATE_RACE", GAMEOVER = "STATE_GAMEOVER", WARP = "STATE_WARP",
+  ROOM = "STATE_ROOM", RESULT = "STATE_RESULT", MAP = "STATE_MAP", BRIEF_RACE = "STATE_BRIEF_RACE",
+  BRIEF_ROOM = "STATE_BRIEF_ROOM", CREDITS = "STATE_CREDITS"}
 
 T.sym = {}
 local mlb = io.open(ROOT .. "/hacktothefuture.mlb")
@@ -38,34 +40,44 @@ local BYTE_RADIX = 256                            -- a 16 bit value in RAM is lo
 local SECS_PER_MIN = 60
 local FIELD_X, FIELD_Y, FIELD_VX, FIELD_VY, FIELD_GROUNDED, FIELD_FACING_LEFT = 0, 1, 2, 3, 4, 5   -- src/geeko.h struct Geeko, in order
 
--- Numbers shared by the test files (each file takes what it needs: local X = T.X). The ones from src/tuning.h are read with
--- T.tuning(); GROUND_Y and GEEKO_X are read from src/game.h the same way.
+-- The value of "#define NAME <number>" (decimal or 0x hex) in ROOT .. "/" .. path. A constant that moved or was
+-- renamed must fail loudly: a hand copy would quietly keep testing the old number.
+local function c_define(path, name)
+  local f = assert(io.open(ROOT .. "/" .. path), "cannot open " .. path)
+  for line in f:lines() do
+    local val = line:match("^#define%s+" .. name .. "%s+(0[xX]%x+)") or line:match("^#define%s+" .. name .. "%s+(%d+)")
+    if val then f:close(); return tonumber(val) end
+  end
+  f:close()
+  error("no numeric #define " .. name .. " in " .. path)
+end
+
+T.STATE = {}
+for key, define in pairs(STATE_DEFINES) do T.STATE[key] = c_define("src/main.c", define) end
+
+-- Numbers shared by the test files (each file takes what it needs: local X = T.X). The ones that live in the C
+-- sources are read with c_define() (src/tuning.h through T.tuning()); the room-layout ones are written out here.
 T.TILE_PX = 8
 T.FP_ONE = 256                                    -- 1 px in 8.8 fixed point
 T.FRAMES_PER_S = 60
 T.BYTE_MAX = 255
-T.OAM_SPRITES, T.OAM_ENTRY_BYTES, T.OAM_Y_HIDDEN = 64, 4, 240   -- entry: y, tile, attributes, x; y at 240 or more is off screen
+T.OAM_SPRITES = c_define("src/game.h", "OAM_SPRITES")
+T.OAM_ENTRY_BYTES = c_define("src/game.h", "OAM_ENTRY_BYTES")   -- entry: y, tile, attributes, x
+T.OAM_Y_HIDDEN = c_define("src/game.h", "OAM_Y_HIDDEN")         -- a sprite at this y or below is off screen
 T.OAM_TILE, T.OAM_X = 1, 3                        -- offsets of the tile number and of x in an entry
 T.MAX_SPRITES_PER_LINE = 8                        -- the PPU draws no more than this many on a scanline
 T.GEEKO_TILE = 0x00                               -- the top-left tile of Geeko's sprite
 T.HUD_COL, T.HUD_BAR_ROW = 1, 2                   -- the HUD's second row starts here
 T.FLOOR_Y = 192                                   -- Geeko's top y when he stands on a room's floor (row 26)
-T.OBS_STAND_PX = 1                                -- src/obstacles.c: ground things stand this far above their lane
-T.BUG_H = 14                                      -- the race bug's hitbox height (src/obstacles.c OBS_BOX_H)
+T.OBS_STAND_PX = c_define("src/obstacles.c", "OBS_STAND_PX")   -- ground things stand this far above their lane
+T.BUG_H = c_define("src/obstacles.c", "OBS_BOX_H")             -- the race bug's hitbox height
 T.ROOM_DRONE_Y = 192                              -- the 1990 room's floor drone (foe 1; foe 0 patrols the middle shelf): its patrol row (24) in pixels ...
 T.ABOVE_DRONE_PX = 10                             -- ... and how far above it Geeko is put to land on it
 T.BOOT_FRAMES = 30                                -- the game is up after this many frames
 T.REACT_FRAMES = 3                                -- the game has reacted to a screen change, a button or a teleport
 T.STATE_FRAMES = 10                               -- a change of game_state
-local game_h = io.open(ROOT .. "/src/game.h")
-if game_h then
-  for line in game_h:lines() do
-    local name, val = line:match("^#define%s+([%w_]+)%s+(%d+)")
-    if name == "GROUND_Y" or name == "GEEKO_X" then T[name] = tonumber(val) end
-  end
-  game_h:close()
-end
-assert(T.GROUND_Y and T.GEEKO_X, "GROUND_Y and GEEKO_X not found in src/game.h")
+T.GROUND_Y = c_define("src/game.h", "GROUND_Y")   -- Geeko's start lane in the race (sprite top y, standing)
+T.GEEKO_X = c_define("src/game.h", "GEEKO_X")     -- Geeko's fixed horizontal screen position
 local TILE_PX, FP_ONE, OAM_SPRITES, OAM_ENTRY_BYTES, OAM_Y_HIDDEN, OAM_TILE = T.TILE_PX, T.FP_ONE, T.OAM_SPRITES, T.OAM_ENTRY_BYTES, T.OAM_Y_HIDDEN, T.OAM_TILE
 local REACT_FRAMES, STATE_FRAMES, FLOOR_Y, OBS_STAND_PX = T.REACT_FRAMES, T.STATE_FRAMES, T.FLOOR_Y, T.OBS_STAND_PX
 
@@ -88,20 +100,16 @@ function T.foe_x(i)    local a = addr("foe_x") + 2 * i; return emu.read(a, RAM) 
 function T.poke(a, v)  emu.write(a, v, RAM) end
 function T.poke16(name, v) emu.write(addr(name), v % BYTE_RADIX, RAM); emu.write(addr(name) + 1, v // BYTE_RADIX, RAM) end
 
-local tuning = {}
-local th = io.open(ROOT .. "/src/tuning.h")
-if th then
-  for line in th:lines() do
-    local name, val = line:match("^#define%s+([%w_]+)%s+(%d+)")
-    if name then tuning[name] = tonumber(val) end
-  end
-  th:close()
-end
 -- The clock as the HUD shows it at the start of a game ("TIME 08:00"), from GAME_TIME_S.
 function T.full_clock() local s = T.tuning("GAME_TIME_S"); return string.format("TIME %02d:%02d", s // SECS_PER_MIN, s % SECS_PER_MIN) end
 
+local tuning = {}
 function T.tuning(name)
-  assert(tuning[name], "no numeric #define " .. name .. " in src/tuning.h")
+  if not tuning[name] then
+    local ok, val = pcall(c_define, "src/tuning.h", name)
+    assert(ok, "no numeric #define " .. name .. " in src/tuning.h")
+    tuning[name] = val
+  end
   return tuning[name]
 end
 
@@ -156,10 +164,6 @@ function T.import(names)
     out[#out + 1] = T[name]
   end
   return table.unpack(out)
-end
--- Known bug: report, don't fail the run.
-function T.xfail(cond, msg)
-  print((cond and "XPASS " or "XFAIL ") .. msg)
 end
 
 -- The scroll the NMI writes in each vblank ($2005: x, then y; the last two writes of the frame): what the
@@ -247,7 +251,7 @@ function T.bg_hi_tile_from(file, offset)
   end
   return true
 end
-T.SCREEN_BACKDROP = 0x0c   -- HW_TEAL (palettes.h): map, briefings, credits, result card, title
+T.SCREEN_BACKDROP = c_define("src/palettes.h", "HW_TEAL")   -- map, briefings, credits, result card, title
 
 function T.shot(name)
   local f = io.open(ROOT .. "/tests/out/" .. name .. ".png", "wb")
@@ -290,8 +294,11 @@ end
 -- Obstacles (struct Obstacle in obstacles.c: x, y, width, height, type, active, hit, scored, lane, phase;
 -- 10 bytes). y is the sprite's top; the lane is what the game places it by (ground things OBS_STAND_PX above it, the
 -- drone DRONE_LIFT_PX), and phase 0 is the bug on the ground and the drone at its lowest.
-T.OBS_SIZE, T.OBS_BUG, T.OBS_CONE, T.OBS_DRONE = 10, 0, 1, 2
-local OBS_WIDTH = 12              -- src/obstacles.c OBS_BOX_W
+T.OBS_SIZE = 10                   -- sizeof(struct Obstacle) with its padding, not a #define
+T.OBS_BUG = c_define("src/obstacles.c", "OBS_BUG")
+T.OBS_CONE = c_define("src/obstacles.c", "OBS_CONE")
+T.OBS_DRONE = c_define("src/obstacles.c", "OBS_DRONE")
+local OBS_WIDTH = c_define("src/obstacles.c", "OBS_BOX_W")
 local NO_SPAWN_FRAMES = 255       -- the spawn timer's longest value
 function T.set_obstacle(slot, x, y, h, typ)
   T.poke(sym.spawn_timer, NO_SPAWN_FRAMES)  -- no random spawns while the test is in control
@@ -327,7 +334,7 @@ function T.set_lane(l)
   T.poke16("race_geeko.1", l * FP_ONE)
 end
 -- Plant obstacle 0 right on top of the race's Geeko.
-local PLANT_X = 46             -- overlaps Geeko's box (his x is 36, src/game.h GEEKO_X)
+local PLANT_X = T.GEEKO_X + 10  -- overlaps Geeko's box
 function T.plant(typ, y, h)
   T.set_obstacle(0, PLANT_X, y, h, typ)
   T.wait(TAP_FRAMES)

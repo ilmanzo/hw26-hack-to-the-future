@@ -38,7 +38,7 @@
 #include "sfx.h"
 #include "tuning.h"
 
-// Keep in step with tests/lib.lua (T.STATE).
+// tests/lib.lua reads these numbers (T.STATE): keep the STATE_* names.
 #define STATE_TITLE        0
 #define STATE_RACE         1   // the race
 #define STATE_GAMEOVER     2   // the clock ran out
@@ -49,11 +49,11 @@
 #define STATE_BRIEF_RACE   7   // what to do in the street, after the map and before the race
 #define STATE_BRIEF_ROOM   8   // what to do in the room, after the warp and before the room
 #define STATE_CREDITS      9   // from the title (SELECT)
-#define MUSIC_TRACKS       6   // the MUSIC_* tracks of src/sfx.h: the credits' sound test steps through them
 
 #define SCENE_RACE         0   // which sprites to draw
 #define SCENE_ROOM         1
-#define SCENE_BLANK        2   // none: cards, the ending
+#define SCENE_MAP          2   // the time map's Geeko
+#define SCENE_BLANK        3   // none: cards, the ending
 
 #define WARP_FLASH_FRAMES  30   // brightening; then as long again (plus a bit) to fade back
 #define WARP_FADE_STEP_FRAMES 8  // neslib brightness steps (BRIGHT_NORMAL 4 .. BRIGHT_MAX 8) change this often
@@ -113,7 +113,7 @@ static void map_begin(void) {
     year_idx = epoch;
     screen_timer = 0;
     map_picked = 0;
-    scene = SCENE_BLANK;
+    scene = SCENE_MAP;
     sfx_music(MUSIC_INTRO);
     map_show(epoch);
     game_state = STATE_MAP;
@@ -265,6 +265,7 @@ static void state_room(unsigned char pad, unsigned char pad_new) {
     } else if (room_status.done) {
         if (room_status.clean) score_add(CLEAN_ROOM_POINTS);
         result_card_draw(room_status.clean, room_status.hacked, room_status.total);
+        scene = SCENE_BLANK;            // the card has no sprites
         sfx_music(MUSIC_INTRO);
         game_state = STATE_RESULT;
     }
@@ -383,14 +384,11 @@ int main(void) {
         default:             state_gameover(pad_new); break;
         }
 
-        if (game_state == STATE_RESULT || (scene == SCENE_BLANK && game_state != STATE_MAP)) {
-            render_clear();
-        } else if (game_state == STATE_MAP) {
-            render_map_sprites(epoch, screen_timer);
-        } else if (scene == SCENE_ROOM) {
-            render_room_sprites(game_state == STATE_ROOM && room_status.hacking);
-        } else {
-            render_all_sprites(game_state == STATE_RACE && invuln > INVULN_FRAMES - CRASH_POSE_FRAMES);
+        switch (scene) {
+        case SCENE_MAP:  render_map_sprites(epoch, screen_timer); break;
+        case SCENE_ROOM: render_room_sprites(game_state == STATE_ROOM && room_status.hacking); break;
+        case SCENE_RACE: render_all_sprites(game_state == STATE_RACE && invuln > INVULN_FRAMES - CRASH_POSE_FRAMES); break;
+        default:         render_clear(); break;
         }
         render_shake_sprites();
     }

@@ -183,7 +183,7 @@ unsigned char boss_update(unsigned char pad_new, unsigned char at_terminal) {
         }
     }
     if (open_left && --open_left == 0) {
-        eye_show(TILE_EYE_SHUT);
+        shut_eye();
         shut = 1;
     }
     return shut;

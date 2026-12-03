@@ -22,6 +22,9 @@
         gfx_attr_text((x), (y), sizeof(s) - 1, (pal)); \
     } while (0)
 
+// A label in pal, then n bytes of data from buf in the same pal.
+#define TEXT_VALUE_AT(x, y, s, buf, n, pal) do { TEXT_AT(x, y, s); vram_write((buf), (n)); gfx_attr_text((x), (y), sizeof(s) - 1 + (n), (pal)); } while (0)
+
 // Turn rendering off before drawing a whole screen. Writes still queued in the VRAM buffer (the HUD
 // numbers of the last frame) are flushed first, so they cannot land on top of the new screen later.
 // It also puts back the game's CHR-RAM bank, which the title replaces with its picture.

@@ -74,7 +74,4 @@ unsigned char geeko_hidden(void);
 // `lift` px above its place (the hover bob).
 void geeko_draw(const struct Geeko *g, unsigned char crouched, unsigned char lift);
 
-// The lift of the hover bob for a frame counter: 0..GEEKO_BOB_PX px, a 64-frame cycle (tuning.h).
-unsigned char geeko_bob(unsigned char tick);
-
 #endif // GEEKO_H

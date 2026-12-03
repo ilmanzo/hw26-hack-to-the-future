@@ -24,7 +24,7 @@ python3 tools/check_rooms.py [-v]   # read assets/rooms.txt, check every platfor
 * Rooms are drawn as ASCII in `assets/rooms.txt` (format at its top); `make` turns the playable ones into `assets/rooms.h`.
 * Geeko is `assets/geeko.png`: 16 px wide, riding, ducking, riding with shut eye and flicked tail, ducking with shut eye, each 16x16 = 2x2 tiles row-major (`geeko.c` draws them tile by tile; the idle animation swaps only the tiles `build_chr.py` copies, which asserts the rest is unchanged). Colours and accepted formats: `tools/pngart.py`.
 * The credits screen (`credits_text` in `screens.c`) names every track and art pack of the README's credits; `tests/smoke.lua` checks the CC-BY 3.0 tracks against the README.
-* State numbers in `main.c` and `tests/lib.lua`. `tuning.h` holds plain numeric `#define`s only (the tests parse it).
+* The tests read `#define` numbers from `src/` by name (`tests/lib.lua` `c_define()`: game states, hitboxes, `tuning.h`): keep the names, plain numeric values only. `tuning.h` holds plain numeric `#define`s only (the tests parse it).
 
 ## Numbers that depend on Geeko's art (re-check when redrawing)
 

@@ -14,6 +14,7 @@ void sfx_init(void);   // load the music and effect data; call once at boot
 #define MUSIC_ROOM2   3   // hacking rooms, the 2nd and 4th era
 #define MUSIC_BOSS    4   // the boss room
 #define MUSIC_OVER    5   // the game over screen
+#define MUSIC_TRACKS  6   // how many there are: the credits' sound test steps through them
 
 void sfx_music(unsigned char track);   // play the track from its start, unless it is already playing
 

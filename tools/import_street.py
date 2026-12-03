@@ -9,6 +9,9 @@ Source: "8-bit City Tile Set" by gnudist, CC0, https://opengameart.org/content/8
 the 16x16 attribute blocks stay aligned), the ground is flat road with a dashed lane line.
 Rows of the strip used: 12..25 buildings, 26 kerb, 27 road. They land on nametable rows 4..17, 18, 19..29
 (rows 0..3 are the HUD and stay blank, see src/screens.c).
+
+assets/street.txt has been edited by hand since the import: do not re-run this script on it, it would
+overwrite those edits. The script stays as the record of where the art came from.
 """
 import sys
 

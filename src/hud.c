@@ -54,17 +54,18 @@ static void clock_to_str(unsigned int secs, char *buf) {     // "MM:SS"
 }
 
 void hud_draw_static(unsigned char in_room) {
-    const char *year = year_text();
     char clock[5];
+    char year[YEAR_DIGITS];
 
     clock_to_str((time_left + 59) / 60, clock);
+    hud_digits(year_value(year_idx), year, YEAR_DIGITS);
 
     // Stationary HUD in nametable rows 1 and 2. Digit columns used by hud_update():
     // clock 6-10, year 18-21, multiplier 25; speed 5-6 or hacked 6 / total 8, score 16-20, hi 25-29.
     TEXT_AT(1, 1, "TIME ");
     vram_write(clock, sizeof clock);
     VRAM_TEXT("  YEAR ");
-    vram_write(year, YEAR_DIGITS);
+    vram_write(year, sizeof year);
     VRAM_TEXT("  X1");
 
     vram_adr(NTADR_A(1, 2));

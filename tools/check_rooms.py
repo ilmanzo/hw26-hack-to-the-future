@@ -258,6 +258,10 @@ def room_from_grid(name, grid, err):
         if (f[0] in RANGED) != (len(f) == 4):
             bad(f"foe '{f[0]}' at row {f[1]} col {f[2]}: " + (f"it needs a path, two '{f[0]}' joined by dashes"
                                                           if f[0] in RANGED else "it stays where it is, no dashes"))
+        if len(f) == 4 and f[0] in "dbko" and f[2] == 0:
+            # src/room.c moves a patrol's 16-bit x left by its speed, so below 0 it wraps to ~65400 and the
+            # ">= foe_max" clamp turns the wrap into a jump to the right end of the path.
+            bad(f"foe '{f[0]}' at row {f[1]} col 0: a patrol must not start at column 0 (src/room.c's x would wrap below 0)")
         if f[0] == "s" and f[2] % 2:
             bad(f"sparking machine at row {f[1]} col {f[2]}: it must be on an even column (its palette is per 2x2 block)")
 
@@ -384,6 +388,8 @@ def selftest():
     assert "needs a path" in mistake(*good, (24, 20, "d"))
     assert "no dashes" in mistake(*good, (24, 20, "p--p"))
     assert "even column" in mistake(*good, (24, 21, "s"))
+    assert "column 0" in mistake(*good, (24, 0, "d--d"))
+    assert mistake(*good, (24, 0, "l--l")) is None, "a laser stays put, so column 0 is fine for it"
 
 
 if __name__ == "__main__":

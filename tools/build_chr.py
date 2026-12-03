@@ -16,31 +16,29 @@ import street
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 CHR_SIZE = 8192
-TABLE_SIZE = 4096
 TILE_SIZE = 16
 
+# The characters the art uses -> the colour each one is: every tile plane takes its bits from here.
+COLOURS = {" ": 0, ".": 0, "0": 0, "1": 1, "2": 2, "3": 3, "*": 3}
+
 def encode_tile(lines):
-    """
-    Encodes an 8x8 tile from 8 strings of 8 characters each.
-    ' ' or '.' = Color 0 (transparent / background)
-    '1' or 'x' = Color 1 (e.g. Geeko Green / Road Grey)
-    '2' or 'o' = Color 2 (e.g. McFly Orange / Yellow accent)
-    '3' or '*' = Color 3 (e.g. White / Highlight)
+    """Encode an 8x8 tile from 8 strings of 8 characters each.
+
+    ' ' '.' '0' = colour 0 (transparent / background), '1' = colour 1 (Geeko green, road grey),
+    '2' = colour 2 (McFly orange, yellow accent), '3' '*' = colour 3 (white, highlight).
+    Any other character is a typo in the art: raise, so that the build fails instead of the typo
+    quietly becoming colour 0.
     """
     plane0 = bytearray(8)
     plane1 = bytearray(8)
-    
+
     for y, line in enumerate(lines[:8]):
         p0 = 0
         p1 = 0
         for x, ch in enumerate(line[:8].ljust(8)):
-            c = 0
-            if ch in ('1', 'x', 'X', 'g', 'G'):
-                c = 1
-            elif ch in ('2', 'o', 'O', 'v', 'V'):
-                c = 2
-            elif ch in ('3', '*', '#', 'w', 'W'):
-                c = 3
+            if ch not in COLOURS:
+                raise ValueError(f"encode_tile: '{ch}' is not a tile colour (use ' ' '.' '0' '1' '2' '3' '*')")
+            c = COLOURS[ch]
             bit = 7 - x
             if c & 1:
                 p0 |= (1 << bit)
@@ -48,22 +46,25 @@ def encode_tile(lines):
                 p1 |= (1 << bit)
         plane0[y] = p0
         plane1[y] = p1
-        
+
     return bytes(plane0 + plane1)
+
+def blank_tile():
+    return bytes(TILE_SIZE)
+
+def place(tiles, idx, data):
+    """Write a tile into a table, but only where nothing was placed yet: two pieces of art with the same id would
+    silently overwrite each other."""
+    assert tiles[idx] == blank_tile(), f"tile 0x{idx:02X} is already used"
+    tiles[idx] = data
 
 def put_sprite(tiles, first, art):
     """Slice an ASCII picture (width/height multiples of 8) into tiles, row-major, from index `first`."""
     cols = len(art[0]) // 8
     for ty in range(len(art) // 8):
         for tx in range(cols):
-            tiles[first + ty * cols + tx] = encode_tile([row[tx * 8:tx * 8 + 8] for row in art[ty * 8:ty * 8 + 8]])
-
-def blank_tile():
-    return bytes(TILE_SIZE)
-
-def solid_tile(color):
-    lines = [str(color) * 8 for _ in range(8)]
-    return encode_tile(lines)
+            tile = [row[tx * 8:tx * 8 + 8] for row in art[ty * 8:ty * 8 + 8]]
+            place(tiles, first + ty * cols + tx, encode_tile(tile))
 
 # The font: "Press Start 2P" by CodeMan38, SIL OFL 1.1 (assets/font/), drawn at 8 px, one tile per ASCII 0x20..0x5F.
 def load_font():
@@ -88,13 +89,13 @@ def make_bg_table():
     for char, grid in FONT_RAW.items():
         idx = ord(char)
         if idx < 256:
-            tiles[idx] = encode_tile(grid)
+            place(tiles, idx, encode_tile(grid))
             
     # 2. The race background (tools/street.py, assets/street.txt) takes its tiles at the end of this
     #    function, from the ids that are still free.
 
     # 0x88: Time Warp Speed Dash FX
-    tiles[0x88] = encode_tile([
+    place(tiles, 0x88, encode_tile([
         "  *   * ",
         "   * *  ",
         "********",
@@ -103,18 +104,18 @@ def make_bg_table():
         "        ",
         "********",
         "        "
-    ])
+    ]))
 
     # --- Room tiles: tile classes by index: 0xC0-0xDF solid, others decor ---
     # 0x01-0x09: hack progress bar, 0..8 pixels filled (colour 3) over a track (colour 1)
     for k in range(9):
         band = ''.join('3' if x < k else '1' for x in range(8))
-        tiles[0x01 + k] = encode_tile(["        ", "        ", band, band, band, band, "        ", "        "])
+        place(tiles, 0x01 + k, encode_tile(["        ", "        ", band, band, band, band, "        ", "        "]))
 
     # 0xC0 / 0xC1: solid brick (palette 0 of the room: 1 mortar, 2 brick, 3 highlight); 0xC0 has a lit top edge
     brick = ["22222221", "22222221", "22222221", "11111111", "22122222", "22122222", "22122222", "11111111"]
-    tiles[0xC1] = encode_tile(brick)
-    tiles[0xC0] = encode_tile(["33333333", "22222221"] + brick[2:])
+    place(tiles, 0xC1, encode_tile(brick))
+    place(tiles, 0xC0, encode_tile(["33333333", "22222221"] + brick[2:]))
 
     # The terminals Geeko hacks, one look per era (2x2 tiles, row-major; src/room.c term_tile[]): waiting (the screen in
     # colour 2) then hacked (colour 3, green), 4 + 4 tiles each. 1990 a CRT at 0x90, 2000 a tower PC at 0xD8, 2010 a
@@ -171,7 +172,7 @@ def make_bg_table():
 
     # Time map (src/map.c): 0xA4 path, 0xA8-0xAB era waiting (blue), 0xAC-0xAF era done (green),
     # 0xB0-0xB3 the boss (palette 2 of the room palette: 1 red, 2 orange, 3 green)
-    tiles[0xA4] = encode_tile(["        ", "        ", "        ", "33  33  ", "33  33  ", "        ", "        ", "        "])
+    place(tiles, 0xA4, encode_tile(["        ", "        ", "        ", "33  33  ", "33  33  ", "        ", "        ", "        "]))
     def node(fill, ink, mark):
         art = []
         for y in range(16):
@@ -212,9 +213,9 @@ def make_bg_table():
     # Room hazards on the background (src/room.c): laser emitter 0xF8 and beam 0xF9 (room palette 2: 1 red,
     # 2 orange); sparks 0xFA and the sparking machine 0xFB-0xFE, 2x2 (room palette 3: 1 grey, 2 blue, 3 white).
     # High ids: the street takes its tiles from the low end of street.FREE_TILES.
-    tiles[0xF8] = encode_tile(["        ", "        ", "  1111  ", " 122221 ", " 122221 ", "  1111  ", "        ", "        "])
-    tiles[0xF9] = encode_tile(["        ", "        ", "        ", "11111111", "22222222", "        ", "        ", "        "])
-    tiles[0xFA] = encode_tile(["   33   ", "  33    ", "   33   ", "    33  ", "   33   ", "  33    ", "   33   ", "    33  "])
+    place(tiles, 0xF8, encode_tile(["        ", "        ", "  1111  ", " 122221 ", " 122221 ", "  1111  ", "        ", "        "]))
+    place(tiles, 0xF9, encode_tile(["        ", "        ", "        ", "11111111", "22222222", "        ", "        ", "        "]))
+    place(tiles, 0xFA, encode_tile(["   33   ", "  33    ", "   33   ", "    33  ", "   33   ", "  33    ", "   33   ", "    33  "]))
     put_sprite(tiles, 0xFB, [
         "1111111111111111", "1333333333333331", "1311111111111131", "1312222222222131",
         "1312333333332131", "1312222222222131", "1311111111111131", "1333333333333331",
@@ -224,9 +225,9 @@ def make_bg_table():
     # The boss room's firewall (src/room.c skin[1]; room palette 2: 1 red, 2 orange) in place of the laser and the sparks:
     # a vent at each end of the wall of flames on the floor (0xA5, flames 0xFF), a ceiling burner (2x2 at 0xF3) whose
     # flames fall in a column (0xF7). The ids are the ones still free.
-    tiles[0xA5] = encode_tile(["        ", "        ", "  1111  ", " 122221 ", "12122121", "12222221", " 111111 ", "        "])
-    tiles[0xFF] = encode_tile(["        ", "   2  2 ", "  22 22 ", " 2122212", " 2112112", "21111111", "11111111", "22222222"])
-    tiles[0xF7] = encode_tile(["   22   ", "  2112  ", " 211112 ", " 211112 ", "  2112  ", " 211112 ", "2111112 ", " 21112  "])
+    place(tiles, 0xA5, encode_tile(["        ", "        ", "  1111  ", " 122221 ", "12122121", "12222221", " 111111 ", "        "]))
+    place(tiles, 0xFF, encode_tile(["        ", "   2  2 ", "  22 22 ", " 2122212", " 2112112", "21111111", "11111111", "22222222"]))
+    place(tiles, 0xF7, encode_tile(["   22   ", "  2112  ", " 211112 ", " 211112 ", "  2112  ", " 211112 ", "2111112 ", " 21112  "]))
     put_sprite(tiles, 0xF3, [
         "1111111111111111", "1222222222222221", "1212121212121221", "1222222222222221",
         "1111111111111111", "    11111111    ", "     111111     ", "      1221      ",
@@ -261,13 +262,13 @@ def make_bg_table():
     shut, opened = mainframe_eye(False), mainframe_eye(True)
     for i, (tx, ty) in enumerate([(0, 0), (1, 0), (2, 0), (3, 0), (0, 3), (1, 3), (2, 3), (3, 3), (0, 1), (0, 2), (3, 1), (3, 2)]):
         assert eye_tile(shut, tx, ty) == eye_tile(opened, tx, ty)
-        tiles[0xC2 + i] = eye_tile(shut, tx, ty)
+        place(tiles, 0xC2 + i, eye_tile(shut, tx, ty))
     for i, (tx, ty) in enumerate([(1, 1), (2, 1), (1, 2), (2, 2)]):
-        tiles[0xCE + i] = eye_tile(shut, tx, ty)
-        tiles[0xD2 + i] = eye_tile(opened, tx, ty)
+        place(tiles, 0xCE + i, eye_tile(shut, tx, ty))
+        place(tiles, 0xD2 + i, eye_tile(opened, tx, ty))
     panel = ["11111111", "11111111", "12111111", "11111111", "11111111", "11111121", "11111111", "11111111"]
-    tiles[0xD6] = encode_tile(panel)
-    tiles[0xD7] = encode_tile(["33333333", "22222222"] + panel[2:])
+    place(tiles, 0xD6, encode_tile(panel))
+    place(tiles, 0xD7, encode_tile(["33333333", "22222222"] + panel[2:]))
 
     # The cracks a hit leaves on the head (src/boss.c): the same panel, split by a jagged line that enters one edge
     # and leaves another. The body is colour 0 (the backdrop, the metal reads as broken) with a colour-3 white lip
@@ -284,18 +285,16 @@ def make_bg_table():
             if y and (x, y - 1) not in body and art[y - 1][x] == '1':
                 art[y - 1][x] = '3'
         return [''.join(r) for r in art]
-    assert tiles[0xA6] == blank_tile() and tiles[0xA7] == blank_tile(), "crack tiles 0xA6/0xA7 clash with another background tile"
-    tiles[0xA6] = encode_tile(crack(
-        [(3, 0), (4, 1), (5, 2), (5, 3), (4, 4), (3, 5), (3, 6), (4, 7)]))
-    tiles[0xA7] = encode_tile(crack(
+    place(tiles, 0xA6, encode_tile(crack(
+        [(3, 0), (4, 1), (5, 2), (5, 3), (4, 4), (3, 5), (3, 6), (4, 7)])))
+    place(tiles, 0xA7, encode_tile(crack(
         [(3, 0), (4, 0), (4, 1), (5, 1), (4, 2), (3, 3), (4, 3)],      # the zig-zag stem, two pixels wide
         [[(2, 4), (2, 5), (1, 6), (0, 7)],                              # left leg to the bottom-left corner
-         [(5, 4), (5, 5), (6, 6), (6, 7)]]))                            # right leg to the bottom edge
+         [(5, 4), (5, 5), (6, 6), (6, 7)]])))                           # right leg to the bottom edge
 
-    # The race street: last, so that a clash with a tile placed above fails the build (street.FREE_TILES)
+    # The race street: last, so that a clash with a tile placed above fails in place() (street.FREE_TILES)
     for idx, art in street.build()[0].items():
-        assert tiles[idx] == blank_tile(), f"street tile 0x{idx:02X} clashes with another background tile"
-        tiles[idx] = encode_tile(art)
+        place(tiles, idx, encode_tile(art))
 
     return b''.join(tiles)
 
@@ -326,7 +325,7 @@ def make_spr_table():
 
     # --- OBSTACLE 1: BUG / GLITCH (16x16 = 4 tiles: 0x10..0x13, sprite palette 2: 1 dark brown, 2 yellow, 3 white) ---
     # Top Left
-    tiles[0x10] = encode_tile([
+    place(tiles, 0x10, encode_tile([
         " 1      ",
         "  1     ",
         "   1 111",
@@ -335,9 +334,9 @@ def make_spr_table():
         "1  11111",
         "   22222",
         "1 222222"
-    ])
+    ]))
     # Top Right
-    tiles[0x11] = encode_tile([
+    place(tiles, 0x11, encode_tile([
         "      1 ",
         "     1  ",
         "111 1   ",
@@ -346,9 +345,9 @@ def make_spr_table():
         "1111  1 ",
         "2222    ",
         "22222 1 "
-    ])
+    ]))
     # Bottom Left
-    tiles[0x12] = encode_tile([
+    place(tiles, 0x12, encode_tile([
         " 1 22222",
         "  1 2222",
         "   1 111",
@@ -357,9 +356,9 @@ def make_spr_table():
         "1    1  ",
         "1    1  ",
         "        "
-    ])
+    ]))
     # Bottom Right
-    tiles[0x13] = encode_tile([
+    place(tiles, 0x13, encode_tile([
         "2222 1  ",
         "222 1   ",
         "111 1   ",
@@ -368,7 +367,7 @@ def make_spr_table():
         "  1    1",
         "  1    1",
         "        "
-    ])
+    ]))
 
     # --- OBSTACLE 2: TRAFFIC CONE (16x16 = 4 tiles: 0x14..0x17, sprite palette 3: 1 red, 2 orange, 3 white) ---
     CONE = [
@@ -393,7 +392,7 @@ def make_spr_table():
 
     # --- OBSTACLE 3: AIRBORNE FLYING DRONE (16x16 = 4 tiles: 0x18..0x1B, sprite palette 1: 1 black, 2 cyan, 3 white) ---
     # Top Left
-    tiles[0x18] = encode_tile([
+    place(tiles, 0x18, encode_tile([
         "        ",
         "   33333",
         "  322222",
@@ -402,9 +401,9 @@ def make_spr_table():
         "31111222",
         " 3311111",
         "   33333"
-    ])
+    ]))
     # Top Right
-    tiles[0x19] = encode_tile([
+    place(tiles, 0x19, encode_tile([
         "        ",
         "33333   ",
         "222223  ",
@@ -413,9 +412,9 @@ def make_spr_table():
         "22211113",
         "1111133 ",
         "33333   "
-    ])
+    ]))
     # Bottom Left
-    tiles[0x1A] = encode_tile([
+    place(tiles, 0x1A, encode_tile([
         "  22   3",
         " 22    2",
         "22      ",
@@ -424,9 +423,9 @@ def make_spr_table():
         "  22    ",
         "        ",
         "        "
-    ])
+    ]))
     # Bottom Right
-    tiles[0x1B] = encode_tile([
+    place(tiles, 0x1B, encode_tile([
         "3   22  ",
         "2    22 ",
         "      22",
@@ -435,7 +434,7 @@ def make_spr_table():
         "    22  ",
         "        ",
         "        "
-    ])
+    ]))
 
     # --- GEEKO'S SHADOW (16x8 = 2 tiles: 0x22..0x23, sprite palette 1: 1 black) ---
     put_sprite(tiles, 0x22, [
@@ -451,7 +450,7 @@ def make_spr_table():
 
     # --- FX: FIRE TRAILS & WARP PARTICLES (Tiles 0x20 - 0x21) ---
     # 0x20: BTTF Fire Trail
-    tiles[0x20] = encode_tile([
+    place(tiles, 0x20, encode_tile([
         "  222   ",
         " 23332  ",
         "233*332 ",
@@ -460,9 +459,9 @@ def make_spr_table():
         " 22 22  ",
         "        ",
         "        "
-    ])
+    ]))
     # 0x21: Crash Particle / Star
-    tiles[0x21] = encode_tile([
+    place(tiles, 0x21, encode_tile([
         "   *    ",
         " * * *  ",
         "  ***   ",
@@ -471,13 +470,13 @@ def make_spr_table():
         " * * *  ",
         "   *    ",
         "        "
-    ])
+    ]))
     # --- ROOM FOES (16x16 = 4 tiles each; first drafts from concept-art/candidates, metasprites in src/sprites.h) ---
     # 0x42 sprite 0 of the race (src/hud.c): a solid top row, to hit the HUD rule's line
-    tiles[0x42] = encode_tile(["********"] + [" " * 8] * 7)
+    place(tiles, 0x42, encode_tile(["********"] + [" " * 8] * 7))
     # 0x40 tongue (src/boss.c, palette 3: one colour, the red, 2 px tall): the middle of it, and its tip, pointing right
-    tiles[0x40] = encode_tile(["        ", "        ", "        ", "        ", "11111111", "11111111", "        ", "        "])
-    tiles[0x41] = encode_tile(["        ", "        ", "        ", "        ", "111111  ", "11111   ", "        ", "        "])
+    place(tiles, 0x40, encode_tile(["        ", "        ", "        ", "        ", "11111111", "11111111", "        ", "        "]))
+    place(tiles, 0x41, encode_tile(["        ", "        ", "        ", "        ", "111111  ", "11111   ", "        ", "        "]))
 
     # 0x28 popup window (palette 2), 0x2C falling ceiling tile (palette 2), 0x30 malware padlock (palette 2),
     # 0x34 phishing hook (palette 3), 0x38 bot (palette 2)

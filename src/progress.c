@@ -139,12 +139,6 @@ const char *rank_name(void) {
     return "NEWBIE       ";
 }
 
-const char *year_text(void) {
-    static const char years[][4] = { {'1','9','8','5'}, {'1','9','9','0'}, {'2','0','0','0'},
-                                     {'2','0','1','0'}, {'2','0','2','0'} };
-    return years[year_idx];
-}
-
 unsigned int year_value(unsigned char idx) {
     static const unsigned int years[] = { 1985, 1990, 2000, 2010, 2020 };
     return years[idx];

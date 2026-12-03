@@ -18,7 +18,7 @@ extern unsigned int  time_left;   // the clock, in frames (16 bits: 65535 frames
 extern unsigned char paused;      // Start pressed in the race or a room: the game is frozen
 extern unsigned char invuln;      // frames of invulnerability left after a hit
 extern unsigned char epoch;       // 0-3: the era being played (the race before it, the room in it); 4: the boss
-extern unsigned char year_idx;    // index into the year names, see year_text()
+extern unsigned char year_idx;    // index into the year table, see year_value()
 extern unsigned int  race_frames; // frames of the current race (for the result card)
 
 void progress_reset(void);        // new game: score 0, full clock, first race
@@ -43,7 +43,6 @@ void progress_game_over(void);
 
 #define RANK_NAME_LEN 13
 const char *rank_name(void);      // RANK_NAME_LEN characters, padded, from the score
-const char *year_text(void);      // 4 characters, from year_idx
 unsigned int year_value(unsigned char idx);   // 1985, 1990, 2000, 2010, 2020
 
 #endif // PROGRESS_H

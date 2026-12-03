@@ -15,6 +15,11 @@ void geeko_reset(struct Geeko *g, unsigned char x, unsigned char y) {
     g->facing_left = 0;
 }
 
+// The lift of the hover bob for a frame counter: 0..GEEKO_BOB_PX px, a 64-frame cycle (tuning.h).
+static unsigned char geeko_bob(unsigned char tick) {
+    return tri_wave((unsigned char)(tick << GEEKO_BOB_PHASE_SHIFT), GEEKO_BOB_PX + 1);
+}
+
 unsigned char geeko_lift(const struct Geeko *g, unsigned char crouched, unsigned char tick) {
     return g->grounded && !crouched ? geeko_bob(tick) : 0;
 }
@@ -72,10 +77,6 @@ void geeko_box(const struct Geeko *g, unsigned char crouched, struct Box *box) {
 
 unsigned char geeko_hidden(void) {
     return invuln && !paused && ((invuln >> GEEKO_BLINK_SHIFT) & 1);
-}
-
-unsigned char geeko_bob(unsigned char tick) {
-    return tri_wave((unsigned char)(tick << GEEKO_BOB_PHASE_SHIFT), GEEKO_BOB_PX + 1);
 }
 
 void geeko_draw(const struct Geeko *g, unsigned char crouched, unsigned char lift) {

@@ -54,6 +54,7 @@ static const unsigned char *const tracks[] = {
     [MUSIC_INTRO] = music_intro, [MUSIC_ROOM] = music_room, [MUSIC_STREET] = music_street,
     [MUSIC_ROOM2] = music_room2, [MUSIC_BOSS] = music_boss, [MUSIC_OVER] = music_over,
 };
+_Static_assert(sizeof tracks / sizeof tracks[0] == MUSIC_TRACKS, "one track per MUSIC_* id (src/sfx.h)");
 
 static unsigned char music_playing = NO_TRACK;
 

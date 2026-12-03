@@ -7,7 +7,6 @@
 #define C_MED_GRAY     0x10
 #define C_WHITE        0x30
 
-#define C_CYBER_BLUE   0x02
 #define C_ELECTRIC_BLU 0x1c
 #define C_PURPLE       0x12
 
@@ -16,7 +15,6 @@
 #define C_MCFLY_ORANGE 0x27
 #define C_FIRE_YELLOW  0x28
 #define C_FIRE_RED     0x16
-#define C_DIRT_BROWN   0x17
 
 // Background palettes of the race, one per era (1990, 2000, 2010, 2020): the same street picture
 // (assets/street.txt) in other colours, black behind all of them. Sub-palette numbers are the attribute values

@@ -112,13 +112,9 @@ BANK_FN void game_over_show_b(unsigned char finished) {
     } else {
         TEXT_AT_PAL(1, 6, "GAME OVER", TITLE_INK_ORANGE);
     }
-    TEXT_AT(1, 8, "SCORE ");
     hud_digits(score, buf, SCORE_DIGITS);
-    vram_write(buf, sizeof buf);
-    gfx_attr_text(1, 8, sizeof("SCORE ") - 1 + SCORE_DIGITS, TITLE_INK_WHITE);
-    TEXT_AT(1, 9, "RANK ");
-    vram_write(rank_name(), RANK_NAME_LEN);
-    gfx_attr_text(1, 9, sizeof("RANK ") - 1 + RANK_NAME_LEN, TITLE_INK_WHITE);
+    TEXT_VALUE_AT(1, 8, "SCORE ", buf, sizeof buf, TITLE_INK_WHITE);
+    TEXT_VALUE_AT(1, 9, "RANK ", rank_name(), RANK_NAME_LEN, TITLE_INK_WHITE);
     TEXT_AT_PAL(5, 20, "PRESS START TO RESTART", TITLE_INK_GREEN);
     gfx_attr_flush();
     ppu_on_all();
@@ -134,20 +130,16 @@ BANK_FN void result_card_draw_b(unsigned char clean, unsigned char hacked, unsig
 
     TEXT_AT_PAL(8, 6, "INSTALL COMPLETE", TEXT_HEAD);
 
-    TEXT_AT(8, 8, "RACE TIME ");
     buf[0] = '0' + secs / 60;
     buf[1] = ':';
     buf[2] = '0' + (secs % 60) / 10;
     buf[3] = '0' + secs % 10;
-    vram_write(buf, RACE_TIME_CHARS);
-    gfx_attr_text(8, 8, sizeof("RACE TIME ") - 1 + RACE_TIME_CHARS, TEXT_VALUE);
+    TEXT_VALUE_AT(8, 8, "RACE TIME ", buf, RACE_TIME_CHARS, TEXT_VALUE);
 
-    TEXT_AT(8, 9, "TERMINALS ");
     buf[0] = '0' + hacked;
     buf[1] = '/';
     buf[2] = '0' + total;
-    vram_write(buf, TERMINALS_CHARS);
-    gfx_attr_text(8, 9, sizeof("TERMINALS ") - 1 + TERMINALS_CHARS, TEXT_VALUE);
+    TEXT_VALUE_AT(8, 9, "TERMINALS ", buf, TERMINALS_CHARS, TEXT_VALUE);
 
     if (clean) {
         TEXT_AT_PAL(8, 10, "CLEAN ROOM BONUS", TEXT_PROSE);
@@ -155,14 +147,9 @@ BANK_FN void result_card_draw_b(unsigned char clean, unsigned char hacked, unsig
         TEXT_AT_PAL(8, 10, "HIT: NO BONUS", TEXT_ALERT);
     }
 
-    TEXT_AT(8, 12, "SCORE ");
     hud_digits(score, buf, SCORE_DIGITS);
-    vram_write(buf, sizeof buf);
-    gfx_attr_text(8, 12, sizeof("SCORE ") - 1 + SCORE_DIGITS, TEXT_VALUE);
-
-    TEXT_AT(8, 13, "RANK  ");
-    vram_write(rank_name(), RANK_NAME_LEN);
-    gfx_attr_text(8, 13, sizeof("RANK  ") - 1 + RANK_NAME_LEN, TEXT_VALUE);
+    TEXT_VALUE_AT(8, 12, "SCORE ", buf, sizeof buf, TEXT_VALUE);
+    TEXT_VALUE_AT(8, 13, "RANK  ", rank_name(), RANK_NAME_LEN, TEXT_VALUE);
 
     TEXT_AT_PAL(6, 16, "PRESS A TO CONTINUE", TEXT_HEAD);
     gfx_attr_flush();
@@ -172,6 +159,7 @@ BANK_FN void result_card_draw_b(unsigned char clean, unsigned char hacked, unsig
 
 // The sound test's track names, padded to TRACK_NAME_LEN; keep in step with the MUSIC_* order of src/sfx.h.
 static const char track_names[][TRACK_NAME_LEN] = { "INTRO ", "ROOM  ", "STREET", "ROOM2 ", "BOSS  ", "OVER  " };
+_Static_assert(sizeof track_names / sizeof track_names[0] == MUSIC_TRACKS, "one name per MUSIC_* id (src/sfx.h)");
 
 // One line per row, each starting with its ink code (INK_*, not written); keep in step with the README's credits
 // (the CC-BY 3.0 ones are a license duty).
@@ -236,6 +224,7 @@ BANK_FN void credits_track_show_b(unsigned char track) {
 
 BANK_FN void brief_show_b(unsigned char epoch, unsigned char room) {
     static char head[16];
+    unsigned char boss = epoch >= BOSS_EPOCH;
 
     gfx_screen_off();
     pal_bg(text_bg_palette);             // also when coming from the warp
@@ -243,30 +232,28 @@ BANK_FN void brief_show_b(unsigned char epoch, unsigned char room) {
 
     strcpy(head, room ? TEXT_LIT("LEVEL _: ROOM") : TEXT_LIT("LEVEL _: STREET"));
     head[6] = '1' + epoch;
-    if (room && epoch >= 4) strcpy(head + 9, TEXT_LIT("BOSS"));
+    if (room && boss) strcpy(head + 9, TEXT_LIT("BOSS"));
     vram_adr(NTADR_A(room ? 9 : 8, 4));
     vram_write(head, strlen(head));
     gfx_attr_text(room ? 9 : 8, 4, strlen(head), TEXT_HEAD);
 
-    if (room && epoch >= 4) {
-        TEXT_AT_PAL(2, 7, "HACK A TERMINAL: EYE OPENS", TEXT_ALERT);
-        TEXT_AT_PAL(2, 8, "THEN TAP B TO LICK THE EYE", TEXT_ALERT);
+    if (room) {
+        if (boss) {
+            TEXT_AT_PAL(2, 7, "HACK A TERMINAL: EYE OPENS", TEXT_ALERT);
+            TEXT_AT_PAL(2, 8, "THEN TAP B TO LICK THE EYE", TEXT_ALERT);
+            TEXT_AT_PAL(2, 12, STR(BOSS_HITS_PER_WINDOW) " HITS SHUT THE EYE AGAIN", TEXT_PROSE);
+            TEXT_AT_PAL(2, 13, STR(BOSS_HP) " HITS BEAT THE MAINFRAME", TEXT_PROSE);
+        } else {
+            TEXT_AT_PAL(2, 7, "HACK ALL TERMINALS", TEXT_ALERT);
+            TEXT_AT_PAL(2, 8, "THEN REACH THE OPEN GATE", TEXT_ALERT);
+            TEXT_AT_PAL(2, 11, "STAND AT A TERMINAL AND", TEXT_VALUE);
+            TEXT_AT_PAL(2, 12, "HOLD B TO HACK IT", TEXT_VALUE);
+            TEXT_AT_PAL(2, 14, "HACKED: +" STR(TERMINAL_POINTS) " PTS, +" STR(HACK_TIME_BONUS_S) " SEC", TEXT_PROSE);
+            TEXT_AT_PAL(2, 15, "CLEAN ROOM: +" STR(CLEAN_ROOM_POINTS) " PTS", TEXT_PROSE);
+        }
         TEXT_AT_PAL(2, 10, "D-PAD: RUN    A: JUMP", TEXT_VALUE);
-        TEXT_AT_PAL(2, 12, STR(BOSS_HITS_PER_WINDOW) " HITS SHUT THE EYE AGAIN", TEXT_PROSE);
-        TEXT_AT_PAL(2, 13, STR(BOSS_HP) " HITS BEAT THE MAINFRAME", TEXT_PROSE);
-        TEXT_AT_PAL(2, 15, "FOE HIT: -" STR(ROOM_HIT_TIME_PENALTY_S) " SEC, NO BONUS", TEXT_ALERT);
-        hud_draw_static(HUD_BOSS);              // BOSS, not HACK
-        hud_update(1, 0, 0);
-    } else if (room) {
-        TEXT_AT_PAL(2, 7, "HACK ALL TERMINALS", TEXT_ALERT);
-        TEXT_AT_PAL(2, 8, "THEN REACH THE OPEN GATE", TEXT_ALERT);
-        TEXT_AT_PAL(2, 10, "D-PAD: RUN    A: JUMP", TEXT_VALUE);
-        TEXT_AT_PAL(2, 11, "STAND AT A TERMINAL AND", TEXT_VALUE);
-        TEXT_AT_PAL(2, 12, "HOLD B TO HACK IT", TEXT_VALUE);
-        TEXT_AT_PAL(2, 14, "HACKED: +" STR(TERMINAL_POINTS) " PTS, +" STR(HACK_TIME_BONUS_S) " SEC", TEXT_PROSE);
-        TEXT_AT_PAL(2, 15, "CLEAN ROOM: +" STR(CLEAN_ROOM_POINTS) " PTS", TEXT_PROSE);
-        TEXT_AT_PAL(2, 16, "FOE HIT: -" STR(ROOM_HIT_TIME_PENALTY_S) " SEC, NO BONUS", TEXT_ALERT);
-        hud_draw_static(HUD_ROOM);              // HACK, not SPD, and the room's year
+        TEXT_AT_PAL(2, boss ? 15 : 16, "FOE HIT: -" STR(ROOM_HIT_TIME_PENALTY_S) " SEC, NO BONUS", TEXT_ALERT);
+        hud_draw_static(boss ? HUD_BOSS : HUD_ROOM);   // BOSS, not HACK
         hud_update(1, 0, 0);
     } else {
         TEXT_AT_PAL(2, 7, "REACH " STR(MPH_WARP) " MPH TO TIME WARP", TEXT_ALERT);
