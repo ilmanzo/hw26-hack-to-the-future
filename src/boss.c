@@ -27,7 +27,7 @@
 #define PAL_HEAD      3
 
 // Background tiles (tools/build_chr.py): the ring of the eye in four pieces (top row, bottom row, left and right middle),
-// the shutter and the open eye (2x2 each), the head's metal.
+// the shutter and the open eye (2x2 each), the head's metal and the cracks a hit leaves on it.
 #define TILE_EYE_RING   0xc2
 #define TILE_EYE_RING_BOTTOM  (TILE_EYE_RING + 4)
 #define TILE_EYE_RING_LEFT    (TILE_EYE_RING + 8)
@@ -36,6 +36,17 @@
 #define TILE_EYE_OPEN   0xd2
 #define TILE_HEAD       0xd6
 #define TILE_HEAD_TOP   0xd7
+#define TILE_CRACK      0xa6
+#define TILE_CRACK_HEAVY 0xa7
+
+// The head cracks a little more with every hit point: one spot per hit, scattered so the damage looks random (rooms
+// use no random numbers, and the tests need fixed spots). Rows 7..19: not the lit top edge (row 6), not the eye
+// (columns 14..17, rows 14..17). Hits 1..4 chip a panel (0xA6), the rest split it (0xA7): the damage deepens.
+#define CRACK_HEAVY_FROM 5
+static const unsigned char crack_spot[][2] = {
+    {12, 8}, {18, 7}, {15, 11}, {19, 12}, {13, 10}, {17, 18}, {12, 15}, {19, 19}, {14, 19}
+};
+_Static_assert(sizeof crack_spot / sizeof crack_spot[0] == BOSS_HP, "one crack spot per hit point");
 // The tongue: it leaves the snout at these x offsets from Geeko (right, left), 1 px below his top; its hitbox is TONGUE_BOX_H
 // high, TONGUE_BOX_DY below his top. The tip is drawn while the lash is out, not in its first and last TONGUE_EDGE_FRAMES.
 #define SNOUT_RIGHT_DX  15
@@ -69,6 +80,7 @@ static unsigned char lashed;            // this lash has hit already
 static unsigned char flash;             // frames of the hit flash left
 static unsigned char dying;             // frames of the death flashes left
 static unsigned char dead;              // they are over
+static unsigned char cracks_shown;      // hit points whose crack is on the head
 
 static void backdrop(unsigned char white) {
     pal_col(0, white ? C_WHITE : room_bg_palette[BOSS_EPOCH][0]);
@@ -83,7 +95,7 @@ void boss_load(void) {
     unsigned char r, c;
 
     hp = BOSS_HP;
-    open_left = window_hits = tongue = wait = lashed = flash = dying = dead = 0;
+    open_left = window_hits = tongue = wait = lashed = flash = dying = dead = cracks_shown = 0;
 
     for (r = HEAD_ROW0; r <= HEAD_ROW1; ++r) {
         vram_adr(NTADR_A(HEAD_COL, r));
@@ -124,7 +136,14 @@ static void shut_eye(void) {
 unsigned char boss_update(unsigned char pad_new, unsigned char at_terminal) {
     unsigned char shut = 0;
 
-    if (flash && --flash == 0) backdrop(0);
+    if (flash && --flash == 0) {                 // the hit's flash is over: now the crack it left
+        backdrop(0);
+        while (cracks_shown < BOSS_HP - hp) {
+            unsigned char i = cracks_shown++;
+            one_vram_buffer(i + 1 < CRACK_HEAVY_FROM ? TILE_CRACK : TILE_CRACK_HEAVY,
+                            NTADR_A(crack_spot[i][0], crack_spot[i][1]));
+        }
+    }
     if (dying) {
         if (--dying == 0) {
             dead = 1;

@@ -7,6 +7,13 @@ local OAM_ENTRY_BYTES, TILE_PX, HUD_COL, HUD_BAR_ROW, FLOOR_Y, GEEKO_TILE, BOOT_
 
 -- Background tiles (src/boss.c, src/room.c): the middle of the eye, a terminal's top-left, the gate's top-left.
 local EYE_SHUT, EYE_OPEN, TERM_IDLE, TERM_DONE, GATE_SHUT, GATE_OPEN = 0xce, 0xd2, 0xeb, 0xef, 0x98, 0x9e   -- the boss has the 2020 terminals
+
+-- The cracks the head takes (duplicated from src/boss.c crack_spot and CRACK_HEAVY_FROM: keep the two in step): the
+-- spot of each hit point in order, and the tile the hit draws (0xA6 chips, from hit 5 0xA7 splits).
+local HEAD_TILE, CRACK_LIGHT, CRACK_HEAVY = 0xd6, 0xa6, 0xa7
+local CRACK_HEAVY_FROM = 5
+local CRACK_SPOTS = { {12, 8}, {18, 7}, {15, 11}, {19, 12}, {13, 10}, {17, 18}, {12, 15}, {19, 19}, {14, 19} }
+local function crack_tile(hit) return hit >= CRACK_HEAVY_FROM and CRACK_HEAVY or CRACK_LIGHT end
 local EYE_MID_COL, EYE_MID_ROW = 15, 15
 local TERM_LEFT_COL, TERM_RIGHT_COL, TERM_ROW = 2, 28, 20
 local GATE_COL, GATE_ROW = 30, 23
@@ -37,6 +44,8 @@ local SETTLE_FRAMES = 5
 local TURN_FRAMES = 12            -- Geeko has turned and stopped
 local LICK_RESOLVE_FRAMES = 30    -- a lick has taken its hit point (or not)
 local LICK_MARGIN_FRAMES = 4      -- on top of TONGUE_WAIT_FRAMES
+local CRACK_WAIT_FRAMES = 2       -- after the hit, still well inside BOSS_FLASH_FRAMES: no crack yet
+local CRACK_MARGIN_FRAMES = 3     -- on top of BOSS_FLASH_FRAMES, for the NMI to flush the crack
 local TIMEOUT_MARGIN_FRAMES = 20  -- on top of the game's own timer, before a wait gives up
 local BOB_STEP_FRAMES, BOB_PHASES = 11, 5   -- Geeko's hover bob: lick at that many different phases of it
 local SPRITE_SAMPLE_FRAMES = 20
@@ -66,10 +75,6 @@ local function on_platform(side)
   wait(TURN_FRAMES)
 end
 
-local function lick()
-  press({b = true}, TAP_FRAMES)
-  wait(T.tuning("TONGUE_WAIT_FRAMES") + LICK_MARGIN_FRAMES)
-end
 
 local function hack(terminal_x)
   hero.teleport(terminal_x, TERM_STAND_Y)
@@ -85,9 +90,22 @@ local function round(terminal_x, side, hits, hp_before)
   check(u16("time_left") <= t0, "a hack in the boss room gives no time")
   for k = 1, hits do
     on_platform(side)      -- again before each lick: a flame jet burns these spots and knocks Geeko away
-    lick()
-    check(u8("hp") == hp_before - k, "lick " .. k .. " of this opening takes a hit point (hp " .. u8("hp") .. ")")
+    local was = u8("hp")
+    press({b = true}, TAP_FRAMES)
+    check(wait_until(function() return u8("hp") == was - 1 end, LICK_RESOLVE_FRAMES), "lick " .. k .. " of this opening takes a hit point (hp " .. u8("hp") .. ")")
+    local hit = T.tuning("BOSS_HP") - u8("hp")
+    local c, r = CRACK_SPOTS[hit][1], CRACK_SPOTS[hit][2]
+    wait(CRACK_WAIT_FRAMES)
+    check(u8("flash") > 0, "hit " .. hit .. " is still in the flash")
+    check(T.nt_tile(c, r) == HEAD_TILE, "hit " .. hit .. " waits for the flash to end before it cracks the head")
+    wait(T.tuning("BOSS_FLASH_FRAMES") + CRACK_MARGIN_FRAMES)
+    for j = 1, hit do      -- the new crack and every earlier one; each stays put
+      check(T.nt_tile(CRACK_SPOTS[j][1], CRACK_SPOTS[j][2]) == crack_tile(j),
+            "crack " .. j .. " of the head is there (expected 0x" .. string.format("%02X", crack_tile(j)) .. ", found 0x" .. string.format("%02X", T.nt_tile(CRACK_SPOTS[j][1], CRACK_SPOTS[j][2])) .. ")")
+    end
+    wait(T.tuning("TONGUE_WAIT_FRAMES") + LICK_MARGIN_FRAMES)
   end
+  check(u8("hp") == hp_before - hits, "this opening took its hit points (hp " .. u8("hp") .. ")")
 end
 
 local function body()

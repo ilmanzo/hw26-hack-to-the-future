@@ -236,7 +236,8 @@ def make_bg_table():
     # THE MAINFRAME (src/boss.c): the eye, 4x4 tiles (room palette 2: 1 red, 2 orange). Round socket; the middle 2x2
     # tiles are the shutter (0xCE) or the open eye (0xD2), the rest is the ring: top row 0xC2-0xC5, bottom row
     # 0xC6-0xC9, left middle 0xCA-0xCB, right middle 0xCC-0xCD. Then the head's metal (room palette 3: 1 dark grey,
-    # 2 blue, 3 white): 0xD6 panel, 0xD7 its lit top edge. 0xC2-0xDF are free here: the street stops at 0xE2.
+    # 2 blue, 3 white): 0xD6 panel, 0xD7 its lit top edge, 0xA6 / 0xA7 the light and heavy cracks a hit leaves.
+    # 0xC2-0xDF are free here: the street stops at 0xE2.
     def mainframe_eye(open_):
         art = []
         for y in range(32):
@@ -267,6 +268,29 @@ def make_bg_table():
     panel = ["11111111", "11111111", "12111111", "11111111", "11111111", "11111121", "11111111", "11111111"]
     tiles[0xD6] = encode_tile(panel)
     tiles[0xD7] = encode_tile(["33333333", "22222222"] + panel[2:])
+
+    # The cracks a hit leaves on the head (src/boss.c): the same panel, split by a jagged line that enters one edge
+    # and leaves another. The body is colour 0 (the backdrop, the metal reads as broken) with a colour-3 white lip
+    # along its top-left side, lit like the panel's top edge (0xD7). 0xA6 is a one-pixel crack, 0xA7 a two-pixel one
+    # with branches, so the damage deepens with every hit; the dots the crack misses stay.
+    def crack(body, branches=()):
+        art = [list(r) for r in panel]
+        body = set(body)
+        for path in branches:
+            body.update(path)
+        for x, y in body:
+            art[y][x] = '0'
+        for x, y in body:
+            if y and (x, y - 1) not in body and art[y - 1][x] == '1':
+                art[y - 1][x] = '3'
+        return [''.join(r) for r in art]
+    assert tiles[0xA6] == blank_tile() and tiles[0xA7] == blank_tile(), "crack tiles 0xA6/0xA7 clash with another background tile"
+    tiles[0xA6] = encode_tile(crack(
+        [(1, 0), (2, 0), (2, 1), (3, 1), (3, 2), (3, 3), (4, 3), (4, 4),
+         (5, 4), (5, 5), (5, 6), (6, 6), (6, 7)]))
+    tiles[0xA7] = encode_tile(crack(
+        [(x, y) for y, span in enumerate([(1, 2), (2, 3), (3, 4), (3, 4), (4, 5), (5, 6), (5, 6), (6, 7)]) for x in span],
+        [[(6, 4), (6, 3), (7, 3)]]))                     # a branch up to the right edge
 
     # The race street: last, so that a clash with a tile placed above fails the build (street.FREE_TILES)
     for idx, art in street.build()[0].items():

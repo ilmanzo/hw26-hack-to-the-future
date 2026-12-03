@@ -23,6 +23,7 @@ Everything not named here is built and checked by `make test`.
 * The era colours of the street (a first guess), the Hack Week 26 look: the title uses the openSUSE banner's art, license and credit not settled.
 * The warp: one fixed year pair, no year table.
 * Easter eggs (2026-12-03): the Konami code on the title turns the level select on in any build (`level_select` in `main.c`, `tests/release.lua`); a sound test on the credits (LEFT/RIGHT, `tests/eggs.lua`). Not judged by hand yet.
+* The mainframe cracks: every boss hit cracks one more spot of the head (fixed scattered table in `boss.c`, light 0xA6 for hits 1-4, heavy 0xA7 for 5-9, drawn when the hit flash ends). Draft art; 0xA6/0xA7 were the last free background tile ids.
 
 **Not started:** story screens, a sequence table, per-era CHR banks and era art, the overload / WIN sequence of the boss, "+10" / "-5" popups on the HUD, sounds of their own for the hack tick, a finished terminal, the gate and a hit.
 
