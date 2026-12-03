@@ -130,12 +130,13 @@ static unsigned char foe_shown[MAX_FOES];
 static unsigned char foe_tick;
 
 // Top y of a foe that patrols (a drone bobs up from its row, each one a third of a cycle after the one
-// before) or hovers (consecutive hovers move in opposite phase).
+// before), hovers (consecutive hovers move in opposite phase) or hops (the bug).
 static unsigned char foe_top(unsigned char i) {
     unsigned char t = foe_type[i];
     unsigned char offset = (foe_move[t] == MOVE_HOVER) ? (unsigned char)(i << 7) : (unsigned char)(i * FOE_PHASE_STEP);
     unsigned char phase = (unsigned char)((foe_tick << 1) + offset);
 
+    if (t == FOE_BUG) return foe_y[i] - bug_hop((unsigned char)(foe_tick + i * FOE_PHASE_STEP));
     if (foe_move[t] == MOVE_HOVER) return foe_y[i] - foe_amp[t] + tri_wave(phase, foe_amp[t] * 2);
     return foe_y[i] - tri_wave(phase, foe_amp[t]);
 }
@@ -176,6 +177,16 @@ static unsigned char land_row(unsigned char col, unsigned char row) {
         if (room_solid(col << TILE_SHIFT, row << TILE_SHIFT) || room_solid((col + 1) << TILE_SHIFT, row << TILE_SHIFT)) return row;
     }
     return NT_ROWS;
+}
+
+// A ceiling tile aims at Geeko when its shadow appears: the tile column under him, kept in the room. It falls
+// where it aimed, so moving away after the 30-frame shadow (CEILING_SHADOW_FRAMES) is safe.
+static void ceiling_aim(unsigned char i) {
+    unsigned char col = (room_geeko_x() & TILE_MASK) >> TILE_SHIFT;
+
+    if (col > NT_COLS - (SPRITE_PX >> TILE_SHIFT)) col = NT_COLS - (SPRITE_PX >> TILE_SHIFT);
+    foe_x[i] = (unsigned int)col << (TILE_SHIFT + 8);
+    foe_land[i] = land_row(col, (foe_y[i] >> TILE_SHIFT) + 2) * TILE_PX - SPRITE_PX;
 }
 
 static unsigned char term_row(unsigned char i) { return room->terms[i * 2]; }       // the tile row of the surface it stands on
@@ -234,6 +245,7 @@ static void load(unsigned char id) {
         foe_dir[i] = 1;
         foe_w[i] = (f->c1 - f->c0 + 1) * TILE_PX;
         foe_cnt[i] = (FOE_START_FRAME + i * FOE_STAGGER_FRAMES) % ROOM_FOE_CYCLE;
+        if (m == MOVE_FALL && foe_cnt[i] < CEILING_SHADOW_FRAMES) foe_cnt[i] = ROOM_FOE_CYCLE - 1;  // its first shadow aims too
         foe_shown[i] = 0;
         if (m == MOVE_FALL) {
             foe_land[i] = land_row(f->c0, f->row + 2) * TILE_PX - SPRITE_PX;
@@ -414,7 +426,10 @@ static void update(unsigned char pad, unsigned char pad_new) {
     for (i = 0; i < room->n_foes; ++i) {
         unsigned char t = foe_type[i], on = (foe_mask >> i) & 1;
 
-        if (++foe_cnt[i] >= ROOM_FOE_CYCLE) foe_cnt[i] = 0;
+        if (++foe_cnt[i] >= ROOM_FOE_CYCLE) {
+            foe_cnt[i] = 0;
+            if (foe_move[t] == MOVE_FALL) ceiling_aim(i);    // its shadow appears now, aimed at Geeko
+        }
         if (foe_move[t] == MOVE_PATROL) {
             foe_x[i] += (int)foe_dir[i] * foe_speed[t];
             if (foe_x[i] >= foe_max[i]) { foe_x[i] = foe_max[i]; foe_dir[i] = -1; }

@@ -18,7 +18,7 @@ Everything not named here is built and checked by `make test`.
 
 **Built, but never played by hand** (tuning and art are guesses):
 * The race economy: a 30 s race, the 8-minute clock, hit penalties, the flawless-game score model (`tests/smoke.lua`, now the sum of a clean race per era: 3,457 / 4,157 / 4,457 / 4,757). The race densities per era and the clock blinking in its last 30 s (`CLOCK_WARN_S`).
-* Rooms 1-4 and the boss: the two 2020 hooks (±40 px, opposite phase; their rows 16 / 19 keep the bot rows under 8 sprites, `tests/rooms.lua`), foe speeds and timings, clean times, hack frames, the draft art of the newer foes, the 7 s boss opening and its 9 hit points, a start spot that is safe (room 3's was moved: the padlock's path began next to it).
+* Rooms 1-4 and the boss: the two 2020 hooks (±40 px, opposite phase; their rows 16 / 19 keep the bot rows under 8 sprites, `tests/rooms.lua`), foe speeds and timings, clean times, hack frames, the draft art of the newer foes, the 7 s boss opening and its 9 hit points, a start spot that is safe (room 3's was moved: the padlock's path began next to it), the bug's hop and the aimed ceiling tile's aim.
 * Music and effects: nobody has listened to them in the game. The boss track `car_chase` is provisional.
 * The era colours of the street (a first guess), the Hack Week 26 look: the title uses the openSUSE banner's art, license and credit not settled.
 * The warp: one fixed year pair, no year table.
@@ -28,12 +28,12 @@ Everything not named here is built and checked by `make test`.
 Limits, so nobody is surprised:
 * The flow is hard-coded in the state functions of `main.c`. After the 2020 room the map shows the boss (no race), then its room, then TO BE CONTINUED.
 * Foes: at most 4 per room (`MAX_FOES`), no random numbers, the laser and the sparks are background tiles (too many sprites otherwise).
-* **Fixed PRG has about 2.6 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 5.9, screens + rooms 1.5; the image is 64 KB, the UNROM 512 takes up to 512 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
+* **Fixed PRG has about 2.6 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 5.9, screens + rooms 1.2; the image is 64 KB, the UNROM 512 takes up to 512 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
 * Not tried: real hardware (UNROM 512 board wired for vertical mirroring; the sprite 0 split is timed in Mesen only), a second emulator, the browser build with its FCEUmm core.
 
 **Next (open):**
 * Play the rooms by hand (the map: LEFT/RIGHT pick the era, SELECT starts its room) and tune. Both the 30 s race and the 8-minute clock are untested by hand; other race ideas if 30 s still drags: the warp at a lower speed, a quicker climb.
-* **Difficulty should rise with the eras** (8a.4b). The races already do (1990 no drones and longer gaps, 2000 as before, 2010 / 2020 shorter gaps: `OBS_GAP_EASY_FRAMES`, `OBS_GAP_HARD_STEP_FRAMES`); the rooms do not yet: the first hazards to add are the hopping bug, the aimed ceiling tile and the charger (cheapest in code and PRG); then the turret, the slow homer and the decoy terminal.
+* **Difficulty should rise with the eras** (8a.4b). The races already do (1990 no drones and longer gaps, 2000 as before, 2010 / 2020 shorter gaps: `OBS_GAP_EASY_FRAMES`, `OBS_GAP_HARD_STEP_FRAMES`); the rooms do not yet: the charger is the next hazard (cheapest in code and PRG); then the turret, the slow homer and the decoy terminal.
 * **Music:** the picks `intruder_alert`, `lone_fighter`, `encounter` and `you_cant_stop_the_disco` are FamiTracker 0.3.0 modules, which FamiStudio cannot read: the user re-saves them in FamiTracker 0.4.6 (then add them to `TRACKS` in `tools/export_audio.sh` and a bank in `assets/audio.s`), or an NSF import (loses the volume of every note). The street music does not alternate yet.
 * **Boss:** the security cameras to hack (the user's idea, they would replace the terminals or be foes), the overload shake and WIN screen, the agents of 8b, sounds of its own (the lash reuses the duck chirp, a hit the crash noise), art beyond a grey head and a red eye. Other hazard ideas: 8a.4a.
 * The moving platform of 2020 (carry Geeko, step 5.4): the file draws its whole travel as a fixed platform.
@@ -151,7 +151,6 @@ The CHR-RAM has four 8 KB banks (`chr_load()`, `gfx.h`): bank 0 is the game's ti
 | # | Step | Done when | Size | State |
 |---|---|---|---|---|
 | 5.4 | Moving platforms (carry Geeko) and mines, only when an era needs them (2010, 2020) | test: Geeko on a moving platform moves with it | M | Open |
-| 5.6 | Hopping bug, aimed ceiling tile (8a.4a) | each has a test like the built foes (path, hurt, harmless when it should be) | S | Open |
 | 5.7 | Charger (a state machine: patrol, rush, rest) | test: it rushes when Geeko is within 5 tiles on its row and rests after | M | Open |
 | 5.8 | Turret and its projectile | test: a bullet every 90 frames, it stops at a wall, it hurts | M | Open |
 | 5.9 | Slow homer, decoy terminal, bouncer | each has a test | M | Open |
@@ -198,11 +197,11 @@ The hybrid is built (an arena with two terminals, a tongue and 9 hit points). Th
 
 ## 8a. Room design (open)
 
-The rooms that exist are drawn in `assets/rooms.txt` (format at the top of that file) and checked by `tools/check_rooms.py` (the jump envelope comes from `src/geeko.h`; it is **not** the emulator, a recorded-input playthrough is still the proof). Below: the hazards still to build and how difficulty should grow. Everything marked *proposed* is a starting value.
+The rooms that exist are drawn in `assets/rooms.txt` (format at the top of that file) and checked by `tools/check_rooms.py` (the jump envelope comes from `src/geeko.h`; it is **not** the emulator, a recorded-input playthrough is still the proof). Below: the hazards, built and still to build, and how difficulty should grow. Everything marked *proposed* is a starting value.
 
-### 8a.4a Hazard catalogue: planned
+### 8a.4a Hazard catalogue
 
-Letters are those of `assets/rooms.txt`. Costs are my **estimates** (nothing measured): each behaviour is about 150-400 bytes of PRG, and about 2.6 KB are free (section 0), so a few more fit before bank switching.
+Built: the hopping bug and the aimed ceiling tile (step 5.6, `tests/rooms.lua`). Letters are those of `assets/rooms.txt`. Costs are my **estimates** (nothing measured): each behaviour is about 150-400 bytes of PRG, and about 2.6 KB are free (section 0), so a few more fit before bank switching.
 
 | Hazard | Letter | Behaviour | Why it is hard / how to beat it | Cost |
 |---|---|---|---|---|
@@ -223,7 +222,7 @@ The game should get harder from room to room. **Today it does not**: room 2 has 
 | Era | Foes today | Add | Target | The new idea |
 |---|---|---|---|---|
 | 1990 UNIX Labs | drone (2) | the guard of 6.2, or nothing | 2-3 | every route has a patrol to hop |
-| 2000 Dot-com farm | bug, popup, 2 ceiling tiles (4) | the bug hops | 4 | timing of hurdles and a telegraphed drop |
+| 2000 Dot-com farm | bug, popup, 2 ceiling tiles (4) | nothing: the bug hops and the tiles aim now | 4 | timing of hurdles and a telegraphed drop |
 | 2010 Cloud cleanroom | laser, sparks, padlock (3) | a turret | 4 | rhythm hazards; a hack spot under fire |
 | 2020 AI edge | hook, 2 bots (3) | a charger, a slow homer, a decoy terminal | 6 | hazards that react to Geeko |
 | Boss (8b) | none | agents in lanes, all behaviours | - | the whole set at once |
@@ -289,7 +288,7 @@ Decisions already made are in `DIARY.md`.
 | D5 | Branding: the openSUSE logo and AI agents named after real products in the concept art. Proposed renames: **PINCHBOT** (orange blocky crab), **WHIRLY** (teal swirl), **TWINKLE** (cyan star), redrawn rather than copied (`concept-art/PROMPTS.md`). Check the openSUSE logo guidelines | proposed names | 7.2 |
 | D9 | Time economy amounts (`tuning.h`: race penalty 5 s, room penalty 10 s, bonus 10 s, cap 480 s). A flawless run needs about 2:30 of the 8:00; a first-time player at twice the guessed room and boss times is near the limit | keep the proposed amounts | tuning |
 | D10 | Hit knockback and invulnerability (10 frames of knockback, `INVULN_FRAMES` 120) are my values | keep | tuning |
-| D11 | Hazards per era (8a.4b): the table of targets, `MAX_FOES` 6, the per-era speed and on-time knobs, and which planned hazards (8a.4a) go in first | the table as written; hopping bug, aimed ceiling tile, charger first | 5.6 |
+| D11 | Hazards per era (8a.4b): the table of targets, `MAX_FOES` 6, the per-era speed and on-time knobs, and which planned hazards (8a.4a) go in first | the table as written; the charger next (the bug and the aimed tile are built) | 5.7 |
 | D12 | The Hack Week banner art on the title: license and credit | ask the user | 8.1 |
 | D13 | A1: build the finish bonus and the WIN screen (the flawless game reaches ROOT, the score model stays), or fix the model and the rank thresholds to the real awards (boss terminals give no points or time) | build the bonus: the clock left at the end is the reward the design promised | A1 |
 

@@ -3,6 +3,8 @@
 
 // Constants and types shared by more than one module.
 
+#include "tuning.h"        // BUG_CYCLE_FRAMES, BUG_HOP_PX: bug_hop()
+
 #define FP_ONE             0x100  // 1 px in 8.8 fixed point
 
 // Screen and tile geometry.
@@ -38,6 +40,17 @@ struct Box {
 static inline unsigned char tri_wave(unsigned char phase, unsigned char amp) {
     unsigned char p = phase < 128 ? phase : 255 - phase;
     return (unsigned char)(((unsigned int)p * amp) >> 7);
+}
+
+// The bug's hop, in the race and in the rooms: the first half of every BUG_CYCLE_FRAMES on the ground, then a
+// parabola BUG_HOP_PX high. Returns how many px it is drawn above its row.
+static inline unsigned char bug_hop(unsigned char phase) {
+    unsigned char t = phase & (BUG_CYCLE_FRAMES - 1);
+
+    if (t < BUG_CYCLE_FRAMES / 2) return 0;
+    t -= BUG_CYCLE_FRAMES / 2;
+    return (unsigned char)((unsigned int)t * (BUG_CYCLE_FRAMES / 2 - t) * BUG_HOP_PX /
+                           (BUG_CYCLE_FRAMES / 2 * (BUG_CYCLE_FRAMES / 2) / 4));
 }
 
 #endif // GAME_H

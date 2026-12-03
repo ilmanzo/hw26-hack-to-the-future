@@ -42,13 +42,13 @@ local FIRST_ERA, LAST_ERA = 1, 3
 local FIRST_ROOM_EPOCH = 1
 
 -- Where Geeko stands (px) to meet a foe, and what the foes' paths are checked against.
-local SHELF_Y = 128               -- under the first ceiling tile
 local BOT_SHELF_Y = 160           -- on the shelf of the bots
 local SPARK_STAND_Y = 96          -- under the sparking machine
 local BUG_HIT_X = 130             -- the bug walks over this spot
 local FOE_HIT_DX = 4              -- stand this far in from a patrol's left end
 local BOT_HIT_DX = 8
-local CEILING_LAND_MIN_Y, CEILING_LAND_MAX_Y = 112, 128     -- a ceiling tile lands on the shelf below
+local AIM_X, AIM_Y = 104, 128     -- on the middle shelf, under a spawner: the tile reaches this shelf
+local CEILING_HANG_FRAMES = 20    -- a hanging tile is harmless (its shadow is the warning)
 local SPARK_SAFE_COLS = 3         -- the left of the third terminal's zone, this many tiles from the sparks
 local POS_TOL_PX = 2              -- the default tolerance of near()
 local PATH_TOL_PX = 4             -- of the walked length (the bots: BOT_PATH_TOL_PX)
@@ -69,9 +69,8 @@ local BUG_WATCH_FRAMES = 200
 local POPUP_WATCH_FRAMES = 140    -- a popup cycle is 128 frames
 local HOOK_WATCH_FRAMES = 140
 local HOOK_HIT_FRAMES = 140
-local CEILING_WATCH_FRAMES = 260
 local CEILING_FALL_FRAMES = 200   -- until a ceiling tile is falling
-local CEILING_HIT_FRAMES = 50
+local CEILING_HIT_FRAMES = 70     -- a tile falls 3 px a frame: 160 px takes about 54
 local BUG_HIT_FRAMES = 140
 local PADLOCK_WATCH_FRAMES = 200
 local PADLOCK_HIT_FRAMES = 150
@@ -170,40 +169,47 @@ local foe_tests = {
     local r = watch(TILE.BUG, BUG_WATCH_FRAMES)
     check(near(r.xlo, bug.c0 * TILE_PX) and near(r.xhi, (bug.c1 + 1) * TILE_PX - SPRITE_PX), "the bug patrols its path (x " .. r.xlo .. ".." .. r.xhi .. ")")
     check(near(r.path, BUG_WATCH_FRAMES * tuning("ROOM_FAST_SPEED") / FP_ONE, PATH_TOL_PX), "the bug walks fast: " .. r.path .. " px in " .. BUG_WATCH_FRAMES .. " frames")
+    check(near(r.ylo, bug.row * TILE_PX - tuning("BUG_HOP_PX")) and near(r.yhi, bug.row * TILE_PX),
+          "the bug hops " .. tuning("BUG_HOP_PX") .. " px off the ground (y " .. r.ylo .. ".." .. r.yhi .. ")")
     local pop = foes_of(info, "POPUP")[1]
     r = watch(TILE.POPUP, POPUP_WATCH_FRAMES)
     check(near(r.ylo, pop.row * TILE_PX - tuning("ROOM_POPUP_PX")) and near(r.yhi, pop.row * TILE_PX + tuning("ROOM_POPUP_PX")) and r.xlo == r.xhi,
           "the popup bobs up and down on its column (y " .. r.ylo .. ".." .. r.yhi .. ")")
-    -- the ceiling tiles: a shadow first, then the tile falls and lands
-    local shadow, falling, land = false, false, nil
-    local tile_foe = foes_of(info, "CEILING")[1]
-    for _ = 1, CEILING_WATCH_FRAMES do
-      ghost()
-      wait(1)
-      for i = 0, OAM_SPRITES - 1 do
-        local y, tile, x = sprite(i)
-        if y < OAM_Y_HIDDEN then
-          if tile == TILE.SHADOW and x == tile_foe.c0 * TILE_PX then shadow = true end
-          if tile == TILE.CEILING and x == tile_foe.c0 * TILE_PX then falling = true; land = math.max(land or 0, y) end
-        end
+    -- The ceiling tiles: a shadow appears over Geeko's column, hangs harmless for a while, then the tile falls there.
+    -- One foe at a time, so a hit is the one under test.
+    local tiles, bug_idx = {}, nil
+    for idx, f in ipairs(info.foes) do
+      if f.name == "CEILING" then tiles[#tiles + 1] = idx - 1 end
+      if f.name == "BUG" then bug_idx = idx - 1 end
+    end
+    poke(sym.foe_mask, 1 << tiles[1])
+    hero.teleport(AIM_X, AIM_Y)
+    poke(sym.invuln, 0)
+    poke(sym.foe_cnt + tiles[1], tuning("ROOM_FOE_CYCLE") - 1)        -- its shadow appears next frame
+    wait(2)
+    local want_x = math.floor(hx() / TILE_PX) * TILE_PX
+    local shadow, hang_y = false, nil
+    for i = 0, OAM_SPRITES - 1 do
+      local y, tile, x = sprite(i)
+      if y < OAM_Y_HIDDEN then
+        if tile == TILE.SHADOW and x == want_x then shadow = true end
+        if tile == TILE.CEILING and x == want_x then hang_y = hang_y or y end
       end
     end
-    check(shadow and falling, "a ceiling tile shows its shadow, then falls")
-    check(land and land >= CEILING_LAND_MIN_Y and land <= CEILING_LAND_MAX_Y, "it lands on the shelf below (last y " .. tostring(land) .. ")")
-    -- it hurts while it falls: stand under the first ceiling tile when it comes down
-    local hang_y
-    wait_until(function()
-      ghost()
+    check(shadow and hang_y, "the ceiling tile aims its shadow at Geeko's column (x " .. want_x .. ")")
+    local safe = true
+    for _ = 1, CEILING_HANG_FRAMES do wait(1); safe = safe and u8("invuln") == 0 end
+    check(safe, "a hanging ceiling tile is harmless: the shadow is the warning")
+    check(wait_until(function()
       for i = 0, OAM_SPRITES - 1 do
         local y, tile, x = sprite(i)
-        if tile == TILE.CEILING and x == tile_foe.c0 * TILE_PX and y < OAM_Y_HIDDEN then
-          hang_y = hang_y or y
-          if y > hang_y then return true end   -- it hangs first, it is falling once it moves
-        end
+        if tile == TILE.CEILING and x == want_x and y < OAM_Y_HIDDEN and y > hang_y then return true end
       end
-    end, CEILING_FALL_FRAMES)
-    check(hit_within(tile_foe.c0 * TILE_PX, SHELF_Y, CEILING_HIT_FRAMES), "a falling ceiling tile hurts Geeko")
+    end, CEILING_FALL_FRAMES), "it falls at the aimed column (x " .. want_x .. ")")
+    check(hit_within(AIM_X, AIM_Y, CEILING_HIT_FRAMES), "the falling ceiling tile hurts Geeko under it")
+    poke(sym.foe_mask, 1 << bug_idx)
     check(hit_within(BUG_HIT_X, FLOOR_Y, BUG_HIT_FRAMES), "the bug hurts Geeko (it walks over his spot)")
+    poke(sym.foe_mask, 0xff)
   end,
   [2] = function(info)
     local spark, pad, laser = foes_of(info, "SPARK")[1], foes_of(info, "PADLOCK")[1], foes_of(info, "LASER")[1]

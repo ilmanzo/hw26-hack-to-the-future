@@ -23,8 +23,6 @@
 #define OBS_DRONE_BOX_H    10
 #define OBS_STAND_PX       1      // ground things stand this far above their lane
 #define OBS_SPAWN_X        (SCREEN_W - SPRITE_PX)   // enters at the right edge
-#define BUG_HALF_CYCLE     (BUG_CYCLE_FRAMES / 2)
-#define BUG_HOP_NORM       (BUG_HALF_CYCLE * BUG_HALF_CYCLE / 4)   // t * (half - t) is this at the top of the hop
 
 // First four fields must stay x, y, width, height: this struct is passed to nesdoug's
 // check_collision() through struct Box (see game.h).
@@ -62,11 +60,7 @@ static void place(struct Obstacle *o) {
     if (o->type == OBS_DRONE) {
         o->y = o->lane - DRONE_LIFT_PX - tri_wave((unsigned char)(o->phase << 1), DRONE_BOB_PX);
     } else if (o->type == OBS_BUG) {
-        unsigned char t = o->phase & (BUG_CYCLE_FRAMES - 1);
-        if (t >= BUG_HALF_CYCLE) {
-            t -= BUG_HALF_CYCLE;
-            o->y -= (unsigned int)t * (BUG_HALF_CYCLE - t) * BUG_HOP_PX / BUG_HOP_NORM;
-        }
+        o->y -= bug_hop(o->phase);
     }
 }
 
