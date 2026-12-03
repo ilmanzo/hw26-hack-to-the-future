@@ -29,19 +29,18 @@ Boss fight against The Mainframe.
 | Race: a city street Geeko moves up and down (lanes), jump/duck, 3 obstacle types that hop or bob, 54 → 88 MPH in about 30 s; a crash slows you and costs time, never ends the run | Works, smoke-tested |
 | One 8-minute clock for the whole game; game over only when it runs out, with score and rank | Works |
 | Score: speed, dodge streaks (x1 to x5), hacked terminals, clean rooms; ranks NEWBIE to ROOT | Works |
-| HUD with a sprite 0 scroll split, FamiTone2 sound effects and six music tracks (intro and menus, street, two for the rooms, boss, game over), all in one PRG bank | Works, tested (which track plays where, that it sounds); nobody has listened to it in the game yet |
+| HUD with a sprite 0 scroll split, FamiTone2 sound effects and six music tracks (intro and menus, street, two for the rooms, boss, game over), all in one PRG bank | Works, tested (which track plays where, that it sounds) and heard through a full playthrough |
 | 88 MPH time warp: flash, the year rolls, the room appears | Works (draft) |
-| Rooms (1990, 2000, 2010, 2020): run and jump with coyote time (5 frames) and jump buffer (6 frames), pause on Start (race and rooms: text, clock and music stop, a beep confirms), hack terminals (hold `B`), era foes and hazards, exit gate | Playable drafts, tested by bots (`tests/room.lua`, `tests/rooms.lua`, `tests/pause.lua`) |
+| Rooms (1990, 2000, 2010, 2020): run and jump with coyote time (5 frames) and jump buffer (6 frames), pause on Start (race and rooms: text, clock and music stop, a beep confirms), hack terminals (hold `B`), era foes and hazards, exit gate | Played by hand and by bots (`tests/room.lua`, `tests/rooms.lua`, `tests/pause.lua`) |
 | Time map between levels (eras on a line, Geeko blinking over the next); dev cheats for testing (pick any level, invulnerability) overridable in `src/tuning.h` (disabled in release builds) | Works |
 | UNROM 512 (mapper 30) port: PRG banks, CHR-RAM banks, sprite 0 HUD split | Done |
 | Title, credits and shared screens: Hack Week 26 look (green prose, white values and yellow headings on teal; surfing Geeko on title, game over and TO BE CONTINUED), credits screen on SELECT | Works |
-| The boss, THE MAINFRAME: hack a terminal to open its eye, lick the eye with the tongue (9 hits), dodge its firewall (flame jets, a wall of flames) and a drone, which ramp up as it loses hit points | Playable draft, played through by a bot (`tests/boss.lua`); art and balance are a first sketch |
+| The boss, THE MAINFRAME: hack a terminal to open its eye, lick the eye with the tongue (9 hits), dodge its firewall (flame jets, a wall of flames) and a drone, which ramp up as it loses hit points | Played through to the end by hand and by a bot (`tests/boss.lua`); the art is still a first sketch |
 | Story screens, the boss overload / WIN sequence, per-era CHR banks | Not started |
 
 ### Known limits
 
-* **Never played by hand:** tuning, physics, and enemy balance are automated guesses tested by emulator bots.
-* **Music unheard in game:** tests check which track plays where and that it sounds; nobody has listened to it in the game yet.
+* **One hand playthrough so far:** the whole game (race, four rooms, boss) was finished by hand once, and the music and effects were heard in it; controls, physics and difficulty hold up, but balance rests on that one player.
 * **PRG nearly full:** about 2.2 KB free in the fixed PRG region.
 * **No real hardware test:** only Mesen2 was checked: no second emulator and no physical NES yet.
 
