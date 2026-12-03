@@ -12,7 +12,7 @@ Numbers marked *proposed* are starting values to tune, not decisions. Balance nu
 
 ---
 
-## 0. Status (2026-12-02)
+## 0. Status (2026-12-03)
 
 Everything not named here is built and checked by `make test`.
 
@@ -23,14 +23,12 @@ Everything not named here is built and checked by `make test`.
 * The era colours of the street (a first guess), the Hack Week 26 look: the title uses the openSUSE banner's art, license and credit not settled.
 * The warp: one fixed year pair, no year table.
 
-**Broken on HEAD, not fixed:** `tests/room.lua` fails 8 checks (Geeko landing on the platform, pause resume, the 10 s room hit, five of the bot playthrough) since the 1990 room got its floor drone (aa1bce7 / 5997e78): `make test` stops there; run the other files one by one meanwhile.
-
 **Not started:** story screens, a sequence table, per-era CHR banks and era art, the overload / WIN sequence of the boss, "+10" / "-5" popups on the HUD, sounds of their own for the hack tick, a finished terminal, the gate and a hit.
 
 Limits, so nobody is surprised:
 * The flow is hard-coded in the state functions of `main.c`. After the 2020 room the map shows the boss (no race), then its room, then TO BE CONTINUED.
 * Foes: at most 4 per room (`MAX_FOES`), no random numbers, the laser and the sparks are background tiles (too many sprites otherwise).
-* **Fixed PRG has about 2.7 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 5.9, screens + rooms 1.6; the image is 64 KB, the UNROM 512 takes up to 512 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
+* **Fixed PRG has about 2.6 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 5.9, screens + rooms 1.5; the image is 64 KB, the UNROM 512 takes up to 512 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
 * Not tried: real hardware (UNROM 512 board wired for vertical mirroring; the sprite 0 split is timed in Mesen only), a second emulator, the browser build with its FCEUmm core.
 
 **Next (open):**
@@ -41,13 +39,12 @@ Limits, so nobody is surprised:
 * The moving platform of 2020 (carry Geeko, step 5.4): the file draws its whole travel as a fixed platform.
 * Score: the finish bonus (needs WIN), a par-time bonus, hidden pickups.
 * **Audit of 2026-11-03, still open:**
-  7. *Nice.* The `Makefile` comment (line 5) says `-Oz` leaves about 3.2 KB; it is about 2.2 KB since the cold screens moved to bank 4.
-  8. *Nice.* `NO_REACH_CHECK=1` (`build_rooms.py`, turns the reach error into a warning) is only in the old diary: one line in `AGENTS.md`, or delete it.
-  9. *Nice.* `Containerfile` is pinned to the tag `bci-base:15.7`, not a digest; the SDK is pinned by SHA256 but the zypper packages (`python311-Pillow`) are not.
+  7. *Nice.* `NO_REACH_CHECK=1` (`build_rooms.py`, turns the reach error into a warning) is only in the old diary: one line in `AGENTS.md`, or delete it.
+  8. *Nice.* `Containerfile` is pinned to the tag `bci-base:15.7`, not a digest; the SDK is pinned by SHA256 but the zypper packages (`python311-Pillow`) are not.
   Not checked by the audit: `build_chr.py`, `street.py`, `pngart.py`, the Lua tests other than `room.lua`, real hardware.
 * **Audit of 2026-11-22** (read `src/`, `tools/check_rooms.py`, `build_rooms.py`, Makefile, Containerfile; not `screens.c`, `map.c`, the music, the other tools), in order of leverage:
   A1. *Should, decision D13.* **The score and clock model tests a game that does not exist.** `tests/smoke.lua:116-118,508-518` assumes 18 terminals and a finish bonus (`left * FINISH_POINTS_PER_S`, 5,610 of its 25,938 points), but `FINISH_POINTS_PER_S` is read nowhere in `src/`, and the built rooms have 2+3+3+4+2 = 14 terminals of which the 2 in the boss room give no points and no time (`room.c:299-303`). Estimate of a flawless game: 4 races 17,028 (measured clean race 4,257) + 12 terminals 1,200 + 5 clean rooms 1,500 + 9 boss hits 900 = about 20,600, below `RANK_4_SCORE` 21,000: **ROOT looks unreachable**; the clock gets +120 s from terminals, not +180 s (8:00 clock, D9). Not measured by a playthrough. Fix: after D13, either build the finish bonus (with the WIN screen) or change the model and the thresholds to what the game awards; the smoke test then models the real terminal count.
-  A2. *Should.* **No CI** (no `.github/`). Build the ROM from the Containerfile on push, run `tools/check_rooms.py` and the two `--selftest`s; running the Mesen tests too needs the Mesen binary and the `LD_PRELOAD` workaround on a runner: investigate first.
+  A2. *Nice.* **Mesen tests are not in CI.** `.github/workflows/deploy.yml` builds dev + release from the Containerfile's SDK pin, runs `tools/check_rooms.py` and the two `--selftest`s, then publishes Pages and the releases. Running the Lua suite on a runner needs the Mesen binary and the `LD_PRELOAD` workaround: investigate first.
   A3. *Nice.* **Duplicated Geeko plumbing:** `race_geeko.c` and `room_geeko.c` each keep a bob timer incremented every frame, a one-line `*_lift()` wrapper over `geeko_lift()`, and a draw that starts with `if (geeko_hidden()) return;`. Move the bob timer into `struct Geeko` as the last field (`tests/lib.lua` reads fields by index) and drop the two wrappers (about 15 lines); `tests/trace.lua` must stay identical.
   A4. *Nice.* **Latent wrap above the screen:** `room_geeko.c:62-80` computes `py` in a byte, so a jump whose apex (49.2 px) goes above y 0 wraps Geeko to the bottom; no room reaches it (highest standing row 10, 15 px of margin). Fix: `check_rooms.py` fails a surface above row 10 (or `move_y` clamps at 0).
 * Open decisions: section 9.
@@ -188,7 +185,7 @@ The hybrid is built (an arena with two terminals, a tongue and 9 hit points). Th
 |---|---|---|---|---|
 | 8.1 | Credits: add the license notices of nesdoug (MIT), neslib (public domain) and FamiTone2 to the credits screen (it names the music and art authors) | screen text, glyph test | S | Partial |
 | 8.2 | Sound: era music (more songs, same export path), dedicated effects for the hack tick, a finished terminal, the gate, a hit | `smoke.lua` audio checks extended | M | Open |
-| 8.3 | Ending screen; set both cheats (`DEV_LEVEL_SELECT`, `DEV_INVULNERABLE`) to 0 | screenshots | M | Open |
+| 8.3 | Ending screen. `make release` already compiles both cheats out (`RELEASE_CFLAGS`); the defaults stay on for `make test` | screenshots | M | Open |
 | 8.4 | `README.md` and `AGENTS.md` match the finished game; real-hardware or flash-cart run if available | docs reviewed | S | Open |
 | 8.5 | Optional: hi-score saved in battery PRG-RAM (`MAPPER_USE_BATTERY`; not tried) | survives an emulator restart | S | Open |
 
@@ -205,7 +202,7 @@ The rooms that exist are drawn in `assets/rooms.txt` (format at the top of that 
 
 ### 8a.4a Hazard catalogue: planned
 
-Letters are those of `assets/rooms.txt`. Costs are my **estimates** (nothing measured): each behaviour is about 150-400 bytes of PRG, and about 2.2 KB are free (section 0), so a few more fit before bank switching.
+Letters are those of `assets/rooms.txt`. Costs are my **estimates** (nothing measured): each behaviour is about 150-400 bytes of PRG, and about 2.6 KB are free (section 0), so a few more fit before bank switching.
 
 | Hazard | Letter | Behaviour | Why it is hard / how to beat it | Cost |
 |---|---|---|---|---|

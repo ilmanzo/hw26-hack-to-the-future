@@ -83,7 +83,7 @@ end
 local function addr(name) return assert(sym[name] or sym[name .. ".0"] or field_addr(name), "no symbol " .. name) end
 function T.u8(name)    return emu.read(addr(name), RAM) end
 function T.u16(name)   return T.u8(name) + BYTE_RADIX * emu.read(addr(name) + 1, RAM) end
-T.FLOOR_DRONE = 1
+T.FLOOR_DRONE = 2                  -- room 1's foes: 0 over the middle shelf, 1 over the left one, 2 on the floor
 function T.foe_x(i)    local a = addr("foe_x") + 2 * i; return emu.read(a, RAM) + BYTE_RADIX * emu.read(a + 1, RAM) end
 function T.poke(a, v)  emu.write(a, v, RAM) end
 function T.poke16(name, v) emu.write(addr(name), v % BYTE_RADIX, RAM); emu.write(addr(name) + 1, v // BYTE_RADIX, RAM) end
