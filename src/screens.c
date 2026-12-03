@@ -12,6 +12,7 @@
 #include "palettes.h"
 #include "progress.h"
 #include "screens.h"
+#include "sfx.h"         // MUSIC_*: the sound test picks these in order
 #include "tuning.h"
 
 #include "street.h"      // generated from assets/street.txt by tools/street.py
@@ -19,6 +20,9 @@
 
 #define CREDITS_COL        1
 #define CREDITS_ROW        3
+#define TRACK_ROW          24     // the sound test's name: a blank row above, the PRESS A line at row 27
+#define TRACK_COL          15     // the name's first tile, inside the "( ... )"
+#define TRACK_NAME_LEN     6      // every name is padded to this, so a new one overwrites the old
 #define TILE_EMPTY         0x00   // font space: black
 #define RACE_TIME_CHARS    4      // "M:SS"
 #define TERMINALS_CHARS    3      // "N/M"
@@ -166,21 +170,21 @@ BANK_FN void result_card_draw_b(unsigned char clean, unsigned char hacked, unsig
     ppu_on_all();
 }
 
+// The sound test's track names, padded to TRACK_NAME_LEN; keep in step with the MUSIC_* order of src/sfx.h.
+static const char track_names[][TRACK_NAME_LEN] = { "INTRO ", "ROOM  ", "STREET", "ROOM2 ", "BOSS  ", "OVER  " };
+
 // One line per row, each starting with its ink code (INK_*, not written); keep in step with the README's credits
 // (the CC-BY 3.0 ones are a license duty).
 static const char credits_text[] =
     INK_HEAD "CREDITS\n"
-    "\n"
     INK_ALERT "MUSIC BY SHIRU8BIT, CC-BY 3.0\n"
-    "\n"
+    "\n"                                     // row 5: an attribute pair holds two rows, so lines of different inks need one
     INK_PROSE "DANGER STREETS, VOIDFILLER,\n"
     INK_PROSE "CAR CHASE (CONVERTED FOR NES)\n"
-    "\n"
     INK_ALERT "MUSIC BY PHILLIP MILLER, CC0\n"
     "\n"
     INK_PROSE "NES 19 UPBEAT, NES 11 SOFT,\n"
     INK_PROSE "THEN LOUD, NES 07 JAZZ\n"
-    "\n"
     INK_VALUE "STREET: 8-BIT CITY TILE SET\n"
     "\n"
     INK_PROSE "BY GNUDIST, CC0\n"
@@ -188,10 +192,9 @@ static const char credits_text[] =
     INK_VALUE "FONT: PRESS START 2P\n"
     "\n"
     INK_PROSE "BY CODEMAN38, SIL OFL 1.1\n"
-    "\n"
     INK_PROSE "ALL FROM OPENGAMEART.ORG\n"
     INK_PROSE "CC-BY 3.0: CREATIVECOMMONS.ORG/\n"
-    INK_PROSE "LICENSES/BY/3.0";
+    INK_PROSE "LICENSES/BY/3.0";              // row 21; rows 22-23 stay blank before the sound test on row 24
 
 BANK_FN void credits_show_b(void) {
     const char *p = credits_text;
@@ -213,9 +216,22 @@ BANK_FN void credits_show_b(void) {
         if (*p) ++p;                     // the line break
         ++row;
     }
+
+    // The sound test: LEFT/RIGHT in main.c pick a track; this draws its name, which credits_track_show_b replaces.
+    TEXT_AT_PAL(1, TRACK_ROW, "SOUND TEST  ( ", TEXT_HEAD);
+    TEXT_AT_PAL(TRACK_COL + TRACK_NAME_LEN, TRACK_ROW, " )", TEXT_HEAD);
+    vram_adr(NTADR_A(TRACK_COL, TRACK_ROW));
+    vram_write(track_names[MUSIC_INTRO], TRACK_NAME_LEN);
+    gfx_attr_text(TRACK_COL, TRACK_ROW, TRACK_NAME_LEN, TEXT_VALUE);
+
     TEXT_AT_PAL(8, 27, "PRESS A OR START", TEXT_HEAD);
     gfx_attr_flush();
     ppu_on_all();
+}
+
+// The track the sound test picked: its name only (rendering is on, so through the VRAM buffer).
+BANK_FN void credits_track_show_b(unsigned char track) {
+    multi_vram_buffer_horz(track_names[track], TRACK_NAME_LEN, NTADR_A(TRACK_COL, TRACK_ROW));
 }
 
 BANK_FN void brief_show_b(unsigned char epoch, unsigned char room) {
@@ -278,4 +294,5 @@ void result_card_draw(unsigned char clean, unsigned char hacked, unsigned char t
     IN_BANK(BANK_SCREENS, result_card_draw_b(clean, hacked, total));
 }
 void credits_show(void) { IN_BANK(BANK_SCREENS, credits_show_b()); }
+void credits_track_show(unsigned char track) { IN_BANK(BANK_SCREENS, credits_track_show_b(track)); }
 void brief_show(unsigned char epoch, unsigned char room) { IN_BANK(BANK_SCREENS, brief_show_b(epoch, room)); }

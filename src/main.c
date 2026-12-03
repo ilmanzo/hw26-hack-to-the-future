@@ -49,6 +49,7 @@
 #define STATE_BRIEF_RACE   7   // what to do in the street, after the map and before the race
 #define STATE_BRIEF_ROOM   8   // what to do in the room, after the warp and before the room
 #define STATE_CREDITS      9   // from the title (SELECT)
+#define MUSIC_TRACKS       6   // the MUSIC_* tracks of src/sfx.h: the credits' sound test steps through them
 
 #define SCENE_RACE         0   // which sprites to draw
 #define SCENE_ROOM         1
@@ -73,6 +74,8 @@ static unsigned char warp_timer;
 static unsigned int screen_timer;     // frames on the map or a briefing
 static unsigned char over_timer;      // frames the game over screen has kept the pad to itself
 static unsigned char map_picked;      // the level-select cheat moved the selection: no timeout
+static unsigned char credits_track;   // the credits' sound test: a MUSIC_* track (src/sfx.h)
+unsigned char level_select = DEV_LEVEL_SELECT;   // dev build 1, release 0; the Konami code on the title sets it
 
 static void screen_tick(void) {
     if (screen_timer < SCREEN_TIMER_MAX) ++screen_timer;
@@ -155,18 +158,49 @@ static void game_over_begin(unsigned char finished) {
     game_over_show(finished);
 }
 
+// The code UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT B A on the title turns the cheat on in any build.
+static const unsigned char konami[] = { PAD_UP, PAD_UP, PAD_DOWN, PAD_DOWN, PAD_LEFT,
+                                        PAD_RIGHT, PAD_LEFT, PAD_RIGHT, PAD_B, PAD_A };
+static unsigned char konami_idx;
+
 static void state_title(unsigned char pad_new) {
+    if (pad_new == konami[konami_idx]) {
+        if (++konami_idx == sizeof konami) {
+            level_select = 1;
+            sfx_warp();
+            konami_idx = 0;
+            return;                     // the last A is the code's, not the start button
+        }
+    } else if (pad_new) {
+        // The only overlap of the pattern with itself is its leading UPs.
+        konami_idx = pad_new == PAD_UP ? (konami_idx == 2 ? 2 : 1) : 0;
+    }
     if (pad_new & (PAD_START | PAD_A)) {
         seed_rng();
         session_start();
     } else if (pad_new & PAD_SELECT) {
+        credits_track = MUSIC_INTRO;
         credits_show();
         game_state = STATE_CREDITS;
     }
 }
 
+// LEFT/RIGHT pick a track and play it at once (the credits name it); A or Start go back to the title, which
+// plays the intro track again.
 static void state_credits(unsigned char pad_new) {
+    if (pad_new & (PAD_LEFT | PAD_RIGHT)) {
+        if (pad_new & PAD_RIGHT) {
+            if (++credits_track == MUSIC_TRACKS) credits_track = 0;
+        } else if (credits_track) {
+            --credits_track;
+        } else {
+            credits_track = MUSIC_TRACKS - 1;
+        }
+        sfx_music(credits_track);
+        credits_track_show(credits_track);
+    }
     if (pad_new & (PAD_START | PAD_A)) {
+        sfx_music(MUSIC_INTRO);
         title_screen_draw();
         game_state = STATE_TITLE;
     }
@@ -257,25 +291,26 @@ static void map_leave(unsigned char to_room) {
     game_state = to_room ? STATE_BRIEF_ROOM : STATE_BRIEF_RACE;
 }
 
-// The map stays MAP_FRAMES (A or Start skips it after MAP_SKIP_FRAMES), then the briefing of the race comes. With
-// DEV_LEVEL_SELECT, LEFT/RIGHT move the selection (and stop the timeout) and SELECT starts the room.
+// The map stays MAP_FRAMES (A or Start skips it after MAP_SKIP_FRAMES), then the briefing of the race comes. The
+// level select (DEV_LEVEL_SELECT, or the Konami code) makes LEFT/RIGHT move the selection (and stop the timeout)
+// and SELECT start the room.
 static void state_map(unsigned char pad_new) {
     screen_tick();     // stays on the map as long as the cheat's picker wants
     hud_update(0, 0, 0);
-#if DEV_LEVEL_SELECT
-    if (pad_new & (PAD_LEFT | PAD_RIGHT)) {
-        if ((pad_new & PAD_RIGHT) && epoch < BOSS_EPOCH) ++epoch;
-        if ((pad_new & PAD_LEFT) && epoch > 0) --epoch;
-        year_idx = epoch;
-        map_select(epoch);
-        hud_year_show(year_value(epoch));
-        map_picked = 1;
+    if (level_select) {
+        if (pad_new & (PAD_LEFT | PAD_RIGHT)) {
+            if ((pad_new & PAD_RIGHT) && epoch < BOSS_EPOCH) ++epoch;
+            if ((pad_new & PAD_LEFT) && epoch > 0) --epoch;
+            year_idx = epoch;
+            map_select(epoch);
+            hud_year_show(year_value(epoch));
+            map_picked = 1;
+        }
+        if (pad_new & PAD_SELECT) {
+            map_leave(1);
+            return;
+        }
     }
-    if (pad_new & PAD_SELECT) {
-        map_leave(1);
-        return;
-    }
-#endif
     if ((!map_picked && screen_timer >= MAP_FRAMES) || (screen_timer >= MAP_SKIP_FRAMES && (pad_new & (PAD_START | PAD_A)))) {
         map_leave(0);
     }

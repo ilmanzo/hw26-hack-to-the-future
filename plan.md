@@ -22,6 +22,7 @@ Everything not named here is built and checked by `make test`.
 * Music and effects: heard through the hand run (nobody has judged the picks yet). The boss track `car_chase` is provisional.
 * The era colours of the street (a first guess), the Hack Week 26 look: the title uses the openSUSE banner's art, license and credit not settled.
 * The warp: one fixed year pair, no year table.
+* Easter eggs (2026-12-03): the Konami code on the title turns the level select on in any build (`level_select` in `main.c`, `tests/release.lua`); a sound test on the credits (LEFT/RIGHT, `tests/eggs.lua`). Not judged by hand yet.
 
 **Not started:** story screens, a sequence table, per-era CHR banks and era art, the overload / WIN sequence of the boss, "+10" / "-5" popups on the HUD, sounds of their own for the hack tick, a finished terminal, the gate and a hit.
 

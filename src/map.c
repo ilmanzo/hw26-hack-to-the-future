@@ -64,10 +64,10 @@ BANK_FN void map_show_b(unsigned char epoch) {
     vram_write(names[epoch], sizeof names[epoch]);
     gfx_attr_text(8, 19, sizeof names[epoch], MAP_ACCENT);
     TEXT_AT_PAL(10, 24, "PRESS A TO GO", MAP_ACCENT);
-#if DEV_LEVEL_SELECT
-    TEXT_AT(4, 26, "LEFT/RIGHT: PICK A LEVEL");
-    TEXT_AT(5, 27, "A: RACE    SELECT: ROOM");
-#endif
+    if (level_select) {
+        TEXT_AT(4, 26, "LEFT/RIGHT: PICK A LEVEL");
+        TEXT_AT(5, 27, "A: RACE    SELECT: ROOM");
+    }
     shown = epoch;
 
     gfx_attr_flush();

@@ -61,7 +61,9 @@ Open work is listed in [`plan.md`](plan.md) section 0.
 | Start / skip the map | `Start` or `A` |
 | Restart after game over (the screen ignores the pad for 3 s) | `Start` |
 | View credits (title screen) | `Select` |
-| Cheat (dev ROM only, build option `DEV_LEVEL_SELECT`): pick a level on the map | `Left` / `Right`, then `A` for its race or `Select` for its room |
+| Level select (on in the dev ROM, `DEV_LEVEL_SELECT`; the release ROM hides a way to turn it on): pick a level on the map | `Left` / `Right`, then `A` for its race or `Select` for its room |
+
+**Secrets:** the title and the credits screens hide something each. Hint: a classic code, and a jukebox.
 
 ## Build
 

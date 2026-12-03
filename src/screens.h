@@ -15,6 +15,9 @@ void title_screen_draw(void);
 // and on again.
 void credits_show(void);
 
+// Replace the track name of the credits' sound test (MUSIC_*, src/sfx.h); rendering is on (VRAM buffer).
+void credits_track_show(unsigned char track);
+
 // The game-over screen (GAME OVER, score, rank, PRESS START TO RESTART; main.c ignores the pad for
 // GAMEOVER_LOCK_FRAMES first) over the sky through the direct writes (turns rendering off and on again).
 void game_over_show(unsigned char finished);   // finished: TO BE CONTINUED instead of GAME OVER
