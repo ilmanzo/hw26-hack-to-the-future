@@ -58,11 +58,11 @@ local function body()
 
   -- Every era's room, and the boss's: the track by era, audible; the tracks with DPCM point at their own samples.
   for era = 0, LAST_ERA do
-    dmc_addr = nil
     check(T.enter_room(era), "enter the room of era " .. era)
     check(track() == ROOM_TRACK[era] and sounds(), "era " .. era .. " plays track " .. ROOM_TRACK[era] .. " (track " .. track() .. ", sounding '" .. T.sounding() .. "')")
     local role = ({ [ROOM2] = "room2", [BOSS] = "boss" })[ROOM_TRACK[era]]
     if role then
+      dmc_addr = nil                          -- after the room started: leaving the last room's track wrote its sample
       check(wait_until(function() return dmc_addr ~= nil end, DPCM_START_FRAMES), "track " .. role .. " starts a DPCM sample")
       check(dmc_addr and dmc_addr >= DMC_BASE and in_dmc(role, dmc_addr), "the DPCM sample of " .. role .. " is its own (at $" .. string.format("%x", dmc_addr or 0) .. ")")
     end
@@ -71,6 +71,8 @@ local function body()
   -- The boss is beaten at once (tests/boss.lua plays the fight): the card after it plays the intro track; the end screen has its own.
   check(T.finish_boss() and track() == INTRO, "the result card plays the intro track")
   press({a = true}, TAP_FRAMES)
+  check(wait_until(function() return u8("game_state") == STATE.STORY end, STATE_FRAMES), "the boss result shows the ending story")
+  T.skip_story()
   check(wait_until(function() return u8("game_state") == STATE.GAMEOVER end, STATE_FRAMES), "the game ends after the boss")
   check(track() == OVER and sounds(), "the end screen plays the game over track (track " .. track() .. ", sounding '" .. T.sounding() .. "')")
 end

@@ -15,7 +15,7 @@ T.OAM = emu.memType.nesSpriteRam
 -- game_state values (src/main.c STATE_*); the helper is defined below, so this is set after it.
 local STATE_DEFINES = {TITLE = "STATE_TITLE", RACE = "STATE_RACE", GAMEOVER = "STATE_GAMEOVER", WARP = "STATE_WARP",
   ROOM = "STATE_ROOM", RESULT = "STATE_RESULT", MAP = "STATE_MAP", BRIEF_RACE = "STATE_BRIEF_RACE",
-  BRIEF_ROOM = "STATE_BRIEF_ROOM", CREDITS = "STATE_CREDITS"}
+  BRIEF_ROOM = "STATE_BRIEF_ROOM", CREDITS = "STATE_CREDITS", STORY = "STATE_STORY"}
 
 T.sym = {}
 local mlb = io.open(ROOT .. "/hacktothefuture.mlb")
@@ -274,8 +274,26 @@ end
 -- A briefing ignores A and Start for BRIEF_SKIP_FRAMES after it appears.
 local function wait_brief_skip() T.wait(T.tuning("BRIEF_SKIP_FRAMES") + REACT_FRAMES) end
 
+-- Story screens (src/story.c) come after the title and between the levels, before the time map. A story
+-- screen ignores A and Start for STORY_SKIP_FRAMES; advance_story does that and presses Start. skip_story
+-- advances every story screen on the way to the map (the intro and the first era's share one stop).
+function T.advance_story()
+  if T.u8("game_state") ~= T.STATE.STORY then return false end
+  T.wait(T.tuning("STORY_SKIP_FRAMES") + REACT_FRAMES)
+  T.press({start = true}, TAP_FRAMES)
+  T.wait(REACT_FRAMES)
+  return true
+end
+function T.skip_story(max)
+  for _ = 1, max or 3 do
+    if T.u8("game_state") ~= T.STATE.STORY then return true end
+    T.advance_story()
+  end
+  return T.u8("game_state") ~= T.STATE.STORY
+end
+
 -- Race helpers. start_race: on the street briefing, press A and wait for the race. start_game: press Start
--- (or another button), skip the time map, then start_race.
+-- (or another button), advance the story, skip the time map, then start_race.
 function T.start_race()
   if not T.wait_until(function() return T.u8("game_state") == T.STATE.BRIEF_RACE end, STATE_FRAMES) then return false end
   wait_brief_skip()
@@ -285,6 +303,11 @@ end
 
 function T.start_game(button)
   T.press({[button or "start"] = true}, TAP_LONG_FRAMES)
+  if not T.wait_until(function()
+           local s = T.u8("game_state")
+           return s == T.STATE.MAP or s == T.STATE.STORY
+         end, STATE_FRAMES) then return false end
+  if not T.skip_story() then return false end
   if not T.wait_until(function() return T.u8("game_state") == T.STATE.MAP end, STATE_FRAMES) then return false end
   T.wait(T.tuning("MAP_SKIP_FRAMES") + TAP_FRAMES)
   T.press({a = true}, TAP_FRAMES)
@@ -359,6 +382,11 @@ function T.open_map()
   T.poke(sym.game_state, T.STATE.TITLE)
   T.wait(TAP_FRAMES)                    -- a Start still held from the caller must be seen released first
   T.press({start = true}, TAP_LONG_FRAMES)
+  if not T.wait_until(function()
+           local s = T.u8("game_state")
+           return s == T.STATE.MAP or s == T.STATE.STORY
+         end, STATE_FRAMES) then return false end
+  if not T.skip_story() then return false end
   return T.wait_until(function() return T.u8("game_state") == T.STATE.MAP end, STATE_FRAMES)
 end
 

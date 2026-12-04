@@ -121,6 +121,10 @@
 // sees it (it never times out).
 #define BRIEF_SKIP_FRAMES    60
 
+// A story screen (src/story.c) ignores A and Start for this many frames: it follows the result card,
+// whose A press would otherwise skip it at once. After that, A or Start advances it.
+#define STORY_SKIP_FRAMES    60
+
 // The game over / TO BE CONTINUED screen ignores the pad for this long, so the player can read it, and
 // then starts a new game only on Start (main.c: state_gameover).
 #define GAMEOVER_LOCK_FRAMES 180

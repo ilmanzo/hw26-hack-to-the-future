@@ -46,14 +46,20 @@ local function body()
   -- A wrong sequence's A starts the game as usual and leaves the cheat off.
   to_title()
   type_seq({"up", "up", "down", "a"})
-  check(T.wait_until(function() return u8("game_state") == STATE.MAP end, T.STATE_FRAMES),
+  check(T.wait_until(function() return u8("game_state") == STATE.STORY end, T.STATE_FRAMES),
         "wrong sequence: A still starts the game")
+  T.skip_story()
+  check(T.wait_until(function() return u8("game_state") == STATE.MAP end, T.STATE_FRAMES), "wrong sequence: the story leads to the map")
   check(u8("level_select") == 0, "wrong sequence: level select stays off")
 
   -- The partial code, ended with START, starts the game and does not unlock either.
   to_title()
   type_seq({"up", "up", "down", "down", "left", "right", "left", "right", "b"})
-  press({start = true}, TAP_FRAMES); wait(REACT_FRAMES)
+  press({start = true}, TAP_FRAMES)
+  check(T.wait_until(function()
+          local s = u8("game_state")
+          return s == STATE.MAP or s == STATE.STORY
+        end, T.STATE_FRAMES), "partial code + START starts the game")
   check(u8("level_select") == 0, "partial code + START: level select stays off")
 
   -- The code with one extra leading UP: a stray UP must not lose the two UPs already matched

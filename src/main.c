@@ -36,6 +36,7 @@
 #include "room.h"
 #include "screens.h"
 #include "sfx.h"
+#include "story.h"
 #include "tuning.h"
 
 // tests/lib.lua reads these numbers (T.STATE): keep the STATE_* names.
@@ -49,6 +50,7 @@
 #define STATE_BRIEF_RACE   7   // what to do in the street, after the map and before the race
 #define STATE_BRIEF_ROOM   8   // what to do in the room, after the warp and before the room
 #define STATE_CREDITS      9   // from the title (SELECT)
+#define STATE_STORY        10  // a story screen (src/story.c) after the title or between levels
 
 #define SCENE_RACE         0   // which sprites to draw
 #define SCENE_ROOM         1
@@ -63,6 +65,10 @@
 #define BRIGHT_MAX         8
 #define SCREEN_TIMER_MAX   600   // the frame counter of the map and the briefings stops here
 
+// What a story screen leads to once the player advances it (src/story.c).
+#define STORY_AFTER_MAP      0   // the time map of the era
+#define STORY_AFTER_GAMEOVER 1   // the ending: the TO BE CONTINUED screen
+
 // ROM image: 64 KB of PRG in 16 KB banks (the fixed one and BANK_*, see banks.h), and 32 KB of CHR-RAM in four
 // 8 KB banks (CHR_BANK_*, gfx.h).
 MAPPER_PRG_ROM_KB(64);
@@ -75,6 +81,8 @@ static unsigned int screen_timer;     // frames on the map or a briefing
 static unsigned char over_timer;      // frames the game over screen has kept the pad to itself
 static unsigned char map_picked;      // the level-select cheat moved the selection: no timeout
 static unsigned char credits_track;   // the credits' sound test: a MUSIC_* track (src/sfx.h)
+static unsigned char story_after;     // STORY_AFTER_*: where the last story screen of a stop leads
+static unsigned char story_next;      // the next STORY_* screen, or STORY_NONE
 unsigned char level_select = DEV_LEVEL_SELECT;   // dev build 1, release 0; the Konami code on the title sets it
 
 static void screen_tick(void) {
@@ -119,11 +127,22 @@ static void map_begin(void) {
     game_state = STATE_MAP;
 }
 
-// A new game: score 0, full clock, the map (it starts the music).
+// A story screen: text over a blank scene. `next` is another screen of the same stop (the intro, then the
+// first era), or STORY_NONE; when there is none, `after` says what comes next.
+static void story_begin(unsigned char id, unsigned char next, unsigned char after) {
+    scene = SCENE_BLANK;
+    screen_timer = 0;
+    story_after = after;
+    story_next = next;
+    story_show(id);
+    game_state = STATE_STORY;
+}
+
+// A new game: score 0, full clock, the intro and the first era's story, then the map (it starts the music).
 static void session_start(void) {
     progress_reset();
     sfx_beep();
-    map_begin();
+    story_begin(STORY_INTRO, STORY_1990, STORY_AFTER_MAP);
 }
 
 // The year of the room of era `epoch` (the street before it shows the era's own); the boss stays in 2020.
@@ -275,11 +294,11 @@ static void state_room(unsigned char pad, unsigned char pad_new) {
 
 static void state_result(unsigned char pad_new) {
     if (pad_new & (PAD_START | PAD_A)) {
-        if (epoch >= BOSS_EPOCH) {   // the boss room was the last
-            game_over_begin(1);
+        if (epoch >= BOSS_EPOCH) {   // the boss room was the last: its ending, then TO BE CONTINUED
+            story_begin(STORY_END, STORY_NONE, STORY_AFTER_GAMEOVER);
         } else {
             ++epoch;        // the next era; BOSS_EPOCH is the boss
-            map_begin();
+            story_begin(epoch < BOSS_EPOCH ? STORY_1990 + epoch : STORY_BOSS, STORY_NONE, STORY_AFTER_MAP);
         }
     }
 }
@@ -327,6 +346,23 @@ static void state_brief(unsigned char pad_new) {
             race_begin();
             game_state = STATE_RACE;
         }
+    }
+}
+
+// A story screen waits for A or Start (ignored for STORY_SKIP_FRAMES), then shows the next screen of the stop
+// or moves on to the map or the ending.
+static void state_story(unsigned char pad_new) {
+    screen_tick();
+    if (screen_timer < STORY_SKIP_FRAMES || !(pad_new & (PAD_START | PAD_A))) return;
+    if (story_next != STORY_NONE) {
+        unsigned char id = story_next;
+        story_next = STORY_NONE;
+        screen_timer = 0;
+        story_show(id);
+    } else if (story_after == STORY_AFTER_GAMEOVER) {
+        game_over_begin(1);
+    } else {
+        map_begin();
     }
 }
 
@@ -381,6 +417,7 @@ int main(void) {
         case STATE_MAP:      state_map(pad_new); break;
         case STATE_BRIEF_RACE:
         case STATE_BRIEF_ROOM: state_brief(pad_new); break;
+        case STATE_STORY:    state_story(pad_new); break;
         default:             state_gameover(pad_new); break;
         }
 

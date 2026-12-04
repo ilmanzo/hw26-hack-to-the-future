@@ -559,7 +559,9 @@ local function body()
     room_test(era)
     if era < LAST_ERA then
       press({a = true}, TAP_FRAMES)
-      check(wait_until(function() return u8("game_state") == STATE.MAP end, STATE_FRAMES), "the card leads to the map")
+      check(wait_until(function() return u8("game_state") == STATE.STORY end, STATE_FRAMES), "the card leads to the next era's story")
+      T.skip_story()
+      check(wait_until(function() return u8("game_state") == STATE.MAP end, STATE_FRAMES), "the story leads to the map")
       wait(MAP_READY_FRAMES)
       press({select = true}, TAP_FRAMES)
     end

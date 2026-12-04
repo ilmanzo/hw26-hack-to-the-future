@@ -102,6 +102,8 @@ local function body()
   -- The map: Geeko only.
   T.finish_room()
   T.press({a = true}, TAP_FRAMES)
+  check(wait_until(function() return u8("game_state") == STATE.STORY end, STATE_FRAMES), "the next era's story")
+  T.skip_story()
   check(wait_until(function() return u8("game_state") == STATE.MAP end, STATE_FRAMES), "the map")
   local seen = 0
   for _ = 1, MAP_SAMPLE_FRAMES do seen = math.max(seen, T.max_sprites_per_scanline()); wait(1) end

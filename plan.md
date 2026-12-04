@@ -25,12 +25,14 @@ Everything not named here is built and checked by `make test`.
 * Easter eggs (2026-12-03): the Konami code on the title turns the level select on in any build (`level_select` in `main.c`, `tests/release.lua`); a sound test on the credits (LEFT/RIGHT, `tests/eggs.lua`). Not judged by hand yet.
 * The mainframe cracks: every boss hit cracks one more spot of the head (fixed scattered table in `boss.c`, light 0xA6 for hits 1-4, heavy 0xA7 for 5-9, drawn when the hit flash ends). Draft art; 0xA6/0xA7 were the last free background tile ids.
 
-**Not started:** story screens, a sequence table, per-era CHR banks and era art, the overload / WIN sequence of the boss, "+10" / "-5" popups on the HUD, sounds of their own for the hack tick, a finished terminal, the gate and a hit.
+**Story screens (step 2.7, 2026-12-04):** the intro, one per era, the pre-boss and the ending are text blocks in `src/story.c` (BANK_CHR), shown by `main.c` after the title, after every result card and after the boss (before TO BE CONTINUED). A or Start advances one after `STORY_SKIP_FRAMES`. `tests/story.lua` checks every screen in sequence, that A is ignored at first, the glyphs, no sprites, and the map/ending that follows. Not played by hand yet.
+
+**Not started:** a sequence table, per-era CHR banks and era art, the overload / WIN sequence of the boss, "+10" / "-5" popups on the HUD, sounds of their own for the hack tick, a finished terminal, the gate and a hit.
 
 Limits, so nobody is surprised:
 * The flow is hard-coded in the state functions of `main.c`. After the 2020 room the map shows the boss (no race), then its room, then TO BE CONTINUED.
 * Foes: at most 4 per room (`MAX_FOES`), no random numbers, the laser and the sparks are background tiles (too many sprites otherwise).
-* **Fixed PRG has about 2.2 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 5.9, screens + rooms 72 B; the image is 64 KB, the UNROM 512 takes up to 512 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
+* **Fixed PRG has about 1.9 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 4.5, screens + rooms 142 bytes; the image is 64 KB, the UNROM 512 takes up to 512 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
 * Not tried: real hardware (UNROM 512 board wired for vertical mirroring; the sprite 0 split is timed in Mesen only), a second emulator, the browser build with its FCEUmm core.
 
 **Next (open):**
@@ -66,7 +68,7 @@ TITLE -> STORY -> MAP -> BRIEF -> RACE -> WARP -> BRIEF -> ROOM (hack terminals)
                                                     yes -> MAP -> BOSS: THE MAINFRAME -> ENDING (WIN)
 ```
 
-Built: everything but STORY and ENDING (the boss room ends in TO BE CONTINUED). The flow should be driven by a **sequence table** (a list of `STORY`, `RACE`, `ROOM(n)`, `BOSS` rows) that `main.c` steps through: step 2.1. Rooms per epoch: 1 (D4).
+Built: everything but the WIN/ENDING sequence (the boss room's ending story screen still leads to TO BE CONTINUED). The flow should be driven by a **sequence table** (a list of `STORY`, `RACE`, `ROOM(n)`, `BOSS` rows) that `main.c` steps through: step 2.1. Rooms per epoch: 1 (D4).
 
 ---
 ## 2. Concept art (`concept-art/`)
@@ -130,7 +132,6 @@ Rules for every step: it ends with `make test` green; logic gets a check (`tests
 | 2.1 | Sequence table: `struct Step {kind, arg}` rows (`STORY`, `RACE`, `WARP`, `ROOM`, `BOSS`, `WIN`) and a `seq_index`; `main.c` runs the current row (today the flow is hard-coded in the state functions) | a test pokes `seq_index` to jump to any row | M | Open |
 | 2.2 | Font: add what the story text needs and decide lowercase (D3; it would sit at `0x61-0x7A`, in a common CHR bank) | the glyph test scans every screen state, not only the title | S | Partial |
 | 2.5 | Warp at 88 MPH: a year table instead of one fixed year pair | smoke test: each era's warp ends in its room showing its year | S | Draft |
-| 2.7 | Story screens: text-only renderer `story_show(id)` and a text table (intro, one per epoch, pre-boss, ending) | each screen appears in sequence and Start advances; glyph test | M | Open |
 
 ### M3. Era graphics foundation (CHR-RAM banking)
 
