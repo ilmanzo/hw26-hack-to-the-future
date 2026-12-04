@@ -187,10 +187,10 @@ Every iteration of the core loop in `main.c` executes the following sequence:
   - `MOVE_FALL`: Ceiling hazard that appears in the ceiling with a warning shadow on the floor, hangs for `CEILING_SHADOW_FRAMES`, then drops.
   - `MOVE_LASER` / `MOVE_SPARK`: Timed hazards that cycle between inactive, warning/telegraph, and dangerous states.
 
-### D. The Boss: The Mainframe (`boss.c`)
+### D. The Boss: Blackbox Corp (`boss.c`)
 
-The 2020 era concludes with a multi-phase boss fight against The Mainframe:
-1. The Mainframe starts protected behind an impenetrable firewall shield with its central eye closed.
+The 2020 era concludes with a multi-phase boss fight against Blackbox Corp:
+1. Blackbox Corp starts protected behind an impenetrable firewall shield with its central eye closed.
 2. Hacking a terminal drops the firewall and opens the eye for a timed window (`BOSS_OPEN_FRAMES = 420`, ~7 seconds).
 3. Geeko moves close and taps **B** (away from terminals) to lash his tongue toward the eye.
 4. Licking the open eye deals 1 damage. After 3 hits within a window, the eye closes and terminals must be re-hacked.
@@ -317,7 +317,7 @@ The test harness directly inspects internal NES hardware state without needing s
 │   ├── room_geeko.c      # Platformer running, jumping, and collision
 │   ├── obstacles.c       # Street race obstacle spawning and behavior
 │   ├── room.c            # Platformer room logic, terminals, and foes
-│   ├── boss.c            # The Mainframe boss arena and tongue attack
+│   ├── boss.c            # Blackbox Corp boss arena and tongue attack
 │   ├── hud.c             # HUD status bar and the sprite 0 scroll split
 │   ├── render.c          # OAM sprite compositing and screen shake
 │   ├── progress.c        # Score, speed, clock, and multiplier tracking

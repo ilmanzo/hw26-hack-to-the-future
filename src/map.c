@@ -27,7 +27,7 @@ static const char years[NODES][4] = { {'1','9','9','0'}, {'2','0','0','0'}, {'2'
                                       {'2','0','2','0'}, {'2','0','5','4'} };
 // Captions, centred in 15 characters so a new one overwrites the old (cols 8-22).
 static const char names[NODES][15] = { "   UNIX LABS   ", " DOT-COM FARM  ", "CLOUD CLEANROOM", "    AI EDGE    ",
-                                       " THE MAINFRAME " };
+                                       " BLACKBOX CORP " };
 
 static unsigned char shown;      // the era the map shows now
 

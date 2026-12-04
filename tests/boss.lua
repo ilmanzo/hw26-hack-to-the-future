@@ -1,4 +1,4 @@
--- THE MAINFRAME (src/boss.c, arena in assets/rooms.txt), for Mesen2 (--testRunner): the arena and the HUD, a terminal opening
+-- BLACKBOX CORP (src/boss.c, arena in assets/rooms.txt), for Mesen2 (--testRunner): the arena and the HUD, a terminal opening
 -- the eye, the tongue taking hit points (and not away from the eye), the eye shutting after BOSS_HITS_PER_WINDOW hits and
 -- the terminals coming back, the foes ramping up, the death and the gate. Needs DEV_LEVEL_SELECT 1 and DEV_INVULNERABLE 0.
 local T = dofile((os.getenv("ROOT") or ".") .. "/tests/lib.lua")
@@ -7,6 +7,14 @@ local OAM_ENTRY_BYTES, TILE_PX, HUD_COL, HUD_BAR_ROW, FLOOR_Y, GEEKO_TILE, BOOT_
 
 -- Background tiles (src/boss.c, src/room.c): the middle of the eye, a terminal's top-left, the gate's top-left.
 local EYE_SHUT, EYE_OPEN, TERM_IDLE, TERM_DONE, GATE_SHUT, GATE_OPEN = 0xce, 0xd2, 0xeb, 0xef, 0x98, 0x9e   -- the boss has the 2020 terminals
+
+-- CHR-RAM must still hold the ROM's tiles: a VRAM flush that overruns vblank writes into it, and then the empty
+-- background (tile 0) shows that noise. Tile 0 is the one every card and empty room area is made of.
+local BLANK_CHR = (function() local f = assert(io.open(T.ROOT .. "/assets/graphics.chr", "rb")); local d = f:read(16); f:close(); return d end)()
+local function chr_intact()
+  for i = 1, 16 do if emu.read(i - 1, T.PPU) ~= BLANK_CHR:byte(i) then return false end end
+  return true
+end
 
 -- The cracks the head takes (duplicated from src/boss.c crack_spot and CRACK_HEAVY_FROM: keep the two in step): the
 -- spot of each hit point in order, and the tile the hit draws (0xA6 chips, from hit 5 0xA7 splits).
@@ -106,6 +114,7 @@ local function round(terminal_x, side, hits, hp_before)
     wait(T.tuning("TONGUE_WAIT_FRAMES") + LICK_MARGIN_FRAMES)
   end
   check(u8("hp") == hp_before - hits, "this opening took its hit points (hp " .. u8("hp") .. ")")
+  check(chr_intact(), "the eye-shut redraw stays inside vblank (CHR-RAM tile 0 is the ROM's)")
 end
 
 local function body()
@@ -123,7 +132,7 @@ local function body()
   local title = T.nt_text(BRIEF_COL, BRIEF_ROW, #BRIEF_TITLE)
   check(title == BRIEF_TITLE and T.nt_text(HUD_COL, HUD_BAR_ROW, #BOSS_LABEL) == BOSS_LABEL, "the briefing says boss, not room (found '" .. title .. "')")
   check(T.on_screen("HACK A TERMINAL: EYE OPENS") and T.on_screen("THEN TAP B TO LICK THE EYE"), "the briefing explains the fight")
-  check(T.on_screen(T.tuning("BOSS_HITS_PER_WINDOW") .. " HITS SHUT THE EYE AGAIN") and T.on_screen(T.tuning("BOSS_HP") .. " HITS BEAT THE MAINFRAME"), "... with the numbers of tuning.h")
+  check(T.on_screen(T.tuning("BOSS_HITS_PER_WINDOW") .. " HITS SHUT THE EYE AGAIN") and T.on_screen(T.tuning("BOSS_HP") .. " HITS BEAT BLACKBOX CORP"), "... with the numbers of tuning.h")
   check(T.blank_glyphs() == "", "every character of the briefing has a glyph (blank: '" .. T.blank_glyphs() .. "')")
   T.shot("brief-boss")
   check(T.start_room(), "A on the briefing starts the boss room")
@@ -231,7 +240,8 @@ local function body()
   wait(REACT_FRAMES)
   local secs = u16("time_left") // FRAMES_PER_S
   local bonus = secs * T.tuning("FINISH_POINTS_PER_S")
-  check(T.on_screen("MAINFRAME PURGED"), "the WIN card follows the boss")
+  check(T.on_screen("BLACKBOX CORP PURGED"), "the WIN card follows the boss")
+  check(chr_intact(), "the card's empty background is blank, not CHR-RAM noise")
   check(T.on_screen(string.format("TIME LEFT %d:%02d", secs // 60, secs % 60)), "the WIN card shows the clock left")
   check(T.on_screen(string.format("FINISH BONUS %05d", bonus)), "the WIN card shows the finish bonus (" .. bonus .. ")")
   check(T.blank_glyphs() == "", "every character of the WIN card has a glyph (blank: '" .. T.blank_glyphs() .. "')")

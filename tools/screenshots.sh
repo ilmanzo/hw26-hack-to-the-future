@@ -13,7 +13,7 @@ ROOT=$PWD LD_PRELOAD=$PRELOAD timeout 120 "$MESEN" --testRunner --nes.port1.type
 python3 -I - <<'E'
 from PIL import Image
 
-for name in ('title', 'race', 'hack', 'boss'):
+for name in ('title', 'race', 'hack', 'map', 'brief', 'boss', 'win'):
     src = f'tests/out/shot-{name}.png'
     dst = f'docs/screenshots/{name}.png'
     im = Image.open(src)

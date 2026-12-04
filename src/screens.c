@@ -242,7 +242,7 @@ BANK_FN void brief_show_b(unsigned char epoch, unsigned char room) {
             TEXT_AT_PAL(2, 7, "HACK A TERMINAL: EYE OPENS", TEXT_ALERT);
             TEXT_AT_PAL(2, 8, "THEN TAP B TO LICK THE EYE", TEXT_ALERT);
             TEXT_AT_PAL(2, 12, STR(BOSS_HITS_PER_WINDOW) " HITS SHUT THE EYE AGAIN", TEXT_PROSE);
-            TEXT_AT_PAL(2, 13, STR(BOSS_HP) " HITS BEAT THE MAINFRAME", TEXT_PROSE);
+            TEXT_AT_PAL(2, 13, STR(BOSS_HP) " HITS BEAT BLACKBOX CORP", TEXT_PROSE);
         } else {
             TEXT_AT_PAL(2, 7, "HACK ALL TERMINALS", TEXT_ALERT);
             TEXT_AT_PAL(2, 8, "THEN REACH THE OPEN GATE", TEXT_ALERT);

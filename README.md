@@ -6,7 +6,7 @@
 
 An NES game starring **Geeko**, the openSUSE chameleon, on an anti-gravity hoverboard. Race down a city street from 54 to **88 MPH**: change lanes, hold Right to speed up, jump hopping bugs and traffic cones, duck under bobbing cyber drones.
 
-The finished game has two halves: the **race** (an endless runner that ends in a time warp) and the **hack** (era rooms where Geeko hacks terminals to install openSUSE, ending at a boss called The Mainframe: hack a terminal to open its eye, then lick the eye with the tongue). See [`plan.md`](plan.md).
+The finished game has two halves: the **race** (an endless runner that ends in a time warp) and the **hack** (era rooms where Geeko hacks terminals to install openSUSE, ending at a boss called Blackbox Corp: hack a terminal to open its eye, then lick the eye with the tongue). See [`plan.md`](plan.md).
 
 ## Screenshots
 
@@ -19,8 +19,17 @@ Street race: dodge bugs and drones on the road to 88 MPH.
 ![Hacking a terminal in the 1990 room](docs/screenshots/hack.png)  
 Hacking a terminal in the 1990 room to install openSUSE.
 
-![Boss fight: THE MAINFRAME](docs/screenshots/boss.png)  
-Boss fight against The Mainframe.
+![Time map with the boss as the next stop](docs/screenshots/map.png)  
+Time map: next stop BLACKBOX CORP.
+
+![Boss briefing](docs/screenshots/brief.png)  
+Boss briefing: hack a terminal to open the eye, 9 hits beat Blackbox Corp.
+
+![Boss fight: BLACKBOX CORP](docs/screenshots/boss.png)  
+Boss fight against Blackbox Corp, with the tongue on the cracked head.
+
+![WIN card](docs/screenshots/win.png)  
+WIN card after the boss: clock left, finish bonus, score and rank.
 
 ## Status
 
@@ -35,13 +44,15 @@ Boss fight against The Mainframe.
 | Time map between levels (eras on a line, Geeko blinking over the next); dev cheats for testing (pick any level, invulnerability) overridable in `src/tuning.h` (disabled in release builds) | Works |
 | UNROM 512 (mapper 30) port: PRG banks, CHR-RAM banks, sprite 0 HUD split | Done |
 | Title, credits and shared screens: Hack Week 26 look (green prose, white values and yellow headings on teal; surfing Geeko on title, game over and TO BE CONTINUED), credits screen on SELECT | Works |
-| The boss, THE MAINFRAME: hack a terminal to open its eye, lick the eye with the tongue (9 hits), dodge its firewall (flame jets, a wall of flames) and a drone, which ramp up as it loses hit points | Played through to the end by hand and by a bot (`tests/boss.lua`); the art is still a first sketch |
-| Story screens, the boss overload / WIN sequence, per-era CHR banks | Not started |
+| The boss, BLACKBOX CORP: hack a terminal to open its eye, lick the eye with the tongue (9 hits), dodge its firewall (flame jets, a wall of flames) and a drone, which ramp up as it loses hit points | Played through to the end by hand and by a bot (`tests/boss.lua`); the art is still a first sketch |
+| Story screens (intro, one per era, pre-boss, ending): text-only blocks, A/Start after 60 frames | Works, bot-tested (`tests/story.lua`) |
+| Boss overload and WIN card: palette flashes, three cracks over the eye, room shake, gate, time left, finish bonus, final score and rank | Works, bot-tested (`tests/boss.lua`) |
+| Per-era CHR banks | Not started |
 
 ### Known limits
 
 * **One hand playthrough so far:** the whole game (race, four rooms, boss) was finished by hand once, and the music and effects were heard in it; controls, physics and difficulty hold up, but balance rests on that one player.
-* **PRG nearly full:** about 2.2 KB free in the fixed PRG region.
+* **PRG nearly full:** about 1.7 KB free in the fixed PRG region.
 * **No real hardware test:** only Mesen2 was checked: no second emulator and no physical NES yet.
 
 Open work is listed in [`plan.md`](plan.md) section 0.

@@ -139,7 +139,7 @@
 #define HACK_FRAMES_2020     105
 #define HACK_FRAMES_BOSS     120
 
-// The boss, THE MAINFRAME (src/boss.c). Hacking a terminal opens its eye for BOSS_OPEN_FRAMES; a tongue lash (tap B
+// The boss, BLACKBOX CORP (src/boss.c). Hacking a terminal opens its eye for BOSS_OPEN_FRAMES; a tongue lash (tap B
 // away from a terminal) that reaches the open eye takes a hit point; every BOSS_HITS_PER_WINDOW hits the eye shuts
 // again, and then a terminal must be hacked again (a hack gives no time here). At 0 the boss is beaten and the gate opens.
 // The foes of the room ramp up with the hit points (one third lost, two thirds lost).

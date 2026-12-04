@@ -1,6 +1,6 @@
 # Hack to the Future (NES) - Game Design & Plan
 
-Geeko (the openSUSE chameleon) races on an anti-gravity hoverboard until he hits **88 MPH**, travels through time, and **hacks the future**: in each IT era he hacks every terminal of a room to install openSUSE, avoiding era-themed foes. Final boss: **The Mainframe**, the AI of a closed-source megacorp that purges open-source systems.
+Geeko (the openSUSE chameleon) races on an anti-gravity hoverboard until he hits **88 MPH**, travels through time, and **hacks the future**: in each IT era he hacks every terminal of a room to install openSUSE, avoiding era-themed foes. Final boss: **Blackbox Corp**, the AI of a closed-source megacorp that purges open-source systems.
 
 **Two halves, one game:**
 * **RACE**: an endless-runner street: change lanes (Up/Down), jump (A), duck (B) and hold Right to climb faster, from 54 to 88 MPH (30 s without Right); bugs hop, drones bob.
@@ -23,7 +23,7 @@ Everything not named here is built and checked by `make test`.
 * The era colours of the street (a first guess), the Hack Week 26 look: the title uses the openSUSE banner's art, license and credit not settled.
 * The warp: one fixed year pair, no year table.
 * Easter eggs (2026-12-03): the Konami code on the title turns the level select on in any build (`level_select` in `main.c`, `tests/release.lua`); a sound test on the credits (LEFT/RIGHT, `tests/eggs.lua`). Not judged by hand yet.
-* The mainframe cracks: every boss hit cracks one more spot of the head (fixed scattered table in `boss.c`, light 0xA6 for hits 1-4, heavy 0xA7 for 5-9, drawn when the hit flash ends). Draft art; 0xA6/0xA7 were the last free background tile ids.
+* The Blackbox Corp cracks: every boss hit cracks one more spot of the head (fixed scattered table in `boss.c`, light 0xA6 for hits 1-4, heavy 0xA7 for 5-9, drawn when the hit flash ends). Draft art; 0xA6/0xA7 were the last free background tile ids.
 * The boss overload and WIN (2026-12-04, step 7.4, D13): after the last hit, 180 frames of palette flashes, three cracks spreading over the eye and a room-only shake (sprite 0 split, HUD still), then the gate and the WIN card: the clock left, the finish bonus (seconds left times `FINISH_POINTS_PER_S`) added to the score, the final score and rank. `tests/boss.lua` checks the flashes, the cracks, the gate timing, the card's numbers and the story that follows. Flawless-game model fixed to the real awards (12 terminals, 5 clean rooms, 9 boss hits, finish bonus): about 25,000 points, ROOT reachable.
 
 **Story screens (step 2.7, 2026-12-04):** the intro, one per era, the pre-boss and the ending are text blocks in `src/story.c` (BANK_CHR), shown by `main.c` after the title, after every result card and after the boss (before TO BE CONTINUED). A or Start advances one after `STORY_SKIP_FRAMES`. `tests/story.lua` checks every screen in sequence, that A is ignored at first, the glyphs, no sprites, and the map/ending that follows. Not played by hand yet.
@@ -65,7 +65,7 @@ TITLE -> STORY -> MAP -> BRIEF -> RACE -> WARP -> BRIEF -> ROOM (hack terminals)
                           all terminals green -> exit gate opens -> reach it -> RESULT card
                                                               |
                                   last epoch done?  no -> MAP -> BRIEF -> RACE ...
-                                                    yes -> MAP -> BOSS: THE MAINFRAME -> ENDING (WIN)
+                                                    yes -> MAP -> BOSS: BLACKBOX CORP -> ENDING (WIN)
 ```
 
 Built: the WIN card and the finish bonus (step 7.4, D13); the ending story still leads to TO BE CONTINUED. The flow should be driven by a **sequence table** (a list of `STORY`, `RACE`, `ROOM(n)`, `BOSS` rows) that `main.c` steps through: step 2.1. Rooms per epoch: 1 (D4).
@@ -80,7 +80,7 @@ Eleven images, named by content (renamed from `Gemini_Generated_Image_*` on 2026
 | `box-cartridge-manual-photo.jpeg` (a photo mock-up of box + cartridge + manual) | Box art "ゲーコング" by **GEEKO SOFT**. Geeko with goggles, thumbs up, spiral tail, sitting on a CRT between tower PCs; green binary rain over server racks; orange diagonal banner. Styled as a retro home-computer box, not NES. | Tone and palette (black, openSUSE green, orange, CRT cyan glow). A NES box/cart label would need a re-brand. Geeko wears goggles; ours does not (cheap to add) |
 | `illustration-server-room-tongue-hack-guard-drone.jpeg` | **1990 stage.** Two-tier steel catwalk with railings. Geeko crouches on the upper tier and hacks a beige tower + CRT showing a green `>_ openSUSE` prompt, with cyan particles. A server at the right shows a **blue screen**. Below: a hovering **security drone** and an **armoured guard**, each with a red **vision cone**. HUD: portrait + health bar, `LIVES x3`, score, inventory slots (tower/terminal/etc. with counts), tool slots (wrench, hourglass) | Unhacked = blue screen, hacked = green terminal (cheap, readable state change). Vision cones imply stealth: foes are dangerous when you are in the cone. Two tiers fit one NES screen |
 | `illustration-tail-hang-laser-grid-laptop.jpeg` | **2010 stage.** Geeko **hangs by its tail** from an overhead pipe and hacks a **laptop** on a hovering platform (openSUSE logo on screen). Hazards: red **laser tripwires** across the floor, a sparking ceiling machine. HUD: health + energy bars, lives, score, wrench + laptop slots, openSUSE badge | The ceiling hang is not in the game (jumping instead). Hazards that are not creatures (lasers, sparks) are cheap to implement and era-flavoured |
-| `illustration-mainframe-boss-tongue-vs-crab.jpeg` | **Boss: THE MAINFRAME.** A monolith with a huge red slit-pupil eye, a teal swirl emblem, red circuit lines, smoke, flanked by server racks. Geeko leaps along a catwalk; its tongue is a magenta lightning bolt hitting an **orange pixel crab** (AI agent, shown glitching into green code); a second crab hovers; a cyan star sparkle. HUD: boss bar "THE MAINFRAME", player health + energy, lives, score | Boss = one static, big, readable sprite group + projectiles. The boss bar can be the count of unhacked terminals. The crab is the model for the PINCHBOT agent (8b.2) |
+| `illustration-mainframe-boss-tongue-vs-crab.jpeg` | **Boss: BLACKBOX CORP.** A monolith with a huge red slit-pupil eye, a teal swirl emblem, red circuit lines, smoke, flanked by server racks. Geeko leaps along a catwalk; its tongue is a magenta lightning bolt hitting an **orange pixel crab** (AI agent, shown glitching into green code); a second crab hovers; a cyan star sparkle. HUD: boss bar "BLACKBOX CORP", player health + energy, lives, score | Boss = one static, big, readable sprite group + projectiles. The boss bar can be the count of unhacked terminals. The crab is the model for the PINCHBOT agent (8b.2) |
 
 Conflicts between the art and this plan:
 * The art hacks with the **tongue** (and uses it as a weapon on the boss). The game has **no weapons**: hack by standing in a zone and holding B. The tongue is not part of the sprite.
@@ -96,7 +96,7 @@ Conflicts between the art and this plan:
 | 2 | 2000 | beige desktop + flat LCD | 3 | 75 | Y2K bug, popup windows, a paperclip-style helper | falling ceiling tiles |
 | 3 | 2010 | laptops (on hovering platforms) | 3 | 90 | malware padlock, "updating..." hourglass blob | **laser tripwires**, **sparking ceiling machine** |
 | 4 | 2020 | phones / tablets / cloud racks | 4 | 105 | phishing hook, bot swarm | moving platforms |
-| B | the AI era | the Mainframe's 6 terminals | 6 | 120 | The Mainframe + **crab AI agents** | - |
+| B | the AI era | Blackbox Corp's 6 terminals | 6 | 120 | Blackbox Corp + **crab AI agents** | - |
 
 * Moods: 1990 UNIX labs / BBS (warm red brick, CRT glow); 2000 dot-com server farm (steel racks, blue LEDs, firewalls); 2010 cloud (white cleanroom panels, cyan fibre); 2020 AI edge (dark chassis, neon green traces); the boss is the 2054 AI Citadel (obsidian, neon green).
 
@@ -172,7 +172,7 @@ Repeat per era; 1990 first. The rooms of all four eras exist as drafts with thei
 | 6.5 | 2020 or 2054 (D2): phones, clouds; moving platforms (5.4); a bot playthrough | as above | M | Open |
 | 6.6 | The difficulty curve of 8a.4b: each room gets its added hazards, the per-era knobs go into `tuning.h`, the clean times are measured | a first playthrough costs about twice the clean time of every room | M | Open |
 
-### M7. Boss: The Mainframe
+### M7. Boss: Blackbox Corp
 
 The hybrid is built (an arena with two terminals, a tongue and 9 hit points), with the overload and the WIN card (7.4, section 0). The first design, with agents and lanes, is section 8b: 7.2 is what is left of it.
 
@@ -239,7 +239,7 @@ Rules (proposed):
 
 ---
 
-## 8b. Boss design (detailed): THE MAINFRAME
+## 8b. Boss design (detailed): BLACKBOX CORP
 
 **What was built instead (2026-10-27): the hybrid** (`src/boss.c`, `BOSS_*` and `TONGUE_*` in `tuning.h`: one arena, hack a terminal to open the eye, lick it for 9 hits). The design below, with its six terminals, lanes and agents (hack only, no weapon), is NOT built; the tongue is new. Kept for the agents and the overload sequence, which a later step may add.
 
@@ -247,7 +247,7 @@ Design of the final arena (step M7). Same room engine, same rules as 8a, drafts 
 
 
 
-The map is the last room of `assets/rooms.txt`. No gate: the sixth terminal triggers the overload. Hack 120 frames each. The Mainframe itself is background art above row 12: a monolith head (about cols 12-19, rows 3-11, decor tiles, not solid) with a 4 x 4 tile eye; the centre of the arena is open, so Geeko can cross on the floor.
+The map is the last room of `assets/rooms.txt`. No gate: the sixth terminal triggers the overload. Hack 120 frames each. Blackbox Corp itself is background art above row 12: a monolith head (about cols 12-19, rows 3-11, decor tiles, not solid) with a 4 x 4 tile eye; the centre of the arena is open, so Geeko can cross on the floor.
 Route per side: floor, up the bottom tier, middle tier, top tier; the sides are linked across the floor. Minimum hacking time 6 x 2 s = 12 s; clean boss time about 60 s (guess).
 
 ### 8b.2 Agents and lanes
@@ -267,7 +267,7 @@ An agent type belongs to a tier; a **lane** is (tier, side): agents of that tier
 
 ### 8b.3 HUD and finish
 
-* HUD row 1: `THE MAINFRAME` followed by one `#` per unhacked terminal; row 2: `TIME mm:ss` and score.
+* HUD row 1: `BLACKBOX CORP` followed by one `#` per unhacked terminal; row 2: `TIME mm:ss` and score.
 * **Overload** (sixth terminal): 180 frames. Agents vanish, the eye cracks in 3 tile stages, the palette flashes every 8 frames, and the room shakes while the HUD stays still: the HUD keeps its own scroll (`hud_scroll()` writes the HUD part and the split part separately, so the room can shake while the HUD stays). Nametable B's left and right edge columns must be filled so the shake shows no garbage. Then the `WIN` row: ending story screen and the time left.
 * **Background colour (decided 2026-10-19):** a **deep violet** (`0x03`) rather than black: it makes the red eye, the orange agents and the green terminals stand out, and it is clearly not the black of the other rooms. Alternatives: a dark crimson (`0x06`, danger, but the red eye blends in) or the room black with red flashes. The overload flashes the whole palette (`pal_bright`) as the warp does.
 * **Tile budget (estimate, tight):** head about 12 + eye 2 frames x 16 = 32 + terminal 8 + cracks about 12 = 64 decor tiles, which is why the decor range is 96 tiles (`0x80-0xBF` and `0xE0-0xFF`).
@@ -284,7 +284,7 @@ Decisions already made are in `DIARY.md`.
 
 | # | Question | Default if not answered | Needed by |
 |---|---|---|---|
-| D2 | 4th epoch: 2020 (the brief) or 2054 | 2020, with the Mainframe as the 2054 AI era | 6.5 |
+| D2 | 4th epoch: 2020 (the brief) or 2054 | 2020, with Blackbox Corp as the 2054 AI era | 6.5 |
 | D3 | Story text: uppercase only, or add lowercase | uppercase only | 2.2 |
 | D4 | Rooms per epoch (8 minutes fits one; more rooms need a longer clock, and the 16-bit counter stops at 18:12) | 1 | 6.1 |
 | D5 | Branding: the openSUSE logo and AI agents named after real products in the concept art. Proposed renames: **PINCHBOT** (orange blocky crab), **WHIRLY** (teal swirl), **TWINKLE** (cyan star), redrawn rather than copied (`concept-art/PROMPTS.md`). Check the openSUSE logo guidelines | proposed names | 7.2 |

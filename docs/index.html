@@ -317,6 +317,31 @@
       line-height: 1.6;
     }
 
+    .shots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+    }
+
+    .shots-grid figure {
+      margin: 0;
+    }
+
+    .shots-grid img {
+      display: block;
+      width: 100%;
+      border: 1px solid var(--panel-border);
+      border-radius: 4px;
+      image-rendering: pixelated;
+    }
+
+    .shots-grid figcaption {
+      margin-top: 6px;
+      font-size: 7px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
     .key-badge {
       display: inline-block;
       background: #282c37;
@@ -369,7 +394,7 @@
         <input type="file" id="file-input" accept=".nes" style="display:none">
       </div>
       <div class="overlay-tip" style="margin-top: 14px;">
-        Race to 88 MPH &bull; Jump into past & future eras &bull; Overload the mainframe
+        Race to 88 MPH &bull; Jump into past & future eras &bull; Take down Blackbox Corp
       </div>
     </div>
   </div>
@@ -428,6 +453,19 @@
       <div><span class="key-badge">Enter</span> : Start (Pause / Menu)</div>
       <div><span class="key-badge">Shift</span> : Select</div>
       <div><span class="key-badge">Gamepad</span> : USB / Bluetooth plug & play</div>
+    </div>
+  </div>
+
+  <div class="guide-card">
+    <div class="guide-title">SCREENS</div>
+    <div class="shots-grid">
+      <figure><img src="screenshots/title.png" alt="Title screen" loading="lazy"><figcaption>Title: the Hack Week 26 surfing Geeko</figcaption></figure>
+      <figure><img src="screenshots/race.png" alt="Street race" loading="lazy"><figcaption>Race: dodge bugs, cones and drones to 88 MPH</figcaption></figure>
+      <figure><img src="screenshots/hack.png" alt="Hacking a terminal in the 1990 room" loading="lazy"><figcaption>Hack: install openSUSE on the era's terminals</figcaption></figure>
+      <figure><img src="screenshots/map.png" alt="Time map, next stop Blackbox Corp" loading="lazy"><figcaption>Time map: next stop BLACKBOX CORP</figcaption></figure>
+      <figure><img src="screenshots/brief.png" alt="Boss briefing" loading="lazy"><figcaption>Boss briefing: 9 hits beat Blackbox Corp</figcaption></figure>
+      <figure><img src="screenshots/boss.png" alt="Boss fight: Blackbox Corp" loading="lazy"><figcaption>Boss: hack a terminal, then lick the eye</figcaption></figure>
+      <figure><img src="screenshots/win.png" alt="WIN card" loading="lazy"><figcaption>WIN card: time left, finish bonus, score, rank</figcaption></figure>
     </div>
   </div>
 

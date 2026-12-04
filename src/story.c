@@ -32,7 +32,7 @@ static const char story_intro[] =
     "\n"
     INK_PROSE "THE CORP WRITES THE LAW\n"
     INK_PROSE "AND SELLS THE FUTURE BACK.\n"
-    INK_PROSE "ITS MAINFRAME PURGES\n"
+    INK_PROSE "ITS AGENTS PURGE\n"
     INK_PROSE "EVERY OPEN-SOURCE SYSTEM.\n"
     "\n"
     INK_PROSE "GEEKO MCFLY RIDES THE\n"
@@ -91,8 +91,8 @@ static const char story_2020[] =
 static const char story_boss[] =
     INK_HEAD  "2054: BLACKBOX CORP\n"
     "\n"
-    INK_PROSE "THE CORP'S MAINFRAME\n"
-    INK_PROSE "OPENS ITS EYE OVER THE\n"
+    INK_PROSE "BLACKBOX CORP OPENS\n"
+    INK_PROSE "ITS EYE OVER THE\n"
     INK_PROSE "CITADEL.\n"
     "\n"
     INK_ALERT "NO SOURCE. NO FUTURE.\n"
@@ -154,8 +154,8 @@ BANK_FN void win_show_b(unsigned int bonus) {
     pal_bg(text_bg_palette);
     gfx_wipe(0);
 
-    TEXT_AT_PAL(8, 6, "MAINFRAME PURGED", TEXT_HEAD);
-    TEXT_AT_PAL(2, 8, "BLACKBOX CORP IS DOWN.", TEXT_PROSE);
+    TEXT_AT_PAL(6, 6, "BLACKBOX CORP PURGED", TEXT_HEAD);
+    TEXT_AT_PAL(2, 8, "ITS SERVERS ARE SILENT.", TEXT_PROSE);
     TEXT_AT_PAL(2, 9, "THE TIMELINE IS OPEN SOURCE.", TEXT_PROSE);
 
     clock[0] = '0' + secs / 60;

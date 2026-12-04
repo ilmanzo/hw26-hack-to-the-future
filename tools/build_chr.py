@@ -234,12 +234,12 @@ def make_bg_table():
         "      1221      ", "      1221      ", "      2112      ", "     211112     ",
         "    21111112    ", "    21111112    ", "   2211111122   ", "   2111111112   "])
 
-    # THE MAINFRAME (src/boss.c): the eye, 4x4 tiles (room palette 2: 1 red, 2 orange). Round socket; the middle 2x2
+    # BLACKBOX CORP (src/boss.c): the eye, 4x4 tiles (room palette 2: 1 red, 2 orange). Round socket; the middle 2x2
     # tiles are the shutter (0xCE) or the open eye (0xD2), the rest is the ring: top row 0xC2-0xC5, bottom row
     # 0xC6-0xC9, left middle 0xCA-0xCB, right middle 0xCC-0xCD. Then the head's metal (room palette 3: 1 dark grey,
     # 2 blue, 3 white): 0xD6 panel, 0xD7 its lit top edge, 0xA6 / 0xA7 the light and heavy cracks a hit leaves.
     # 0xC2-0xDF are free here: the street stops at 0xE2.
-    def mainframe_eye(open_):
+    def boss_eye(open_):
         art = []
         for y in range(32):
             row = ''
@@ -259,7 +259,7 @@ def make_bg_table():
         return art
     def eye_tile(art, tx, ty):
         return encode_tile([row[tx * 8:tx * 8 + 8] for row in art[ty * 8:ty * 8 + 8]])
-    shut, opened = mainframe_eye(False), mainframe_eye(True)
+    shut, opened = boss_eye(False), boss_eye(True)
     for i, (tx, ty) in enumerate([(0, 0), (1, 0), (2, 0), (3, 0), (0, 3), (1, 3), (2, 3), (3, 3), (0, 1), (0, 2), (3, 1), (3, 2)]):
         assert eye_tile(shut, tx, ty) == eye_tile(opened, tx, ty)
         place(tiles, 0xC2 + i, eye_tile(shut, tx, ty))

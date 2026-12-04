@@ -98,6 +98,7 @@ static unsigned char hit_taken;
 static unsigned char term_idle;                // the first tile of this era's waiting terminal
 static const unsigned char *skin;              // skins[boss]
 static unsigned char boss;                     // this is the boss room (era 4): boss.c adds its rules
+static unsigned char boss_unlock;              // the terminals come back a frame after the eye shuts (see boss_update below)
 static unsigned char foe_mask;                 // bit i: foe i is active (the boss turns them on as it loses hit points)
 
 // How a foe moves, by type (the FOE_* ids 1..9 of assets/rooms.h: drone, bug, popup, ceiling tile, laser, sparking
@@ -286,6 +287,7 @@ static void load(unsigned char id) {
     skin = skins[boss];
     hack_frames = hack_frames_by_epoch[id];
     n_hacked = hacking = gate_open = finished = 0;
+    boss_unlock = 0;
     hit_taken = 0;
     foe_tick = 0;
     progress_room_start();
@@ -516,8 +518,15 @@ static void update(unsigned char pad, unsigned char pad_new) {
     }
 
     // The boss: the tongue, the eye, which foes are on; the terminals come back when the eye shuts; at 0 the gate opens.
+    // The shut frame already redraws the eye and the score: the two terminals wait one frame, or the NMI's flush of
+    // the VRAM buffer overruns vblank and its extra writes land in CHR-RAM (the empty background turns to noise).
     if (boss) {
-        if (boss_update(pad_new, at_terminal)) terminals_lock(0);
+        unsigned char shut = boss_update(pad_new, at_terminal);
+        if (boss_unlock) {
+            boss_unlock = 0;
+            terminals_lock(0);
+        }
+        if (shut) boss_unlock = 1;
         foe_mask = boss_foes();
         if (boss_defeated() && !gate_open) {
             open_gate();

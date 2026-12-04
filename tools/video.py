@@ -63,7 +63,7 @@ clips = [
     game_clip("race", SEG["race"], 480, "RACE: dodge bugs, cones and drones to 88 MPH"),
     game_clip("warp", SEG["warp"], 60, "...and travel through time"),
     game_clip("room", SEG["room"] + 12, min(400, SEG["map"] - SEG["room"] - 12), "HACK: install openSUSE on the era's terminals"),
-    game_clip("boss", SEG["boss"], 300, "Final boss: THE MAINFRAME"),
+    game_clip("boss", SEG["boss"], 300, "Final boss: BLACKBOX CORP"),
     card_clip("limits", card("limits", "NES LIMITS, ON PURPOSE", [
         "* 2 KB of RAM, 1.79 MHz 6502",
         "* 64 KB ROM in 16 KB banks; the fixed one",

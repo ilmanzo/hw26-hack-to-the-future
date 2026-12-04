@@ -5,7 +5,7 @@
 // table is in src/story.c; main.c decides when each one appears and what follows it.
 
 // One id per screen, in the order of the table.
-#define STORY_INTRO   0   // 2054, the Mainframe and the trip back
+#define STORY_INTRO   0   // 2054, Blackbox Corp and the trip back
 #define STORY_1990    1   // the story of the first era ...
 #define STORY_2000    2
 #define STORY_2010    3

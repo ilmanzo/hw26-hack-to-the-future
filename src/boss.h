@@ -1,7 +1,7 @@
 #ifndef BOSS_H
 #define BOSS_H
 
-// THE MAINFRAME: the extra rules of the boss room (era 4, the last room of assets/rooms.txt) on top of the room engine
+// BLACKBOX CORP: the extra rules of the boss room (era 4, the last room of assets/rooms.txt) on top of the room engine
 // (room.c). A head with a big eye is drawn on the background. Hacking a terminal opens the eye for a while; Geeko's
 // tongue (tap B away from a terminal) takes a hit point off the boss when it reaches the open eye; every few hits the
 // eye shuts and a terminal must be hacked again. The room's foes ramp up as the boss loses hit points, and when it
