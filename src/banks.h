@@ -4,7 +4,7 @@
 // PRG layout of the UNROM 512 ROM (mapper 30), 64 KB: 16 KB at $C000 never moves, one of three 16 KB banks at
 // $8000 is switched. The fixed region holds the engine, the race, the HUD and the DPCM samples (the APU reads
 // them only from $C000 up); everything else sits in a bank, next to the data it reads. Numbers = the
-// .prg_rom_N sections (and the pragmas below). Free: audio 4.1 KB, CHR 4.5 KB, screens + rooms 142 bytes.
+// .prg_rom_N sections (and the pragmas below). Free: audio 4.1 KB, CHR 3.8 KB, screens + rooms 12 bytes (full).
 #define BANK_AUDIO    0   // the six music tracks (assets/audio.s), 12.2 KB
 #define BANK_CHR      1   // graphics.chr and title.chr, copied to CHR-RAM at boot (chr.c), and the story
                           // screens and their text (story.c), 11.5 KB ...

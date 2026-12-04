@@ -430,7 +430,7 @@ end
 local BOSS_GATE_X = 240                                    -- the gate at the right edge, columns 30-31
 function T.finish_boss()
   T.poke(T.sym.hp, 0)
-  T.wait(T.tuning("BOSS_DEATH_FRAMES") + HACK_MARGIN_FRAMES)
+  T.wait(T.tuning("BOSS_OVERLOAD_FRAMES") + HACK_MARGIN_FRAMES)
   T.geeko("room_geeko").teleport(BOSS_GATE_X, FLOOR_Y)
   local ok = T.wait_until(function() return T.u8("game_state") == T.STATE.RESULT end, STATE_FRAMES)
   T.wait(REACT_FRAMES)

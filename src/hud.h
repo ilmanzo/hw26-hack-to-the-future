@@ -34,6 +34,10 @@ void hud_update(unsigned char in_room, unsigned char hacked, unsigned char total
 // screen shake, see render.h). Call it right after ppu_wait_nmi(), before the frame's work.
 void hud_scroll(unsigned char scrolling, unsigned char shake_x, unsigned char shake_y);
 
+// The boss overload: the HUD stays still, the room below the rule shakes by x. The room draw must have put
+// hud_split_sprite() in the OAM (boss.c does it while the overload runs).
+void hud_scroll_room(unsigned char x);
+
 // Sprite 0, for the race: first in the OAM (right after oam_clear()).
 void hud_split_sprite(void);
 

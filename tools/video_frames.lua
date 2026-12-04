@@ -81,7 +81,7 @@ local function body()
     print("HP", u8("hp"))
   end
   T.poke(T.sym.hp, 0)
-  wait(T.tuning("BOSS_DEATH_FRAMES") + 30)
+  wait(T.tuning("BOSS_OVERLOAD_FRAMES") + 30)
   seg("end")
 end
 

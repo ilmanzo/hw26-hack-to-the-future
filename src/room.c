@@ -614,6 +614,7 @@ static void status_refresh(void) {
     room_status.bar_max = boss ? BOSS_HP : room->n_terms;
     room_status.done = finished;
     room_status.clean = !hit_taken;
+    room_status.overload = boss ? boss_overload() : 0;
 }
 
 BANK_FN void room_load_b(unsigned char id) {

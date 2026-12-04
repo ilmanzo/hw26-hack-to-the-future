@@ -283,10 +283,18 @@ static void state_room(unsigned char pad, unsigned char pad_new) {
         game_over_begin(0);
     } else if (room_status.done) {
         if (room_status.clean) score_add(CLEAN_ROOM_POINTS);
-        result_card_draw(room_status.clean, room_status.hacked, room_status.total);
         scene = SCENE_BLANK;            // the card has no sprites
         sfx_music(MUSIC_INTRO);
         game_state = STATE_RESULT;
+        if (epoch >= BOSS_EPOCH) {
+            // The finish bonus: the clock left at the end is the reward (D13), on the WIN card. The card wipes
+            // the HUD rows, so no hud_update() goes on top of it.
+            unsigned int bonus = (time_left / FRAMES_PER_S) * FINISH_POINTS_PER_S;
+            score_add(bonus);
+            win_show(bonus);
+            return;
+        }
+        result_card_draw(room_status.clean, room_status.hacked, room_status.total);
     }
 
     hud_update(1, room_status.bar, room_status.bar_max);
@@ -400,9 +408,15 @@ int main(void) {
         ppu_wait_nmi();
 
         // HUD stays put, the ground below scrolls (only while racing): the sprite 0 hit splits them. After a hit
-        // the whole screen shakes (the invulnerability only counts down in the race and in a room).
-        render_shake_update(!paused && (game_state == STATE_RACE || game_state == STATE_ROOM));   // a pause ends the shake (invuln stays frozen)
-        hud_scroll(game_state == STATE_RACE, shake_x, shake_y);
+        // the whole screen shakes (the invulnerability only counts down in the race and in a room). The boss
+        // overload shakes only the room: the split keeps the HUD still.
+        if (game_state == STATE_ROOM && room_status.overload && !paused) {
+            render_shake_overload(room_status.overload);
+            hud_scroll_room(shake_x);
+        } else {
+            render_shake_update(!paused && (game_state == STATE_RACE || game_state == STATE_ROOM));   // a pause ends the shake (invuln stays frozen)
+            hud_scroll(game_state == STATE_RACE, shake_x, shake_y);
+        }
 
         pad = pad_poll(0);
         pad_new = get_pad_new(0);

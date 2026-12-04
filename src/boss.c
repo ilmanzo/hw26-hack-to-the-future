@@ -7,6 +7,7 @@
 #include "game.h"
 #include "geeko.h"
 #include "gfx.h"
+#include "hud.h"
 #include "room_geeko.h"
 #include "palettes.h"
 #include "progress.h"
@@ -57,7 +58,12 @@ _Static_assert(sizeof crack_spot / sizeof crack_spot[0] == BOSS_HP, "one crack s
 #define TONGUE_EDGE_FRAMES 3
 #define TONGUE_ATTR     3                          // palette 3: one colour, the red
 #define TONGUE_ATTR_L   (TONGUE_ATTR | OAM_FLIP_H)
-#define DEATH_FLASH_SHIFT 2                        // the backdrop flashes every 4 frames while the boss dies
+#define DEATH_FLASH_SHIFT 3                        // the backdrop flashes every 8 frames during the overload
+
+// The overload (boss beaten, BOSS_OVERLOAD_FRAMES): three cracks spread over the eye's ring, one per third of it.
+static const unsigned char eye_crack[][2] = {
+    {EYE_COL, EYE_ROW + 1}, {EYE_COL + EYE_SIZE - 1, EYE_ROW + EYE_INNER}, {EYE_COL + EYE_INNER, EYE_ROW + EYE_SIZE - 1}
+};
 
 // Which of the room's foes are on, by bit: 0-1 the flame jets, 3 the floor flames, 2 the drone (the order of the foes in
 // assets/rooms.txt, row by row: jet, jet, drone, flames).
@@ -145,11 +151,17 @@ unsigned char boss_update(unsigned char pad_new, unsigned char at_terminal) {
         }
     }
     if (dying) {
+        unsigned char elapsed = BOSS_OVERLOAD_FRAMES - dying;
+
         if (--dying == 0) {
             dead = 1;
             backdrop(0);
         } else {
             backdrop((dying >> DEATH_FLASH_SHIFT) & 1);
+            if (elapsed == 0 || elapsed == BOSS_OVERLOAD_FRAMES / 3 || elapsed == 2 * BOSS_OVERLOAD_FRAMES / 3) {
+                unsigned char i = elapsed == 0 ? 0 : elapsed == BOSS_OVERLOAD_FRAMES / 3 ? 1 : 2;
+                one_vram_buffer(TILE_CRACK_HEAVY, NTADR_A(eye_crack[i][0], eye_crack[i][1]));
+            }
         }
     }
     if (tongue) --tongue;
@@ -157,7 +169,7 @@ unsigned char boss_update(unsigned char pad_new, unsigned char at_terminal) {
 
     if (!hp) {                                    // beaten: the eye shuts and the backdrop flashes, then the gate opens
         if (!dying && !dead) {
-            dying = BOSS_DEATH_FRAMES;
+            dying = BOSS_OVERLOAD_FRAMES;
             shut_eye();
         }
         return 0;                                 // the terminals stay locked
@@ -195,6 +207,7 @@ void boss_draw(unsigned char hacking) {
     unsigned char y = room_geeko_y() + TONGUE_DY - room_geeko_lift(hacking);
     int x = left ? (int)room_geeko_x() + SNOUT_LEFT_DX - TILE_PX : (int)room_geeko_x() + SNOUT_RIGHT_DX;
 
+    if (dying) hud_split_sprite();                  // the overload shakes the room below the HUD (hud_scroll_room())
     if (!tongue || geeko_hidden()) return;          // it blinks out with him after a hit
     if (x >= 0 && x < SCREEN_W - TILE_PX) oam_spr(x, y, TILE_TONGUE, left ? TONGUE_ATTR_L : TONGUE_ATTR);
     x += left ? -TILE_PX : TILE_PX;
@@ -208,3 +221,4 @@ unsigned char boss_foes(void) {
 
 unsigned char boss_hp(void) { return hp; }
 unsigned char boss_defeated(void) { return dead; }
+unsigned char boss_overload(void) { return dying; }   // frames of the overload left (room shake, hud split)

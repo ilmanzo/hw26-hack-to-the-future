@@ -84,7 +84,7 @@
 #define CEILING_SHADOW_FRAMES    30     // a ceiling tile hangs in the ceiling with its shadow this long, then it falls
 #define CEILING_FALL_PX          3      // px per frame
 
-// Score. Tuned so that a flawless run is worth about 26,000 points (tests/smoke.lua checks the model).
+// Score. Tuned so that a flawless run is worth about 25,000 points (tests/smoke.lua checks the model).
 #define SCORE_TICK_FRAMES    4      // race: every this many frames the speed adds points
 #define SCORE_SPEED_DIV      20     // ... mph / this (20 MPH gives 1 point per tick, 88 MPH gives 4)
 #define DODGE_POINTS         20     // per obstacle passed untouched, times the multiplier
@@ -148,7 +148,8 @@
 #define BOSS_OPEN_FRAMES        420
 #define BOSS_HIT_POINTS         100    // score per hit
 #define BOSS_FLASH_FRAMES       6      // the backdrop flashes white on a hit
-#define BOSS_DEATH_FRAMES       120    // the eye shuts and the backdrop flashes, then the gate opens
+#define BOSS_OVERLOAD_FRAMES    180    // beaten: the eye shuts, the backdrop flashes, cracks spread and the room
+                                       // shakes (the HUD stays still), then the gate opens and the WIN card follows
 #define TONGUE_FRAMES           14     // a lash lasts this long ...
 #define TONGUE_WAIT_FRAMES      24     // ... and the next one can start this long after the first
 #define TONGUE_REACH            20     // px the lash reaches past the snout

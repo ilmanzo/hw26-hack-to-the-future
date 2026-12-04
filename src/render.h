@@ -20,6 +20,10 @@ extern unsigned char shake_x, shake_y;
 void render_shake_update(unsigned char active);
 void render_shake_sprites(void);
 
+// The boss overload: the room (not the HUD) shakes for the frames given (room_status.overload). Call it
+// instead of render_shake_update(), then hud_scroll_room(shake_x) instead of hud_scroll().
+void render_shake_overload(unsigned char frames);
+
 // No sprites (cards, the ending).
 void render_clear(void);
 

@@ -24,22 +24,23 @@ Everything not named here is built and checked by `make test`.
 * The warp: one fixed year pair, no year table.
 * Easter eggs (2026-12-03): the Konami code on the title turns the level select on in any build (`level_select` in `main.c`, `tests/release.lua`); a sound test on the credits (LEFT/RIGHT, `tests/eggs.lua`). Not judged by hand yet.
 * The mainframe cracks: every boss hit cracks one more spot of the head (fixed scattered table in `boss.c`, light 0xA6 for hits 1-4, heavy 0xA7 for 5-9, drawn when the hit flash ends). Draft art; 0xA6/0xA7 were the last free background tile ids.
+* The boss overload and WIN (2026-12-04, step 7.4, D13): after the last hit, 180 frames of palette flashes, three cracks spreading over the eye and a room-only shake (sprite 0 split, HUD still), then the gate and the WIN card: the clock left, the finish bonus (seconds left times `FINISH_POINTS_PER_S`) added to the score, the final score and rank. `tests/boss.lua` checks the flashes, the cracks, the gate timing, the card's numbers and the story that follows. Flawless-game model fixed to the real awards (12 terminals, 5 clean rooms, 9 boss hits, finish bonus): about 25,000 points, ROOT reachable.
 
 **Story screens (step 2.7, 2026-12-04):** the intro, one per era, the pre-boss and the ending are text blocks in `src/story.c` (BANK_CHR), shown by `main.c` after the title, after every result card and after the boss (before TO BE CONTINUED). A or Start advances one after `STORY_SKIP_FRAMES`. `tests/story.lua` checks every screen in sequence, that A is ignored at first, the glyphs, no sprites, and the map/ending that follows. Not played by hand yet.
 
-**Not started:** a sequence table, per-era CHR banks and era art, the overload / WIN sequence of the boss, "+10" / "-5" popups on the HUD, sounds of their own for the hack tick, a finished terminal, the gate and a hit.
+**Not started:** a sequence table, per-era CHR banks and era art, "+10" / "-5" popups on the HUD, sounds of their own for the hack tick, a finished terminal, the gate and a hit.
 
 Limits, so nobody is surprised:
-* The flow is hard-coded in the state functions of `main.c`. After the 2020 room the map shows the boss (no race), then its room, then TO BE CONTINUED.
+* The flow is hard-coded in the state functions of `main.c`. After the 2020 room the map shows the boss (no race), then its room, the overload, the WIN card and the ending story, then TO BE CONTINUED.
 * Foes: at most 4 per room (`MAX_FOES`), no random numbers, the laser and the sparks are background tiles (too many sprites otherwise).
-* **Fixed PRG has about 1.9 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 4.5, screens + rooms 142 bytes; the image is 64 KB, the UNROM 512 takes up to 512 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
+* **Fixed PRG has about 1.7 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 3.8, screens + rooms 12 bytes — bank 2 is full), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
 * Not tried: real hardware (UNROM 512 board wired for vertical mirroring; the sprite 0 split is timed in Mesen only), a second emulator, the browser build with its FCEUmm core.
 
 **Next (open):**
 * Tune from more playthroughs by hand (the map: LEFT/RIGHT pick the era, SELECT starts its room). The 30 s race and the 8-minute clock passed the first hand run; other race ideas if 30 s still drags: the warp at a lower speed, a quicker climb.
 * **Difficulty should rise with the eras** (8a.4b). The races already do (1990 no drones and longer gaps, 2000 as before, 2010 / 2020 shorter gaps: `OBS_GAP_EASY_FRAMES`, `OBS_GAP_HARD_STEP_FRAMES`); the rooms do not yet: the charger is the next hazard (cheapest in code and PRG); then the turret, the slow homer and the decoy terminal.
 * **Music:** the picks `intruder_alert`, `lone_fighter`, `encounter` and `you_cant_stop_the_disco` are FamiTracker 0.3.0 modules, which FamiStudio cannot read: the user re-saves them in FamiTracker 0.4.6 (then add them to `TRACKS` in `tools/export_audio.sh` and a bank in `assets/audio.s`), or an NSF import (loses the volume of every note). The street music does not alternate yet.
-* **Boss:** the security cameras to hack (built 2026-12-04: two blinking decor sprites in every room, `tests/cameras.lua`; hacking them or making them foes is still open), the overload shake and WIN screen, the agents of 8b, sounds of its own (the lash reuses the duck chirp, a hit the crash noise), art beyond a grey head and a red eye. Other hazard ideas: 8a.4a.
+* **Boss:** the security cameras to hack (built 2026-12-04: two blinking decor sprites in every room, `tests/cameras.lua`; hacking them or making them foes is still open), the agents of 8b, sounds of its own (the lash reuses the duck chirp, a hit the crash noise), art beyond a grey head and a red eye. Other hazard ideas: 8a.4a.
 * The moving platform of 2020 (carry Geeko, step 5.4): the file draws its whole travel as a fixed platform.
 * Score: the finish bonus (needs WIN), a par-time bonus, hidden pickups.
 * **Audit of 2026-11-03, still open:**
@@ -47,7 +48,6 @@ Limits, so nobody is surprised:
   8. *Nice.* `Containerfile` is pinned to the tag `bci-base:15.7`, not a digest; the SDK is pinned by SHA256 but the zypper packages (`python311-Pillow`) are not.
   Not checked by the audit: `build_chr.py`, `street.py`, `pngart.py`, the Lua tests other than `room.lua`, real hardware.
 * **Audit of 2026-11-22** (read `src/`, `tools/check_rooms.py`, `build_rooms.py`, Makefile, Containerfile; not `screens.c`, `map.c`, the music, the other tools), in order of leverage:
-  A1. *Should, decision D13.* **The score and clock model tests a game that does not exist.** `tests/smoke.lua:116-118,508-518` assumes 18 terminals and a finish bonus (`left * FINISH_POINTS_PER_S`, 5,610 of its 25,938 points), but `FINISH_POINTS_PER_S` is read nowhere in `src/`, and the built rooms have 2+3+3+4+2 = 14 terminals of which the 2 in the boss room give no points and no time (`room.c:299-303`). Estimate of a flawless game: 4 races 17,028 (measured clean race 4,257) + 12 terminals 1,200 + 5 clean rooms 1,500 + 9 boss hits 900 = about 20,600, below `RANK_4_SCORE` 21,000: **ROOT looks unreachable**; the clock gets +120 s from terminals, not +180 s (8:00 clock, D9). Not measured by a playthrough. Fix: after D13, either build the finish bonus (with the WIN screen) or change the model and the thresholds to what the game awards; the smoke test then models the real terminal count.
   A2. *Nice.* **Mesen tests are not in CI.** `.github/workflows/deploy.yml` builds dev + release from the Containerfile's SDK pin, runs `tools/check_rooms.py` and the two `--selftest`s, then publishes Pages and the releases. Running the Lua suite on a runner needs the Mesen binary and the `LD_PRELOAD` workaround: investigate first.
   A3. *Nice.* **Duplicated Geeko plumbing:** `race_geeko.c` and `room_geeko.c` each keep a bob timer incremented every frame, a one-line `*_lift()` wrapper over `geeko_lift()`, and a draw that starts with `if (geeko_hidden()) return;`. Move the bob timer into `struct Geeko` as the last field (`tests/lib.lua` reads fields by index) and drop the two wrappers (about 15 lines); `tests/trace.lua` must stay identical.
   A4. *Nice.* **Latent wrap above the screen:** `room_geeko.c:62-80` computes `py` in a byte, so a jump whose apex (49.2 px) goes above y 0 wraps Geeko to the bottom; no room reaches it (highest standing row 10, 15 px of margin). Fix: `check_rooms.py` fails a surface above row 10 (or `move_y` clamps at 0).
@@ -68,7 +68,7 @@ TITLE -> STORY -> MAP -> BRIEF -> RACE -> WARP -> BRIEF -> ROOM (hack terminals)
                                                     yes -> MAP -> BOSS: THE MAINFRAME -> ENDING (WIN)
 ```
 
-Built: everything but the WIN/ENDING sequence (the boss room's ending story screen still leads to TO BE CONTINUED). The flow should be driven by a **sequence table** (a list of `STORY`, `RACE`, `ROOM(n)`, `BOSS` rows) that `main.c` steps through: step 2.1. Rooms per epoch: 1 (D4).
+Built: the WIN card and the finish bonus (step 7.4, D13); the ending story still leads to TO BE CONTINUED. The flow should be driven by a **sequence table** (a list of `STORY`, `RACE`, `ROOM(n)`, `BOSS` rows) that `main.c` steps through: step 2.1. Rooms per epoch: 1 (D4).
 
 ---
 ## 2. Concept art (`concept-art/`)
@@ -174,12 +174,11 @@ Repeat per era; 1990 first. The rooms of all four eras exist as drafts with thei
 
 ### M7. Boss: The Mainframe
 
-The hybrid is built (an arena with two terminals, a tongue and 9 hit points). The first design, with agents and lanes, is section 8b: 7.2 and 7.4 are what is left of it.
+The hybrid is built (an arena with two terminals, a tongue and 9 hit points), with the overload and the WIN card (7.4, section 0). The first design, with agents and lanes, is section 8b: 7.2 is what is left of it.
 
 | # | Step | Done when | Size | State |
 |---|---|---|---|---|
 | 7.2 | Agents and lanes (8b.2): PINCHBOT, WHIRLY, TWINKLE; lane = (tier, side); fixed 16-entry spawn table, at most 3 on screen; a terminal closes its lane, both of a tier close the type; an agent hit costs the hit penalty | test: lanes close one per terminal (lane flags in RAM); a hit costs the penalty once | L | Open |
-| 7.4 | Overload (8b.3): 180 frames of flashes, eye cracks and a room-only shake, then WIN with the time left and the finish bonus (`FINISH_POINTS_PER_S`) | test: beat the boss, WIN reached | M | Open |
 
 ### M8. Polish and release
 
@@ -293,7 +292,6 @@ Decisions already made are in `DIARY.md`.
 | D10 | Hit knockback and invulnerability (10 frames of knockback, `INVULN_FRAMES` 120) are my values | keep | tuning |
 | D11 | Hazards per era (8a.4b): the table of targets, `MAX_FOES` 6, the per-era speed and on-time knobs, and which planned hazards (8a.4a) go in first | the table as written; the charger next (the bug and the aimed tile are built) | 5.7 |
 | D12 | The Hack Week banner art on the title: license and credit | ask the user | 8.1 |
-| D13 | A1: build the finish bonus and the WIN screen (the flawless game reaches ROOT, the score model stays), or fix the model and the rank thresholds to the real awards (boss terminals give no points or time) | build the bonus: the clock left at the end is the reward the design promised | A1 |
 
 ---
 

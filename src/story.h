@@ -20,4 +20,9 @@
 // this function switches to that bank.
 void story_show(unsigned char id);
 
+// The WIN card after the boss (plan 7.4): the clock left, the finish bonus (bonus) and the final score and
+// rank, drawn like a story screen. main.c shows it where a boss result card would be; A or Start then shows
+// STORY_END. The text is in BANK_CHR, like the story screens.
+void win_show(unsigned int bonus);
+
 #endif // STORY_H

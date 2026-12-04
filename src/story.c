@@ -6,8 +6,11 @@
 #include <mapper.h>
 
 #include "banks.h"
+#include "game.h"
 #include "gfx.h"
+#include "hud.h"
 #include "palettes.h"
+#include "progress.h"
 #include "story.h"
 
 #define STORY_COL     2      // the text's first tile
@@ -140,6 +143,39 @@ BANK_FN void story_show_b(unsigned char id) {
     ppu_on_all();
 }
 
+// The WIN card: the boss is beaten (main.c adds the finish bonus first). Same layout rules as the story screens.
+#define WIN_COL 6
+BANK_FN void win_show_b(unsigned int bonus) {
+    char digits[SCORE_DIGITS];
+    char clock[4];
+    unsigned int secs = time_left / FRAMES_PER_S;
+
+    gfx_screen_off();
+    pal_bg(text_bg_palette);
+    gfx_wipe(0);
+
+    TEXT_AT_PAL(8, 6, "MAINFRAME PURGED", TEXT_HEAD);
+    TEXT_AT_PAL(2, 8, "BLACKBOX CORP IS DOWN.", TEXT_PROSE);
+    TEXT_AT_PAL(2, 9, "THE TIMELINE IS OPEN SOURCE.", TEXT_PROSE);
+
+    clock[0] = '0' + secs / 60;
+    clock[1] = ':';
+    clock[2] = '0' + (secs % 60) / 10;
+    clock[3] = '0' + secs % 10;
+    TEXT_VALUE_AT(WIN_COL, 13, "TIME LEFT ", clock, sizeof clock, TEXT_VALUE);
+
+    hud_digits(bonus, digits, SCORE_DIGITS);
+    TEXT_VALUE_AT(WIN_COL, 15, "FINISH BONUS ", digits, sizeof digits, TEXT_VALUE);
+    hud_digits(score, digits, SCORE_DIGITS);
+    TEXT_VALUE_AT(WIN_COL, 17, "SCORE ", digits, sizeof digits, TEXT_VALUE);
+    TEXT_VALUE_AT(WIN_COL, 18, "RANK  ", rank_name(), RANK_NAME_LEN, TEXT_VALUE);
+
+    TEXT_AT_PAL(6, 23, "PRESS A OR START", TEXT_HEAD);
+    gfx_attr_flush();
+    ppu_on_all();
+}
+
 #pragma clang section text="" rodata=""
 
 void story_show(unsigned char id) { IN_BANK(BANK_CHR, story_show_b(id)); }
+void win_show(unsigned int bonus) { IN_BANK(BANK_CHR, win_show_b(bonus)); }

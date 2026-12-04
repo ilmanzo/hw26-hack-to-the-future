@@ -21,6 +21,7 @@ void boss_draw(unsigned char hacking);   // the tongue, as sprites, on Geeko's s
 
 unsigned char boss_foes(void);      // the foes of the room that are active now: bit i = foe i
 unsigned char boss_hp(void);        // hit points left
-unsigned char boss_defeated(void);  // beaten, and the death flashes are over: open the gate
+unsigned char boss_defeated(void);  // beaten, and the overload is over: open the gate
+unsigned char boss_overload(void);  // frames of the overload left (the room shakes; 0 when it is over)
 
 #endif // BOSS_H

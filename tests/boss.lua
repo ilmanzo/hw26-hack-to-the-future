@@ -208,16 +208,36 @@ local function body()
   print("INFO  boss room, all foes and the tongue: " .. worst .. " sprites on the busiest scanline")
   wait(T.tuning("TONGUE_WAIT_FRAMES"))
 
-  -- Opening 3: the last hits. The boss is beaten: the eye shuts, the foes go, the gate opens after the death flashes.
+  -- Opening 3: the last hits. The boss is beaten: the eye shuts, the foes go, the overload runs (flashes,
+  -- three eye cracks, the room shaking under a still HUD), then the gate opens.
   round(LEFT_TERM_X, "left", hits, hp)
   check(bar() == boss_bar(0), "no hit points left (found '" .. bar() .. "')")
   wait(REACT_FRAMES)
   check(u8("foe_mask") == MASK_NONE and eye() == EYE_SHUT, "the foes are off and the eye shuts")
-  check(T.nt_tile(GATE_COL, GATE_ROW) == GATE_SHUT, "the gate stays shut while the boss dies")
-  check(wait_until(function() return T.nt_tile(GATE_COL, GATE_ROW) == GATE_OPEN end, T.tuning("BOSS_DEATH_FRAMES") + TIMEOUT_MARGIN_FRAMES), "the gate opens after the death flashes")
+  check(T.nt_tile(GATE_COL, GATE_ROW) == GATE_SHUT, "the gate stays shut during the overload")
+  local WHITE = 0x30
+  check(wait_until(function() return T.palette(0) == WHITE end, 20), "the overload flashes the backdrop")
+  local crack_cols = { {14, 15}, {17, 16}, {16, 17} }
+  for k = 1, 3 do
+    local c, r = crack_cols[k][1], crack_cols[k][2]
+    check(wait_until(function() return T.nt_tile(c, r) == CRACK_HEAVY end, 70), "eye crack " .. k .. " appears during the overload")
+  end
+  check(wait_until(function() return T.nt_tile(GATE_COL, GATE_ROW) == GATE_OPEN end, T.tuning("BOSS_OVERLOAD_FRAMES") + TIMEOUT_MARGIN_FRAMES), "the gate opens after the overload")
   T.shot("boss-beaten")
   hero.teleport(GATE_X, FLOOR_Y)
   check(wait_until(function() return u8("game_state") == STATE.RESULT end, STATE_FRAMES), "the gate ends the room")
+
+  -- The WIN card: the clock left, the finish bonus and the final score (plan 7.4, D13).
+  wait(REACT_FRAMES)
+  local secs = u16("time_left") // FRAMES_PER_S
+  local bonus = secs * T.tuning("FINISH_POINTS_PER_S")
+  check(T.on_screen("MAINFRAME PURGED"), "the WIN card follows the boss")
+  check(T.on_screen(string.format("TIME LEFT %d:%02d", secs // 60, secs % 60)), "the WIN card shows the clock left")
+  check(T.on_screen(string.format("FINISH BONUS %05d", bonus)), "the WIN card shows the finish bonus (" .. bonus .. ")")
+  check(T.blank_glyphs() == "", "every character of the WIN card has a glyph (blank: '" .. T.blank_glyphs() .. "')")
+  T.shot("boss-win")
+  press({a = true}, TAP_FRAMES)
+  check(wait_until(function() return u8("game_state") == STATE.STORY end, STATE_FRAMES), "A on the WIN card shows the ending story")
 end
 
 T.run(body, MAX_RUN_FRAMES)

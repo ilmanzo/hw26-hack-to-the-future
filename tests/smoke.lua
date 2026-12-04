@@ -114,11 +114,12 @@ local GAMEOVER_TEST_SCORE, GAMEOVER_TEST_LEFT = 14000, 120   -- the clock left (
 local RACE_S, RACE_NOMINAL_TOL_FRAMES = 30, 100       -- a clean race takes about RACE_S seconds, +- this many frames
 local MIN_CLEAN_DODGES = 21                           -- era 0 is the easiest: measured ~26 dodges (was ~33 before difficulty scaling), with a ~20% margin
 
--- Model of a flawless game: races, terminals, clean rooms, times in rooms and boss are guesses (s).
--- Sum of clean races across all 4 eras.
-local MODEL_RACES, MODEL_TERMINALS, MODEL_CLEAN_ROOMS = 4, 18, 5
+-- Model of a flawless game: races, the 12 terminals of the four rooms (the boss's two give no points or
+-- time), 5 clean rooms (the boss's too), the boss's hit points and the clock left at the end times
+-- FINISH_POINTS_PER_S. Room and boss times are guesses until the rooms are measured; the target is 25,000.
+local MODEL_RACES, MODEL_TERMINALS, MODEL_CLEAN_ROOMS = 4, 12, 5
 local MODEL_ROOMS_S, MODEL_BOSS_S = 25 + 35 + 40 + 50, 60
-local MODEL_TARGET_POINTS, MODEL_TOL_POINTS = 26000, 500
+local MODEL_TARGET_POINTS, MODEL_TOL_POINTS = 25000, 500
 
 -- The 8-sprites-per-scanline worst case: both obstacle slots at Geeko's height.
 local WORST_X, WORST_X_STEP = 130, 40
@@ -633,18 +634,19 @@ local function body()
 
   local race_scores_sum = race_score_1990 + score_2000 + score_2010 + score_2020
 
-  -- Model of a flawless game: 4 clean races (sum of all 4 eras), 18 terminals, 5 clean rooms, and
-  -- the clock left at the end times FINISH_POINTS_PER_S. Room and boss times are guesses until the
-  -- rooms are measured; the target is 26,000.
+  -- Model of a flawless game: 4 clean races (sum of all 4 eras), the 12 terminals of the rooms, 5 clean
+  -- rooms (the boss's too), the boss's hit points, and the clock left at the end times FINISH_POINTS_PER_S.
+  -- Room and boss times are guesses until the rooms are measured; the target is 25,000.
+  local boss_points = tuning("BOSS_HP") * tuning("BOSS_HIT_POINTS")
   local spent = MODEL_RACES * frames // FPS + MODEL_ROOMS_S + MODEL_BOSS_S - MODEL_TERMINALS * tuning("HACK_TIME_BONUS_S")
   local left_s = math.min(tuning("GAME_TIME_S") - spent, tuning("TIME_MAX_S"))
   local perfect = race_scores_sum + MODEL_TERMINALS * tuning("TERMINAL_POINTS") + MODEL_CLEAN_ROOMS * tuning("CLEAN_ROOM_POINTS")
-                  + left_s * tuning("FINISH_POINTS_PER_S")
-  print(string.format("INFO  flawless game model: %d points (races %d [1990: %d, 2000: %d, 2010: %d, 2020: %d], terminals %d, clean rooms %d, finish %d)",
+                  + boss_points + left_s * tuning("FINISH_POINTS_PER_S")
+  print(string.format("INFO  flawless game model: %d points (races %d [1990: %d, 2000: %d, 2010: %d, 2020: %d], terminals %d, clean rooms %d, boss %d, finish %d)",
         perfect, race_scores_sum, race_score_1990, score_2000, score_2010, score_2020,
-        MODEL_TERMINALS * tuning("TERMINAL_POINTS"), MODEL_CLEAN_ROOMS * tuning("CLEAN_ROOM_POINTS"),
+        MODEL_TERMINALS * tuning("TERMINAL_POINTS"), MODEL_CLEAN_ROOMS * tuning("CLEAN_ROOM_POINTS"), boss_points,
         left_s * tuning("FINISH_POINTS_PER_S")))
-  check(math.abs(perfect - MODEL_TARGET_POINTS) <= MODEL_TOL_POINTS, "a flawless game is worth about 26,000 points (model: " .. perfect .. ")")
+  check(math.abs(perfect - MODEL_TARGET_POINTS) <= MODEL_TOL_POINTS, "a flawless game is worth about 25,000 points (model: " .. perfect .. ")")
 
   T.section("race difficulty by era")
   local EASY = tuning("OBS_GAP_EASY_FRAMES")

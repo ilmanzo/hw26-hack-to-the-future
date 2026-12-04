@@ -67,6 +67,12 @@ void render_shake_update(unsigned char active) {
     shake_y = (invuln & SHAKE_Y_BIT) ? amount : 0;
 }
 
+// The room's own shake: full SHAKE_PX left and back every 4 frames, x only (the split keeps the HUD still).
+void render_shake_overload(unsigned char frames) {
+    shake_x = (frames & 2) ? SHAKE_PX : 0;
+    shake_y = 0;
+}
+
 extern unsigned char OAM_BUF[OAM_SPRITES * OAM_ENTRY_BYTES];   // neslib's sprite buffer
 
 void render_shake_sprites(void) {

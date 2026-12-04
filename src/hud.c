@@ -153,6 +153,11 @@ void hud_scroll(unsigned char scrolling, unsigned char shake_x, unsigned char sh
     if (scrolling) split(scroll_x + shake_x);       // waits for sprite 0, then scrolls the rest of the screen
 }
 
+void hud_scroll_room(unsigned char x) {
+    scroll(0, 0);
+    split(x);
+}
+
 void hud_year_show(unsigned int year) {
     static char buf[YEAR_DIGITS];
 

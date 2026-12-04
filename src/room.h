@@ -16,6 +16,7 @@ struct RoomStatus {
     unsigned char bar_max;     // ... of this many
     unsigned char done;        // Geeko reached the open gate
     unsigned char clean;       // not hit once so far
+    unsigned char overload;    // boss room, beaten: frames of the overload left (0 otherwise)
 };
 extern struct RoomStatus room_status;
 
