@@ -33,7 +33,7 @@ Everything not named here is built and checked by `make test`.
 Limits, so nobody is surprised:
 * The flow is hard-coded in the state functions of `main.c`. After the 2020 room the map shows the boss (no race), then its room, the overload, the WIN card and the ending story, then TO BE CONTINUED.
 * Foes: at most 4 per room (`MAX_FOES`), no random numbers, the laser and the sparks are background tiles (too many sprites otherwise).
-* **Fixed PRG has about 1.7 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 3.8, screens + rooms 12 bytes — bank 2 is full), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
+* **Fixed PRG has about 1.7 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 2.8 KB, screens + rooms 0.9 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
 * Not tried: real hardware (UNROM 512 board wired for vertical mirroring; the sprite 0 split is timed in Mesen only), a second emulator, the browser build with its FCEUmm core.
 
 **Next (open):**

@@ -1,4 +1,4 @@
-#pragma clang section text=".prg_rom_2.text" rodata=".prg_rom_2.rodata"   // BANK_SCREENS, see banks.h
+#pragma clang section text=".prg_rom_1.text" rodata=".prg_rom_1.rodata"   // BANK_MAP, see banks.h
 
 #include <neslib.h>
 #include <nesdoug.h>
@@ -94,6 +94,6 @@ BANK_FN void map_draw_geeko_b(unsigned char epoch, unsigned char timer) {
 
 #pragma clang section text="" rodata=""
 
-void map_show(unsigned char epoch) { IN_BANK(BANK_SCREENS, map_show_b(epoch)); }
-void map_select(unsigned char epoch) { IN_BANK(BANK_SCREENS, map_select_b(epoch)); }
-void map_draw_geeko(unsigned char epoch, unsigned char timer) { IN_BANK(BANK_SCREENS, map_draw_geeko_b(epoch, timer)); }
+void map_show(unsigned char epoch) { IN_BANK(BANK_MAP, map_show_b(epoch)); }
+void map_select(unsigned char epoch) { IN_BANK(BANK_MAP, map_select_b(epoch)); }
+void map_draw_geeko(unsigned char epoch, unsigned char timer) { IN_BANK(BANK_MAP, map_draw_geeko_b(epoch, timer)); }

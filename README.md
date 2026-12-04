@@ -111,7 +111,7 @@ Play the game directly in any modern web browser via WebAssembly (Nostalgist / F
 
 ## Technical specs
 
-* **Hardware target:** NES, UNROM 512 (mapper 30; the board must be wired for vertical mirroring): 64 KB PRG-ROM image (a fixed 16 KB and three 16 KB banks: music, graphics, screens and map and rooms and boss) + 32 KB CHR-RAM (two 8 KB banks used: the game's tiles, the title's).
+* **Hardware target:** NES, UNROM 512 (mapper 30; the board must be wired for vertical mirroring): 64 KB PRG-ROM image (a fixed 16 KB and three 16 KB banks: music, graphics and story and map, screens and rooms and boss) + 32 KB CHR-RAM (two 8 KB banks used: the game's tiles, the title's).
 * **Code:** C via [llvm-mos](https://github.com/llvm-mos/llvm-mos-sdk) with `neslib` and `nesdoug`.
 * **Art:** Geeko is a PNG sheet (`assets/geeko.png`, read by `tools/pngart.py`); the other tiles are ASCII art in `tools/build_chr.py` and `assets/street.txt` (the race background). They generate `assets/graphics.chr`.
 * **Video:** sprite 0 hit split (fixed HUD, scrolling playfield); a city street in the race, black rooms.

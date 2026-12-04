@@ -4,12 +4,13 @@
 // PRG layout of the UNROM 512 ROM (mapper 30), 64 KB: 16 KB at $C000 never moves, one of three 16 KB banks at
 // $8000 is switched. The fixed region holds the engine, the race, the HUD and the DPCM samples (the APU reads
 // them only from $C000 up); everything else sits in a bank, next to the data it reads. Numbers = the
-// .prg_rom_N sections (and the pragmas below). Free: audio 4.1 KB, CHR 3.8 KB, screens + rooms 12 bytes (full).
+// .prg_rom_N sections (and the pragmas below). Free: audio 4.1 KB, CHR 2.8 KB, screens + rooms 0.9 KB.
 #define BANK_AUDIO    0   // the six music tracks (assets/audio.s), 12.2 KB
-#define BANK_CHR      1   // graphics.chr and title.chr, copied to CHR-RAM at boot (chr.c), and the story
-                          // screens and their text (story.c), 11.5 KB ...
-#define BANK_SCREENS  2   // screens.c, map.c, the street and title pictures, 7.4 KB ...
-#define BANK_ROOM     2   // ... and room.c, room_geeko.c, boss.c, the room data, 7.3 KB: they never call each other
+#define BANK_CHR      1   // graphics.chr and title.chr, copied to CHR-RAM at boot (chr.c), the story screens
+                          // and their text (story.c) and the time map (map.c), 13.1 KB ...
+#define BANK_SCREENS  2   // screens.c, the street and title pictures, 15.1 KB ...
+#define BANK_ROOM     2   // ... and room.c, room_geeko.c, boss.c and the room data: they never call each other
+#define BANK_MAP      1   // map.c: the CHR bank had the room (bank 2 is full)
 
 // A whole .c file goes into bank N when it starts with
 //     #pragma clang section text=".prg_rom_N.text" rodata=".prg_rom_N.rodata"
