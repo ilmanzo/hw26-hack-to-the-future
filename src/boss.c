@@ -204,7 +204,7 @@ unsigned char boss_update(unsigned char pad_new, unsigned char at_terminal) {
 void boss_draw(unsigned char hacking) {
     unsigned char p = TONGUE_FRAMES - tongue;       // 0 .. TONGUE_FRAMES - 1 while it lasts
     unsigned char left = room_geeko_facing_left(), tip = p >= TONGUE_EDGE_FRAMES && p < TONGUE_FRAMES - TONGUE_EDGE_FRAMES;
-    unsigned char y = room_geeko_y() + TONGUE_DY - room_geeko_lift(hacking);
+    unsigned char y = room_geeko_y() + TONGUE_DY - geeko_lift(&room_geeko, hacking);
     int x = left ? (int)room_geeko_x() + SNOUT_LEFT_DX - TILE_PX : (int)room_geeko_x() + SNOUT_RIGHT_DX;
 
     if (dying) hud_split_sprite();                  // the overload shakes the room below the HUD (hud_scroll_room())

@@ -33,7 +33,7 @@ Everything not named here is built and checked by `make test`.
 Limits, so nobody is surprised:
 * The flow is hard-coded in the state functions of `main.c`. After the 2020 room the map shows the boss (no race), then its room, the overload, the WIN card and the ending story, then TO BE CONTINUED.
 * Foes: at most 4 per room (`MAX_FOES`), no random numbers, the laser and the sparks are background tiles (too many sprites otherwise).
-* **Fixed PRG has about 1.7 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 2.8 KB, screens + rooms 0.9 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
+* **Fixed PRG has about 1.6 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 2.8 KB, screens + rooms 0.9 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
 * Not tried: real hardware (UNROM 512 board wired for vertical mirroring; the sprite 0 split is timed in Mesen only), a second emulator, the browser build with its FCEUmm core.
 
 **Next (open):**
@@ -49,7 +49,6 @@ Limits, so nobody is surprised:
   Not checked by the audit: `build_chr.py`, `street.py`, `pngart.py`, the Lua tests other than `room.lua`, real hardware.
 * **Audit of 2026-11-22** (read `src/`, `tools/check_rooms.py`, `build_rooms.py`, Makefile, Containerfile; not `screens.c`, `map.c`, the music, the other tools), in order of leverage:
   A2. *Nice.* **Mesen tests are not in CI.** `.github/workflows/deploy.yml` builds dev + release from the Containerfile's SDK pin, runs `tools/check_rooms.py` and the two `--selftest`s, then publishes Pages and the releases. Running the Lua suite on a runner needs the Mesen binary and the `LD_PRELOAD` workaround: investigate first.
-  A3. *Nice.* **Duplicated Geeko plumbing:** `race_geeko.c` and `room_geeko.c` each keep a bob timer incremented every frame, a one-line `*_lift()` wrapper over `geeko_lift()`, and a draw that starts with `if (geeko_hidden()) return;`. Move the bob timer into `struct Geeko` as the last field (`tests/lib.lua` reads fields by index) and drop the two wrappers (about 15 lines); `tests/trace.lua` must stay identical.
   A4. *Nice.* **Latent wrap above the screen:** `room_geeko.c:62-80` computes `py` in a byte, so a jump whose apex (49.2 px) goes above y 0 wraps Geeko to the bottom; no room reaches it (highest standing row 10, 15 px of margin). Fix: `check_rooms.py` fails a surface above row 10 (or `move_y` clamps at 0).
 * Open decisions: section 9.
 

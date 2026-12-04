@@ -16,21 +16,16 @@
 // The race: Geeko's x is fixed and Up/Down move him across the road. `race_geeko_ground` is the lane: the
 // sprite's top y while standing (LANE_TOP_Y..LANE_BOTTOM_Y). Jump, fall and hitbox come from geeko.c
 // (shared with the rooms); this file adds the lane, ducking (B) and the hoverboard bob. Up does not jump.
-static struct Geeko race_geeko;
+struct Geeko race_geeko;
 static unsigned char race_geeko_ground = GROUND_Y;
 static unsigned char race_geeko_ducking = 0;
-static unsigned char race_geeko_bob_timer = 0;
-
-// Crouched only counts on the ground: a ducking player who jumps stands up.
-static unsigned char is_crouched(void) {
-    return race_geeko_ducking && race_geeko.grounded;
-}
 
 void race_geeko_reset(void) {
     race_geeko_ground = GROUND_Y;
     geeko_reset(&race_geeko, GEEKO_X, GROUND_Y);
     race_geeko_ducking = 0;
-    race_geeko_bob_timer = 0;
+    race_geeko.crouched = 0;
+    race_geeko.bob_timer = 0;
 }
 
 // Move across the road by `step` px (negative: away); a jump in progress moves with the lane.
@@ -40,7 +35,7 @@ static void change_lane(signed char step) {
 }
 
 void race_geeko_update(unsigned char pad, unsigned char pad_new) {
-    ++race_geeko_bob_timer;
+    ++race_geeko.bob_timer;
 
     if ((pad & PAD_UP) && race_geeko_ground > LANE_TOP_Y) {
         change_lane(-(race_geeko_ground - LANE_TOP_Y < LANE_SPEED ? race_geeko_ground - LANE_TOP_Y : LANE_SPEED));
@@ -71,6 +66,9 @@ void race_geeko_update(unsigned char pad, unsigned char pad_new) {
     } else {
         race_geeko.grounded = 0;
     }
+
+    // Crouched only counts on the ground: a ducking player who jumps stands up.
+    race_geeko.crouched = race_geeko_ducking && race_geeko.grounded;
 }
 
 unsigned char race_geeko_lane(void) {
@@ -81,13 +79,8 @@ unsigned char race_geeko_y(void) {
     return race_geeko.y >> 8;
 }
 
-// How far the hoverboard floats above the road now: the bob while Geeko stands, none in the air or crouched.
-unsigned char race_geeko_lift(void) {
-    return geeko_lift(&race_geeko, is_crouched(), race_geeko_bob_timer);
-}
-
 void race_geeko_get_box(struct Box *box) {
-    geeko_box(&race_geeko, is_crouched(), box);
+    geeko_box(&race_geeko, race_geeko.crouched, box);
 }
 
 void race_geeko_draw(unsigned char crashed) {
@@ -97,7 +90,7 @@ void race_geeko_draw(unsigned char crashed) {
         return;     // blink while invulnerable
     }
     // Crashed: squashed on the board, which does not float.
-    geeko_draw(&race_geeko, crashed || is_crouched(), crashed ? 0 : race_geeko_lift());
+    geeko_draw(&race_geeko, crashed || race_geeko.crouched, crashed ? 0 : geeko_lift(&race_geeko, race_geeko.crouched));
 }
 
 // A shadow on the lane while Geeko is in the air, so the lane can be told from the jump height.

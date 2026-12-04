@@ -26,7 +26,7 @@ static unsigned char fire_trail_frame = 0;
 
 // 88 MPH fire trail behind the hoverboard; the second flame flickers.
 static void fire_trail_draw(void) {
-    unsigned char py = race_geeko_y() - race_geeko_lift();      // the trail follows the board
+    unsigned char py = race_geeko_y() - geeko_lift(&race_geeko, race_geeko.crouched);      // the trail follows the board
 
     ++fire_trail_frame;
     oam_meta_spr(GEEKO_X - FIRE_TRAIL_DX, py + FIRE_TRAIL_DY, SprFireTrail);

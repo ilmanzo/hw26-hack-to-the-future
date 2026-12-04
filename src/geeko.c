@@ -20,8 +20,8 @@ static unsigned char geeko_bob(unsigned char tick) {
     return tri_wave((unsigned char)(tick << GEEKO_BOB_PHASE_SHIFT), GEEKO_BOB_PX + 1);
 }
 
-unsigned char geeko_lift(const struct Geeko *g, unsigned char crouched, unsigned char tick) {
-    return g->grounded && !crouched ? geeko_bob(tick) : 0;
+unsigned char geeko_lift(const struct Geeko *g, unsigned char crouched) {
+    return g->grounded && !crouched ? geeko_bob(g->bob_timer) : 0;
 }
 
 unsigned char geeko_jump(struct Geeko *g, unsigned char pad_new) {

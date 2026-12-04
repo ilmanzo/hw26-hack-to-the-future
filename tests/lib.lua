@@ -87,7 +87,7 @@ local TAP_LONG_FRAMES = 3         -- a longer tap (Start, on the title and the m
 local ROOM_LOAD_FRAMES = 30       -- loading a room takes up to ~10 frames
 local BRIEF_WAIT_FRAMES = 120     -- a warp or a map timeout until a briefing
 -- The compiler may split a one-element-used array into name.0 (see T.geeko): accept both.
-local GEEKO_OFFSET = {[0] = 0, 2, 4, 6, 8, 9}     -- byte offsets in struct Geeko, for a build that keeps it whole (-Oz)
+local GEEKO_OFFSET = {[0] = 0, 2, 4, 6, 8, 9, 10, 11}     -- byte offsets in struct Geeko, for a build that keeps it whole (-Oz)
 local function field_addr(name)                        -- "race_geeko.1": the label, or the whole struct's label plus the offset
   local base, i = name:match("^(.-)%.(%d+)$")
   return sym[name] or (base and sym[base] and GEEKO_OFFSET[tonumber(i)] and sym[base] + GEEKO_OFFSET[tonumber(i)])
@@ -114,9 +114,8 @@ function T.tuning(name)
 end
 
 -- A struct Geeko (src/geeko.h) in RAM. The label file lists a struct field by field (name.0 = x,
--- .1 = y, .2 = vx, .3 = vy, .4 = grounded, .5 = facing_left) or, in a smaller build (-Oz), lists it whole;
--- the compiler may drop fields a level never uses (the race has no vx and no facing), so a missing
--- field reads as nil.
+-- .1 = y, .2 = vx, .3 = vy, .4 = grounded, .5 = facing_left, .6 = crouched, .7 = bob_timer) or, in a
+-- smaller build (-Oz), lists it whole; a missing field reads as nil.
 -- T.geeko("race_geeko") is the race, T.geeko("room_geeko") a room. x and y are 8.8 fixed point.
 function T.geeko(name)
   local function addr(i) return field_addr(name .. "." .. i) end

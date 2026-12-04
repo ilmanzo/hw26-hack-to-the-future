@@ -12,6 +12,8 @@ struct Geeko {
     int vx, vy;                 // 8.8 fixed point per frame
     unsigned char grounded;
     unsigned char facing_left;
+    unsigned char crouched;     // the race's duck: the hover bob is off (rooms pass the hack pose instead)
+    unsigned char bob_timer;    // frames: the hover bob's clock (last: the tests read the fields by index)
 };
 
 // 8.8 fixed point per frame
@@ -51,8 +53,10 @@ struct Geeko {
 // Standing still at pixel (x, y) (sprite top-left), facing right.
 void geeko_reset(struct Geeko *g, unsigned char x, unsigned char y);
 
-// How far the hoverboard floats above its place: the bob (tick = frames) while Geeko stands, none in the air or crouched.
-unsigned char geeko_lift(const struct Geeko *g, unsigned char crouched, unsigned char tick);
+// How far the hoverboard floats above its place: the bob (g->bob_timer frames) while Geeko stands,
+// none in the air or crouched. One copy for the four callers (race, room, fire trail, boss).
+__attribute__((noinline))
+unsigned char geeko_lift(const struct Geeko *g, unsigned char crouched);
 
 // Jump if standing and A or Up was pressed this frame (plays the jump sound). Returns 1 if it did.
 unsigned char geeko_jump(struct Geeko *g, unsigned char pad_new);

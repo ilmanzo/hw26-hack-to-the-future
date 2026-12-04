@@ -16,9 +16,8 @@
 #define H_HURT_FRAMES 10
 #define ROOM_GEEKO_X_MAX  (SCREEN_W - SPRITE_PX)   // the rightmost x: the sprite stays on the screen
 
-static struct Geeko room_geeko;
+struct Geeko room_geeko;
 static unsigned char hurt_timer;   // knocked back: D-pad ignored
-static unsigned char bob_timer;    // frames, for the hover bob
 static unsigned char coyote_timer;
 static unsigned char jump_buffer_timer;
 static unsigned char jumped;       // a jump started this frame (room_geeko_jumped)
@@ -93,7 +92,7 @@ void room_geeko_update(unsigned char pad, unsigned char pad_new, unsigned char h
     signed char dir = 0;
     unsigned char left, right;
 
-    ++bob_timer;
+    ++room_geeko.bob_timer;
     jumped = 0;
 
     if (hurt_timer) {
@@ -161,13 +160,9 @@ unsigned char room_geeko_still(void) { return room_geeko.vx == 0; }
 unsigned char room_geeko_facing_left(void) { return room_geeko.facing_left; }
 unsigned char room_geeko_jumped(void) { return jumped; }
 
-unsigned char room_geeko_lift(unsigned char hacking) {
-    return geeko_lift(&room_geeko, hacking, bob_timer);
-}
-
 void room_geeko_draw(unsigned char hacking) {
     if (geeko_hidden()) {
         return;     // blink while invulnerable
     }
-    geeko_draw(&room_geeko, hacking, room_geeko_lift(hacking));
+    geeko_draw(&room_geeko, hacking, geeko_lift(&room_geeko, hacking));
 }

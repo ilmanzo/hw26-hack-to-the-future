@@ -2,9 +2,12 @@
 #define ROOM_GEEKO_H
 
 #include "game.h"
+#include "geeko.h"
 
-// Geeko in a room: run with inertia, jump, collide with the room's solid tiles. State is private to
-// room_geeko.c. (race_geeko.c is Geeko in the race.)
+// Geeko in a room: run with inertia, jump, collide with the room's solid tiles. The body is room_geeko,
+// shared through geeko.h (the boss's tongue reads it for the hover bob). (race_geeko.c is Geeko in the race.)
+
+extern struct Geeko room_geeko;
 
 // Stand on the surface row (tile row) at tile column col, facing right.
 void room_geeko_reset(unsigned char row, unsigned char col);
@@ -23,9 +26,6 @@ unsigned char room_geeko_grounded(void);
 unsigned char room_geeko_still(void);    // horizontal speed is 0
 unsigned char room_geeko_facing_left(void);
 unsigned char room_geeko_jumped(void);   // 1 only on the frame a jump starts, else 0
-
-// How many px Geeko is drawn above where he stands now (the hover bob; 0 in the air or while hacking).
-unsigned char room_geeko_lift(unsigned char hacking);
 
 // hacking: draw the hack pose; blinks while invulnerable.
 void room_geeko_draw(unsigned char hacking);

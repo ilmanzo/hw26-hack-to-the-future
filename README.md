@@ -52,7 +52,7 @@ WIN card after the boss: clock left, finish bonus, score and rank.
 ### Known limits
 
 * **One hand playthrough so far:** the whole game (race, four rooms, boss) was finished by hand once, and the music and effects were heard in it; controls, physics and difficulty hold up, but balance rests on that one player.
-* **PRG nearly full:** about 1.7 KB free in the fixed PRG region.
+* **PRG nearly full:** about 1.6 KB free in the fixed PRG region.
 * **No real hardware test:** only Mesen2 was checked: no second emulator and no physical NES yet.
 
 Open work is listed in [`plan.md`](plan.md) section 0.
