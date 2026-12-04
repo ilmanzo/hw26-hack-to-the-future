@@ -84,6 +84,10 @@ local SPARKS_HIT_FRAMES = 25
 local SPARKS_SAFE_FRAMES = 125    -- a whole spark cycle (120 frames)
 local BOT_WATCH_FRAMES = 260
 local BOT_HIT_FRAMES = 200
+local ALARM_FRAMES = 60           -- a bot's walk is measured over this many frames
+local ALARM_TOL_PX = 5            -- what the alarm's doubled speed may be off by
+local MIMIC_MARGIN_FRAMES = 8     -- on top of DELAY + HOP_FRAMES, before the bot's hop must have shown
+local MIMIC_RISE_TOL_PX = 2       -- the hop's height, what the sprite may be off by
 local MAX_RUN_FRAMES = 12000
 
 -- Room n (0-based) from the generated header: terminals {row, col}, the gate, the start and the foes.
@@ -254,53 +258,258 @@ local foe_tests = {
   end,
   [3] = function(info)
     local bots, hooks = foes_of(info, "BOT"), foes_of(info, "HOOK")
+    local shelf_bot, floor_bot = bots[1], bots[2]        -- row-major: the shelf (row 20), then the floor (row 24)
+    local function foe_index(name, n)                    -- 0-based index of the n-th foe of that type
+      local k = 0
+      for i, f in ipairs(info.foes) do
+        if f.name == name then k = k + 1; if k == n then return i - 1 end end
+      end
+    end
+    local shelf_idx, floor_idx = foe_index("BOT", 1), foe_index("BOT", 2)
+    local hook_idx0, hook_idx1 = foe_index("HOOK", 1), foe_index("HOOK", 2)
+    local phase = (emu.read(sym.foe_cnt + hook_idx1, T.RAM) - emu.read(sym.foe_cnt + hook_idx0, T.RAM)) % tuning("ROOM_FOE_CYCLE")
+    check(phase == tuning("ROOM_FOE_CYCLE") // 2,
+          "the two hooks aim half a cycle apart (their phases differ by " .. phase .. ")")
+    local function place_foe(i, px)                      -- at px, walking right, no hop pending
+      local v = px * FP_ONE
+      poke(sym.foe_x + 2 * i, v % 256)
+      poke(sym.foe_x + 2 * i + 1, v // 256)
+      poke(sym.foe_dir + i, 1)
+      poke(sym.foe_hop + i, 0)
+    end
+    -- Hold the buttons controls(f) returns for n frames; return whether a hit lands (and Geeko's y then), and
+    -- the highest the bot was drawn (its y is the lowest when it hops).
+    local function scripted(n, controls)
+      local hit, hit_y, bot_top = false, nil, BYTE_MAX
+      for f = 1, n do
+        T.hold(controls(f))
+        wait(1)
+        for i = 0, OAM_SPRITES - 1 do
+          local y, t = sprite(i)
+          if y < OAM_Y_HIDDEN and t == TILE.BOT then bot_top = math.min(bot_top, y) end
+        end
+        if not hit and u8("invuln") > 0 then hit, hit_y = true, hy() end
+      end
+      T.hold({})
+      return hit, hit_y, bot_top
+    end
+
+    check(floor_bot.row * TILE_PX + SPRITE_PX == FLOOR_ROW * TILE_PX,
+          "the floor bot stands on the floor, not in it (sprite bottom " .. (floor_bot.row * TILE_PX + SPRITE_PX) ..
+          ", floor top " .. FLOOR_ROW * TILE_PX .. ")")
+
+    -- A bot patrols its path at its speed and hurts on contact.
+    poke(sym.invuln, 0)
+    poke(sym.foe_mask, 1 << shelf_idx)
+    place_foe(shelf_idx, shelf_bot.c0 * TILE_PX)
+    wait(2)
     local r = watch(TILE.BOT, BOT_WATCH_FRAMES)
-    check(near(r.xlo, bots[1].c0 * TILE_PX) and near(r.xhi, (bots[2].c1 + 1) * TILE_PX - SPRITE_PX), "the two bots patrol their paths (x " .. r.xlo .. ".." .. r.xhi .. ")")
+    check(near(r.xlo, shelf_bot.c0 * TILE_PX) and near(r.xhi, (shelf_bot.c1 + 1) * TILE_PX - SPRITE_PX),
+          "a bot patrols its path (x " .. r.xlo .. ".." .. r.xhi .. ")")
     check(near(r.path, BOT_WATCH_FRAMES * tuning("ROOM_BOT_SPEED") / FP_ONE, BOT_PATH_TOL_PX), "a bot walks " .. r.path .. " px in " .. BOT_WATCH_FRAMES .. " frames")
-    check(hit_within(bots[1].c0 * TILE_PX + BOT_HIT_DX, BOT_SHELF_Y, BOT_HIT_FRAMES), "a bot hurts Geeko")
-    local left, right = hooks[1].c0 < hooks[2].c0 and hooks[1] or hooks[2], hooks[1].c0 < hooks[2].c0 and hooks[2] or hooks[1]
-    local left_top_y = left.row * TILE_PX - tuning("ROOM_HOOK_PX")
-    local right_bottom_y = right.row * TILE_PX + tuning("ROOM_HOOK_PX")
-    local lr = {xlo = BYTE_MAX, xhi = 0, ylo = BYTE_MAX, yhi = 0}
-    local rr = {xlo = BYTE_MAX, xhi = 0, ylo = BYTE_MAX, yhi = 0}
-    local right_at_left_top
-    for _ = 1, HOOK_WATCH_FRAMES do
-      ghost()
-      local ly, lx, ry, rx
+    poke(sym.foe_mask, 1 << floor_idx)
+    check(hit_within(floor_bot.c0 * TILE_PX + BOT_HIT_DX, FLOOR_Y, BOT_HIT_FRAMES), "a bot hurts Geeko")
+
+    -- The alarm: while Geeko holds B in a terminal's zone, every bot walks at double its speed.
+    poke(sym.foe_mask, 1 << shelf_idx)
+    local term = info.terms[2]                           -- the terminal on the shelf at row 22, col 4
+    hero.teleport(3 * TILE_PX, FLOOR_Y)                  -- out of every zone: no alarm
+    wait(REACT_FRAMES)
+    place_foe(shelf_idx, shelf_bot.c0 * TILE_PX)
+    wait(2)
+    local quiet = watch(TILE.BOT, ALARM_FRAMES).path
+    hero.teleport(term[2] * TILE_PX, term[1] * TILE_PX - SPRITE_PX)
+    wait(REACT_FRAMES)
+    T.hold({b = true})
+    wait(1)
+    place_foe(shelf_idx, shelf_bot.c0 * TILE_PX)
+    wait(2)
+    local alarm = watch(TILE.BOT, ALARM_FRAMES).path
+    check(u8("hacking") == 1, "holding B in a terminal's zone is the alarm")
+    T.hold({})
+    wait(1)
+    check(near(alarm, quiet * (1 << tuning("ROOM_ALARM_SHIFT")), ALARM_TOL_PX),
+          "the alarm doubles the bots' speed (" .. quiet .. " px normally, " .. alarm .. " px while hacking)")
+
+    -- The mimic: a bot hops at a jump beside it, but not at one out of range.
+    local hop_frames = tuning("BUG_CYCLE_FRAMES") // 2       -- the bug's half cycle: the mimic's hop
+    poke(sym.foe_mask, 1 << floor_idx)
+    poke(sym.invuln, 0)
+    place_foe(floor_idx, 8 * TILE_PX)                    -- out from under the shelf: a full hop
+    hero.teleport(8 * TILE_PX - 32, FLOOR_Y)             -- centres 32 px apart: in range, out of reach
+    wait(REACT_FRAMES)
+    T.press({a = true}, TAP_FRAMES)
+    r = watch(TILE.BOT, tuning("ROOM_MIMIC_DELAY_FRAMES") + hop_frames + MIMIC_MARGIN_FRAMES)
+    local rise = floor_bot.row * TILE_PX - r.ylo
+    check(rise >= tuning("BUG_HOP_PX") - MIMIC_RISE_TOL_PX, "a bot hops at a jump beside it (" .. rise .. " px)")
+    place_foe(floor_idx, floor_bot.c0 * TILE_PX)
+    hero.teleport(200, FLOOR_Y)                          -- 160 px away: out of range
+    wait(REACT_FRAMES)
+    poke(sym.invuln, 0)
+    T.press({a = true}, TAP_FRAMES)
+    r = watch(TILE.BOT, tuning("ROOM_MIMIC_DELAY_FRAMES") + hop_frames + MIMIC_MARGIN_FRAMES)
+    local far_rise = floor_bot.row * TILE_PX - r.ylo
+    check(r.seen > 0 and far_rise < MIMIC_RISE_TOL_PX,
+          "a bot ignores a jump out of range (seen " .. r.seen .. " times, rose " .. far_rise .. " px)")
+
+    -- The hop stops under a platform: on the row-22 shelf above the floor bot's path Geeko is safe.
+    poke(sym.foe_mask, 1 << floor_idx)
+    poke(sym.invuln, 0)
+    place_foe(floor_idx, floor_bot.c0 * TILE_PX)
+    hero.teleport(6 * TILE_PX, 22 * TILE_PX - SPRITE_PX)
+    wait(REACT_FRAMES)
+    poke(sym.foe_hop + floor_idx, 1)                     -- hop now, under the platform
+    local hit_under, top_min = false, BYTE_MAX
+    for _ = 1, tuning("ROOM_MIMIC_DELAY_FRAMES") + hop_frames + MIMIC_MARGIN_FRAMES do
+      if u8("invuln") > 0 then hit_under = true end
+      for i = 0, OAM_SPRITES - 1 do
+        local y, t = sprite(i)
+        if y < OAM_Y_HIDDEN and t == TILE.BOT then top_min = math.min(top_min, y) end
+      end
+      wait(1)
+    end
+    check(not hit_under and top_min >= 23 * TILE_PX,
+          "a hop under the row-22 platform stops below it (bot top " .. top_min .. ", platform bottom " .. 23 * TILE_PX .. ")")
+
+    -- The mimic punishes: a reflex jump over the bot lands on it; baiting its hop first lets Geeko cross.
+    poke(sym.invuln, 0)
+    place_foe(floor_idx, 8 * TILE_PX)                    -- out from under the platform: a full hop
+    hero.teleport(8 * TILE_PX + 28, FLOOR_Y)
+    wait(REACT_FRAMES)
+    local hit, hit_y = scripted(60, function(f) return f <= 42 and {a = true} or {} end)
+    local air_hit_y = FLOOR_Y - tuning("BUG_HOP_PX") * 2 // 3   -- a standing bot cannot reach Geeko this high
+    check(hit and hit_y <= air_hit_y,
+          "a reflex jump over the bot lands on it (hit at y " .. tostring(hit_y) .. ", the bot's hop reaches)")
+    poke(sym.invuln, 0)
+    place_foe(floor_idx, (floor_bot.c1 + 1) * TILE_PX - SPRITE_PX)   -- at the right end of its path, turning back
+    hero.teleport((floor_bot.c1 + 1) * TILE_PX, FLOOR_Y)            -- 16 px to its right: in range, out of reach
+    wait(REACT_FRAMES)
+    local bait, _, bait_top = scripted(120, function(f)
+      if f <= 42 then return {a = true} end                          -- jump in place: the bot hops
+      if f <= 45 then return {} end
+      if f <= 62 then return {left = true} end                       -- run at it while it rests
+      if f <= 104 then return {a = true, left = true} end            -- jump over it
+      if f <= 118 then return {left = true} end
+      return {}
+    end)
+    local hop_top = floor_bot.row * TILE_PX - tuning("BUG_HOP_PX") + MIMIC_RISE_TOL_PX
+    check(not bait and bait_top <= hop_top,
+          "baiting the hop first lets Geeko cross while the bot rests (the bot hopped to y " .. bait_top .. ")")
+
+    -- The hook: it aims at Geeko's column as its cycle restarts, warns with a shadow, drops, hurts and reels
+    -- back up; hacking calls it off.
+    local hook = hooks[1]
+    local hook_idx = foe_index("HOOK", 1)
+    local hook_y = hook.row * TILE_PX
+    poke(sym.foe_mask, 1 << hook_idx)
+    poke(sym.invuln, 0)
+    T.hold({})
+    hero.teleport(160, FLOOR_Y)
+    wait(REACT_FRAMES)
+    poke(sym.foe_cnt + hook_idx, tuning("ROOM_FOE_CYCLE") - 1)     -- its cycle restarts next frame
+    wait(2)
+    local want_x = math.floor(hx() / TILE_PX) * TILE_PX
+    local at_x, at_y, shadow = nil, nil, false
+    for i = 0, OAM_SPRITES - 1 do
+      local y, t, x = sprite(i)
+      if y < OAM_Y_HIDDEN then
+        if t == TILE.HOOK then at_x, at_y = x, y end
+        if t == TILE.SHADOW and x == want_x then shadow = true end
+      end
+    end
+    check(at_x and near(at_x, want_x, 8) and near(at_y, hook_y),
+          "the hook aims at Geeko's column and waits at its rest row (x " .. tostring(at_x) .. ", y " .. tostring(at_y) .. ")")
+    check(shadow, "the hook shows its shadow at its landing spot")
+    check(wait_until(function()
       for i = 0, OAM_SPRITES - 1 do
         local y, t, x = sprite(i)
-        if y < OAM_Y_HIDDEN and t == TILE.HOOK then
-          if x == left.c0 * TILE_PX then ly, lx = y, x end
-          if x == right.c0 * TILE_PX then ry, rx = y, x end
-        end
+        if t == TILE.HOOK and y < OAM_Y_HIDDEN and x == want_x and y > hook_y + 8 then return true end
       end
-      if ly and lx then
-        lr.xlo, lr.xhi = math.min(lr.xlo, lx), math.max(lr.xhi, lx)
-        lr.ylo, lr.yhi = math.min(lr.ylo, ly), math.max(lr.yhi, ly)
-        if ly == left_top_y and ry then right_at_left_top = ry end
-      end
-      if ry and rx then
-        rr.xlo, rr.xhi = math.min(rr.xlo, rx), math.max(rr.xhi, rx)
-        rr.ylo, rr.yhi = math.min(rr.ylo, ry), math.max(rr.yhi, ry)
-      end
+    end, CEILING_FALL_FRAMES), "the hook falls at the aimed column (x " .. want_x .. ")")
+    check(hit_within(160, FLOOR_Y, HOOK_HIT_FRAMES), "the falling hook hurts Geeko under it")
+    -- The reel back up: a whole cycle, frame by frame, so a hidden gap cannot count as a rise. Geeko moves
+    -- off the hook's column first: no hit, and no screen shake to shift the sprites.
+    poke(sym.foe_hop + hook_idx, 0)
+    poke(sym.foe_cnt + hook_idx, tuning("ROOM_FOE_CYCLE") - 1)
+    wait(2)                                              -- aim at x 160 (where Geeko was)
+    hero.teleport(240, FLOOR_Y)
+    poke(sym.invuln, 0)
+    local prev_seen, prev_y, saw_down, saw_up, saw_rest = false, nil, false, false, false
+    for _ = 1, tuning("ROOM_FOE_CYCLE") + 4 do
       wait(1)
+      local y = nil
+      for i = 0, OAM_SPRITES - 1 do
+        local sy, st = sprite(i)
+        if st == TILE.HOOK and sy < OAM_Y_HIDDEN then y = sy end
+      end
+      if y then
+        if prev_seen then
+          if y > prev_y then saw_down = true end
+          if saw_down and y < prev_y then saw_up = true end
+          if saw_down and saw_up and y == hook_y then saw_rest = true end
+        end
+        prev_y = y
+      end
+      prev_seen = y ~= nil
     end
-    check(near(lr.ylo, left.row * TILE_PX - tuning("ROOM_HOOK_PX")) and near(lr.yhi, left.row * TILE_PX + tuning("ROOM_HOOK_PX")) and lr.xlo == lr.xhi,
-          "the left hook bobs up and down on its column (y " .. lr.ylo .. ".." .. lr.yhi .. ")")
-    check(near(rr.ylo, right.row * TILE_PX - tuning("ROOM_HOOK_PX")) and near(rr.yhi, right.row * TILE_PX + tuning("ROOM_HOOK_PX")) and rr.xlo == rr.xhi,
-          "the right hook bobs up and down on its column (y " .. rr.ylo .. ".." .. rr.yhi .. ")")
-    check(right_at_left_top and near(right_at_left_top, right_bottom_y, 4),
-          "the hooks move in opposite phase (right hook at y " .. tostring(right_at_left_top) .. " when left at top)")
-    check(hit_within(right.c0 * TILE_PX, FLOOR_Y, HOOK_HIT_FRAMES), "the right hook hurts Geeko on the floor under it")
-    hero.teleport(32, 160)
+    check(saw_down and saw_up and saw_rest,
+          "the hook falls, reels back up and reaches its rest row (y " .. hook_y .. ")")
+
+    -- Hacking: the hook skips that drop (hidden, no shadow) but its cycle keeps counting.
+    local ground = info.terms[4]                         -- the floor terminal (row 26, col 14)
+    hero.teleport(ground[2] * TILE_PX, ground[1] * TILE_PX - SPRITE_PX)
     wait(REACT_FRAMES)
-    local shelf_worst = 0
-    for _ = 1, 256 do
+    poke(sym.invuln, 0)
+    poke(sym.foe_hop + hook_idx, 1)                      -- not aimed yet ...
+    poke(sym.foe_cnt + hook_idx, tuning("ROOM_FOE_CYCLE") - 1)   -- ... and it restarts while he hacks
+    T.hold({b = true})
+    check(wait_until(function() return u8("hacking") == 1 end, REACT_FRAMES * 2), "Geeko hacks the floor terminal")
+    local dropped = false
+    for _ = 1, CEILING_HANG_FRAMES do
+      wait(1)
+      for i = 0, OAM_SPRITES - 1 do
+        local y, t = sprite(i)
+        if y < OAM_Y_HIDDEN and (t == TILE.HOOK or t == TILE.SHADOW) then dropped = true end
+      end
+    end
+    local counted = emu.read(sym.foe_cnt + hook_idx, T.RAM)
+    check(not dropped and counted > 0 and counted < tuning("CEILING_SHADOW_FRAMES"),
+          "the hook skips a drop while Geeko hacks and keeps counting (cnt " .. counted .. ")")
+    T.hold({})
+    wait(2)
+    poke(sym.foe_hop + hook_idx, 0)
+    poke(sym.foe_cnt + hook_idx, tuning("ROOM_FOE_CYCLE") - 1)
+    wait(2)
+    local aimed = false
+    for i = 0, OAM_SPRITES - 1 do
+      local y, t = sprite(i)
+      if t == TILE.HOOK and y < OAM_Y_HIDDEN then aimed = true end
+    end
+    check(aimed, "it aims again once he lets go")
+
+    -- Sprites: the worst overlap, both bots hopping and both hooks dropping at one column together.
+    poke(sym.foe_mask, 0xff)
+    poke(sym.invuln, GHOST_FRAMES)
+    hero.teleport(160, FLOOR_Y)
+    wait(REACT_FRAMES)
+    local hooks_aim = {hook_idx0, hook_idx1}
+    for _, hi in ipairs(hooks_aim) do
+      poke(sym.foe_hop + hi, 1)
+      poke(sym.foe_cnt + hi, tuning("ROOM_FOE_CYCLE") - 1)
+    end
+    wait(1)                                              -- both aim at Geeko's column now
+    local drop_at = tuning("CEILING_SHADOW_FRAMES") + 20
+    for _, hi in ipairs(hooks_aim) do poke(sym.foe_cnt + hi, drop_at) end
+    poke(sym.foe_hop + shelf_idx, 1)                     -- both bots hop ...
+    poke(sym.foe_hop + floor_idx, 1)
+    local worst = 0
+    for _ = 1, 40 do                                      -- ... while both hooks are in the air
       ghost()
       wait(1)
-      shelf_worst = math.max(shelf_worst, T.max_sprites_per_scanline())
+      worst = math.max(worst, T.max_sprites_per_scanline())
     end
-    check(shelf_worst <= MAX_SPRITES_PER_LINE, "at most 8 sprites on a scanline while standing on the shelf (" .. shelf_worst .. ")")
+    check(worst <= MAX_SPRITES_PER_LINE,
+          "at most 8 sprites on a scanline with both bots and both hooks in the air (" .. worst .. ")")
   end,
 }
 

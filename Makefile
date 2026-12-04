@@ -72,7 +72,7 @@ web: $(TARGET)
 	$(PYTHON) -m http.server 8000
 
 # Needs a built ROM (make, or make podman). Exit code 0 = all passed.
-TESTS = tests/smoke.lua tests/frametime.lua tests/room.lua tests/pause.lua tests/rooms.lua tests/map.lua tests/sprites.lua tests/cheats.lua tests/music.lua tests/boss.lua tests/eggs.lua
+TESTS = tests/smoke.lua tests/frametime.lua tests/room.lua tests/pause.lua tests/rooms.lua tests/map.lua tests/sprites.lua tests/cameras.lua tests/cheats.lua tests/music.lua tests/boss.lua tests/eggs.lua
 
 test:
 	@test -f $(TARGET) || { echo "build $(TARGET) first"; exit 1; }

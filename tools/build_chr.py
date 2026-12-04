@@ -323,6 +323,27 @@ def make_spr_table():
     put_sprite(tiles, 0x0A, cell(DUCK_ALT, 1, 0))    # ducking, eye shut: 0x0A (top) and 0x0B (bottom)
     put_sprite(tiles, 0x0B, cell(DUCK_ALT, 1, 1))
 
+    # --- CEILING CAMERA (16x8 = 2 tiles: 0x0C..0x0E, sprite palette 1: black, cyan, white) ---
+    # Hangs at the top of every room (assets/rooms.txt 'v', drawn by src/room.c draw_cams()): decoration, no hitbox.
+    # A bracket, a white body, a cyan lens at the left and a recording light at the right end. 0x0C is the left tile;
+    # the right one comes lit (0x0E) and unlit (0x0D), the two differ only in the 2x2 light, which blinks.
+    def camera(led):
+        return [
+            "......1111......",
+            ".......11.......",
+            " " + "1" * 14 + " ",
+            " 1" + "3" + "2222" + "333333" + "11" + " ",
+            " 13" + "2112" + "333333" + ("22" if led else "11") + " ",
+            " 13" + "2112" + "333333" + ("22" if led else "11") + " ",
+            " 1" + "3" + "2222" + "333333" + "11" + " ",
+            ".." + "1" * 12 + "..",
+        ]
+    cam_off, cam_on = camera(False), camera(True)
+    assert len(cam_off) == 8 and all(len(r) == 16 for r in cam_off)
+    put_sprite(tiles, 0x0C, [r[:8] for r in cam_off])
+    put_sprite(tiles, 0x0D, [r[8:] for r in cam_off])
+    put_sprite(tiles, 0x0E, [r[8:] for r in cam_on])
+
     # --- OBSTACLE 1: BUG / GLITCH (16x16 = 4 tiles: 0x10..0x13, sprite palette 2: 1 dark brown, 2 yellow, 3 white) ---
     # Top Left
     place(tiles, 0x10, encode_tile([

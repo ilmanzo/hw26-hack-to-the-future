@@ -21,6 +21,7 @@ static unsigned char hurt_timer;   // knocked back: D-pad ignored
 static unsigned char bob_timer;    // frames, for the hover bob
 static unsigned char coyote_timer;
 static unsigned char jump_buffer_timer;
+static unsigned char jumped;       // a jump started this frame (room_geeko_jumped)
 
 static unsigned char solid_column(unsigned char px, unsigned char top, unsigned char bottom) {
     unsigned char ty;
@@ -39,6 +40,7 @@ void room_geeko_reset(unsigned char row, unsigned char col) {
     hurt_timer = 0;
     coyote_timer = 0;
     jump_buffer_timer = 0;
+    jumped = 0;
 }
 
 static void move_x(void) {
@@ -92,6 +94,7 @@ void room_geeko_update(unsigned char pad, unsigned char pad_new, unsigned char h
     unsigned char left, right;
 
     ++bob_timer;
+    jumped = 0;
 
     if (hurt_timer) {
         --hurt_timer;
@@ -110,6 +113,7 @@ void room_geeko_update(unsigned char pad, unsigned char pad_new, unsigned char h
             jump_pad |= PAD_A;
         }
         if (geeko_jump(&room_geeko, jump_pad)) {
+            jumped = 1;
             coyote_timer = 0;
             jump_buffer_timer = 0;
         } else {
@@ -155,6 +159,7 @@ unsigned char room_geeko_y(void) { return room_geeko.y >> 8; }
 unsigned char room_geeko_grounded(void) { return room_geeko.grounded; }
 unsigned char room_geeko_still(void) { return room_geeko.vx == 0; }
 unsigned char room_geeko_facing_left(void) { return room_geeko.facing_left; }
+unsigned char room_geeko_jumped(void) { return jumped; }
 
 unsigned char room_geeko_lift(unsigned char hacking) {
     return geeko_lift(&room_geeko, hacking, bob_timer);

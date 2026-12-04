@@ -22,6 +22,7 @@ RUN_PX = 2          # px/frame a jump across a gap is sized for: GEEKO_RUN_MAX i
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _geeko_h = open(os.path.join(ROOT, "src", "geeko.h")).read()
+_tuning_h = open(os.path.join(ROOT, "src", "tuning.h")).read()
 
 
 def _const(pattern, name):
@@ -31,8 +32,20 @@ def _const(pattern, name):
     return int(m.group(1), 0)
 
 
+def _tuning(name):
+    m = re.search(r"#define\s+" + name + r"\s+(\d+)", _tuning_h)
+    if not m:
+        sys.exit(f"check_rooms.py: cannot find {name} in src/tuning.h (renamed? update the pattern)")
+    return int(m.group(1))
+
+
 GRAVITY = _const(r"#define\s+GEEKO_GRAVITY\s+(0x[0-9a-fA-F]+|\d+)", "GEEKO_GRAVITY")
 IMPULSE = _const(r"#define\s+GEEKO_JUMP\s+(0x[0-9a-fA-F]+|\d+)", "GEEKO_JUMP")
+
+# The hook's cycle in src/tuning.h: its shadow, its fall speed and the frames before it aims again.
+CEILING_SHADOW_FRAMES = _tuning("CEILING_SHADOW_FRAMES")
+CEILING_FALL_PX = _tuning("CEILING_FALL_PX")
+ROOM_FOE_CYCLE = _tuning("ROOM_FOE_CYCLE")
 
 
 def frames_to_land(rise_px):
@@ -62,8 +75,9 @@ def max_gap(rise):
 
 
 class Room:
-    def __init__(self, name, rects, terminals, gate, start, foes=()):
+    def __init__(self, name, rects, terminals, gate, start, foes=(), cams=()):
         self.name, self.terminals, self.gate, self.start, self.foes = name, terminals, gate, start, foes
+        self.cams = list(cams)                   # (row, left column) pairs: decoration, no reach test
         self.rects_list = list(rects)
         self.solid = [[False] * W for _ in range(H)]
         for r0, r1, c0, c1 in rects:
@@ -125,6 +139,32 @@ class Room:
         return {i: {j for j, b in enumerate(runs) if j != i and self.link(a, b) is None}
                 for i, a in enumerate(runs)}
 
+    def land_row(self, c, r):
+        """First solid row at or below r under the two tile columns c, c+1 (the tile a falling foe needs)."""
+        while r < H:
+            if self.solid[r][c] or (c + 1 < W and self.solid[r][c + 1]):
+                return r
+            r += 1
+        return H
+
+    def hook_problems(self):
+        """A hook must be back at its rest row before its cycle restarts: the shadow, the fall and the same-speed
+        reel back up, for every tile column it can aim at (0..W-2, see ceiling_aim in src/room.c)."""
+        bad = []
+        for foe in self.foes:
+            if foe[0] != "h":
+                continue
+            row = foe[1]
+            worst = 0
+            for c in range(W - 1):
+                drop = max(0, self.land_row(c, row + 2) * 8 - 16 - row * 8)
+                frames = (drop + CEILING_FALL_PX - 1) // CEILING_FALL_PX
+                worst = max(worst, CEILING_SHADOW_FRAMES + 2 * frames)
+            if worst > ROOM_FOE_CYCLE:
+                bad.append(f"the hook at row {row} col {foe[2]} needs {worst} frames to show its shadow, drop and reel "
+                           f"back up, more than the {ROOM_FOE_CYCLE} of a cycle (src/tuning.h)")
+        return bad
+
     def problems(self):
         """What Geeko cannot reach from his start: every platform out of the jump's range, with the
         reason (the dimension that falls short, measured from the nearest platform he can reach)."""
@@ -160,6 +200,7 @@ class Room:
             on = [name for name, tr, tc in things if run_of(tr, tc) == i]
             bad.append(f"platform at row {r}, columns {c0}-{c1}" + (f" ({', '.join(on)})" if on else "") +
                        f" is out of reach, from the platform at row {pr}, columns {p0}-{p1}: {why}")
+        bad += self.hook_problems()
         return bad
 
     def ascii(self):
@@ -175,6 +216,8 @@ class Room:
                     g[r - dr][c + dc] = "G"
         r, c = self.start
         g[r - 1][c] = "S"
+        for r, c in self.cams:
+            g[r][c] = g[r][c + 1] = "v"
         for foe in self.foes:                    # (letter, row, col) or, patrolling, (letter, row, col, last col)
             g[foe[1]][foe[2]] = foe[0]
             if len(foe) == 4:
@@ -193,6 +236,8 @@ FL = (FLOOR, 29, 0, 31)
 
 FOE_LETTERS = "dbpclskho"     # drone, bug, popup, ceiling-tile spawner, laser, sparking machine, padlock, hook, bot
 RANGED = "dbkol"              # these walk (or, the laser, span) between two letters: d-------d; the others are one letter
+CAMERA = "v"                  # a decorative ceiling camera, two tiles wide (src/room.c)
+HUD_ROWS = 3                  # rows 0-2 are the HUD: the playfield starts below them
 ROOMS_FILE = os.path.join(ROOT, "assets", "rooms.txt")
 ROW_LINE = re.compile(r"^\s*(\d+)\s+(\S{%d})\s*$" % W)
 
@@ -236,8 +281,10 @@ def room_from_grid(name, grid, err):
         c = 0
         while c < W:
             ch = grid[r][c]
-            if ch not in ".#TGS-" + FOE_LETTERS:
+            if ch not in ".#TGS-" + FOE_LETTERS + CAMERA:
                 bad(f"row {r} col {c}: '{ch}' is not a room character")
+            elif ch == CAMERA:
+                pass                             # decoration: checked below
             elif ch == "-":
                 bad(f"row {r} col {c}: a '-' belongs between two equal foe letters")
             elif ch in FOE_LETTERS:
@@ -308,8 +355,20 @@ def room_from_grid(name, grid, err):
     elif not ground(starts[0][0] + 1, starts[0][1], starts[0][1]):
         bad(f"S at row {starts[0][0]} col {starts[0][1]} does not stand on solid ground")
 
+    cams, second = [], set()                     # a camera is two tiles wide: 'vv' is one camera, 'v.' too
+    for r, c in sorted((r, c) for r in grid for c in range(W) if cell(r, c) == CAMERA):
+        if (r, c) in second:
+            continue
+        cams.append((r, c))
+        second.add((r, c + 1))
+    for r, c in cams:
+        if r < HUD_ROWS:
+            bad(f"camera at row {r} col {c} is in the HUD: it hangs from the playfield, row {HUD_ROWS} or lower")
+        elif c > W - 2:
+            bad(f"camera at row {r} col {c} runs off the screen: it is two tiles wide")
+
     return Room(name, rects_of(solid), terminals, gates[0] if gates else None,
-                (starts[0][0] + 1, starts[0][1]), foes)
+                (starts[0][0] + 1, starts[0][1]), foes, cams)
 
 
 def parse_text(text, where):
@@ -359,14 +418,20 @@ def selftest():
     drop = Room("t", [(26, 29, 0, 6), (27, 29, 15, 20)], terminals=[(27, 16)], gate=None, start=(26, 2)).problems()
     assert not drop, f"a drop of 1 row covers a level jump's gap of 8: {drop}"
 
+    # the hook's cycle: a short drop fits before it aims again, a long one does not
+    def hook_problems(row):
+        return Room("t", [FL], terminals=[(26, 2)], gate=None, start=(26, 2), foes=[("h", row, 10)]).problems()
+    assert not hook_problems(20), hook_problems(20)
+    assert any("hook at row 3" in p for p in hook_problems(3)), hook_problems(3)
+
     # the file format: every room reads back as it prints, and the mistakes are named
     for room in ROOMS:
         again = parse_text("room x\n" + room.ascii(), "ascii")[0]
-        assert (again.solid, again.terminals, again.gate, again.start, again.foes) == \
-               (room.solid, room.terminals, room.gate, room.start, room.foes), room.name
+        assert (again.solid, again.terminals, again.gate, again.start, again.foes, again.cams) == \
+               (room.solid, room.terminals, room.gate, room.start, room.foes, room.cams), room.name
 
     def room_text(*edits):                       # a floor on rows 26-27, plus (row, col, text) edits
-        rows = {r: ["."] * W for r in range(24, 28)}
+        rows = {r: ["."] * W for r in range(2, 28)}
         rows[26] = rows[27] = ["#"] * W
         for r, c, text in edits:
             rows[r][c:c + len(text)] = text
@@ -390,6 +455,9 @@ def selftest():
     assert "even column" in mistake(*good, (24, 21, "s"))
     assert "column 0" in mistake(*good, (24, 0, "d--d"))
     assert mistake(*good, (24, 0, "l--l")) is None, "a laser stays put, so column 0 is fine for it"
+    assert mistake(*good, (24, 20, "v")) is None, "a camera is decoration, so no reach test"
+    assert "HUD" in mistake(*good, (2, 20, "v")), "a camera hangs from the playfield, not from the HUD"
+    assert "two tiles wide" in mistake(*good, (24, 31, "v"))
 
 
 if __name__ == "__main__":

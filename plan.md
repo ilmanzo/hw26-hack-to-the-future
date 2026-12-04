@@ -12,7 +12,7 @@ Numbers marked *proposed* are starting values to tune, not decisions. Balance nu
 
 ---
 
-## 0. Status (2026-12-03)
+## 0. Status (2026-12-04)
 
 Everything not named here is built and checked by `make test`.
 
@@ -30,14 +30,14 @@ Everything not named here is built and checked by `make test`.
 Limits, so nobody is surprised:
 * The flow is hard-coded in the state functions of `main.c`. After the 2020 room the map shows the boss (no race), then its room, then TO BE CONTINUED.
 * Foes: at most 4 per room (`MAX_FOES`), no random numbers, the laser and the sparks are background tiles (too many sprites otherwise).
-* **Fixed PRG has about 2.6 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 5.9, screens + rooms 1.2; the image is 64 KB, the UNROM 512 takes up to 512 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
+* **Fixed PRG has about 2.2 KB free** (16 KB at $C000). More content goes in a bank (`src/banks.h`: audio 4.1 KB free, CHR 5.9, screens + rooms 72 B; the image is 64 KB, the UNROM 512 takes up to 512 KB), or tracks without DPCM (two tracks' samples take 2 KB of the fixed region).
 * Not tried: real hardware (UNROM 512 board wired for vertical mirroring; the sprite 0 split is timed in Mesen only), a second emulator, the browser build with its FCEUmm core.
 
 **Next (open):**
 * Tune from more playthroughs by hand (the map: LEFT/RIGHT pick the era, SELECT starts its room). The 30 s race and the 8-minute clock passed the first hand run; other race ideas if 30 s still drags: the warp at a lower speed, a quicker climb.
 * **Difficulty should rise with the eras** (8a.4b). The races already do (1990 no drones and longer gaps, 2000 as before, 2010 / 2020 shorter gaps: `OBS_GAP_EASY_FRAMES`, `OBS_GAP_HARD_STEP_FRAMES`); the rooms do not yet: the charger is the next hazard (cheapest in code and PRG); then the turret, the slow homer and the decoy terminal.
 * **Music:** the picks `intruder_alert`, `lone_fighter`, `encounter` and `you_cant_stop_the_disco` are FamiTracker 0.3.0 modules, which FamiStudio cannot read: the user re-saves them in FamiTracker 0.4.6 (then add them to `TRACKS` in `tools/export_audio.sh` and a bank in `assets/audio.s`), or an NSF import (loses the volume of every note). The street music does not alternate yet.
-* **Boss:** the security cameras to hack (the user's idea, they would replace the terminals or be foes), the overload shake and WIN screen, the agents of 8b, sounds of its own (the lash reuses the duck chirp, a hit the crash noise), art beyond a grey head and a red eye. Other hazard ideas: 8a.4a.
+* **Boss:** the security cameras to hack (built 2026-12-04: two blinking decor sprites in every room, `tests/cameras.lua`; hacking them or making them foes is still open), the overload shake and WIN screen, the agents of 8b, sounds of its own (the lash reuses the duck chirp, a hit the crash noise), art beyond a grey head and a red eye. Other hazard ideas: 8a.4a.
 * The moving platform of 2020 (carry Geeko, step 5.4): the file draws its whole travel as a fixed platform.
 * Score: the finish bonus (needs WIN), a par-time bonus, hidden pickups.
 * **Audit of 2026-11-03, still open:**
@@ -203,7 +203,7 @@ The rooms that exist are drawn in `assets/rooms.txt` (format at the top of that 
 
 ### 8a.4a Hazard catalogue
 
-Built: the hopping bug and the aimed ceiling tile (step 5.6, `tests/rooms.lua`). Letters are those of `assets/rooms.txt`. Costs are my **estimates** (nothing measured): each behaviour is about 150-400 bytes of PRG, and about 2.6 KB are free (section 0), so a few more fit before bank switching.
+Built: the hopping bug and the aimed ceiling tile (step 5.6, `tests/rooms.lua`). Letters are those of `assets/rooms.txt`. Costs are my **estimates** (nothing measured): each behaviour is about 150-400 bytes of PRG, and about 2.2 KB are free (section 0), so a few more fit before bank switching.
 
 | Hazard | Letter | Behaviour | Why it is hard / how to beat it | Cost |
 |---|---|---|---|---|

@@ -53,6 +53,7 @@ def main():
              "    unsigned char gate_row, gate_col, gate_w;             // gate stands on gate_row, 3 tiles tall",
              "    unsigned char start_row, start_col;                   // Geeko stands on start_row",
              "    const struct Foe *foes; unsigned char n_foes;",
+             "    const unsigned char *cams; unsigned char n_cams;      // (row, left column) pairs: ceiling cameras",
              "};", ""]
     lines += [f"#define {name} {i}" for i, name in enumerate(FOE_TYPES.values(), 1)] + [""]
     for i, r in enumerate(rooms):
@@ -63,12 +64,14 @@ def main():
             f"{row}, {col}" for row, col in r.terminals) + " };")
         lines.append(f"static const struct Foe room{i}_foes[] = {{ " + ", ".join(
             "{%s, %d, %d, %d}" % (FOE_TYPES[f[0]], f[1], f[2], f[-1]) for f in r.foes) + " };")
+        lines.append(f"static const unsigned char room{i}_cams[] = {{ " + (", ".join(
+            f"{row}, {col}" for row, col in r.cams) or "0") + " };")
     lines.append("")
     lines.append("static const struct RoomDef room_defs[] = {")
     for i, r in enumerate(rooms):
         lines.append(f"    {{ room{i}_rects, {len(r.rects_list)}, room{i}_terms, {len(r.terminals)}, "
                      f"{r.gate[0]}, {r.gate[1]}, {r.gate[2]}, {r.start[0]}, {r.start[1]}, "
-                     f"room{i}_foes, {len(r.foes)} }},")
+                     f"room{i}_foes, {len(r.foes)}, room{i}_cams, {len(r.cams)} }},")
     lines += ["};", f"#define N_ROOMS {len(rooms)}", "", "#endif // ROOMS_H", ""]
     with open(out, "w") as f:
         f.write("\n".join(lines))

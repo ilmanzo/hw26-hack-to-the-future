@@ -66,12 +66,17 @@
 #define GEEKO_BOB_PX         3
 
 // Foes in the rooms. Speeds are 8.8 fixed point px per frame (128 = half a pixel). The laser, the
-// sparks and the falling ceiling tiles run a cycle of ROOM_FOE_CYCLE frames and start staggered.
+// sparks, the falling ceiling tiles and the hooks run a cycle of ROOM_FOE_CYCLE frames and start staggered.
 #define ROOM_SLOW_SPEED      128    // drone, padlock
 #define ROOM_FAST_SPEED      192    // Y2K bug
 #define ROOM_BOT_SPEED       160    // bots
 #define ROOM_POPUP_PX        16     // popup window: bobs this far up and down (a 128-frame cycle)
-#define ROOM_HOOK_PX         40     // phishing hook
+#define ROOM_MIMIC_RANGE_PX  40     // a bot answers a jump this close to it (centre to centre) ...
+#define ROOM_MIMIC_DELAY_FRAMES 6   // ... after this many frames, with the race bug's hop curve ...
+#define ROOM_MIMIC_REST_FRAMES 48   // ... then it rests this long and ignores jumps
+#define ROOM_ALARM_SHIFT     1      // bots move at their speed times 2^this while Geeko hacks
+// The ceiling cameras of every room (decoration, src/room.c): the recording light is this many frames on, then off.
+#define CAM_BLINK_FRAMES     32
 #define ROOM_FOE_CYCLE       120
 #define LASER_ON_FRAMES      60     // the beam is on this long, off for the rest of the cycle
 #define SPARK_ON_FRAMES      40

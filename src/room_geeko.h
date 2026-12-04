@@ -22,6 +22,7 @@ unsigned char room_geeko_y(void);        // sprite top edge, pixels
 unsigned char room_geeko_grounded(void);
 unsigned char room_geeko_still(void);    // horizontal speed is 0
 unsigned char room_geeko_facing_left(void);
+unsigned char room_geeko_jumped(void);   // 1 only on the frame a jump starts, else 0
 
 // How many px Geeko is drawn above where he stands now (the hover bob; 0 in the air or while hacking).
 unsigned char room_geeko_lift(unsigned char hacking);

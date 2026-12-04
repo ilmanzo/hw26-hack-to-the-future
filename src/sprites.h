@@ -64,6 +64,19 @@ static const unsigned char SprBot[] = {
     128
 };
 
+// Ceiling camera (16x8 px, palette 1: black, cyan, white): decoration in every room (assets/rooms.txt 'v'), the
+// right tile carries the recording light, which blinks (src/room.c draw_cams(), CAM_BLINK_FRAMES).
+static const unsigned char SprCam[] = {
+    0, 0, 0x0C, 1,
+    8, 0, 0x0D, 1,
+    128
+};
+static const unsigned char SprCamOn[] = {
+    0, 0, 0x0C, 1,
+    8, 0, 0x0E, 1,
+    128
+};
+
 // Geeko's shadow on the road while he jumps (16x8 px, palette 1: 1 black)
 static const unsigned char SprShadow[] = {
     0, 0, 0x22, 1,

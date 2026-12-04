@@ -107,17 +107,19 @@ static unsigned char foe_mask;                 // bit i: foe i is active (the bo
 #define MOVE_FALL        2       // a shadow for CEILING_SHADOW_FRAMES, then falls from its start row to the first solid below
 #define MOVE_LASER       3       // a beam across its columns, drawn on the background
 #define MOVE_SPARK       4       // a machine on the ceiling and a column of sparks under it, on the background
+#define MOVE_GRAB        5       // a hook: aims at Geeko's column when its cycle restarts, falls and reels back up
 static const unsigned char foe_move[FOE_TYPES] = { 0, MOVE_PATROL, MOVE_PATROL, MOVE_HOVER, MOVE_FALL, MOVE_LASER,
-                                            MOVE_SPARK, MOVE_PATROL, MOVE_HOVER, MOVE_PATROL };
+                                            MOVE_SPARK, MOVE_PATROL, MOVE_GRAB, MOVE_PATROL };
 static const unsigned char foe_speed[FOE_TYPES] = { 0, ROOM_SLOW_SPEED, ROOM_FAST_SPEED, 0, 0, 0, 0, ROOM_SLOW_SPEED, 0,
                                              ROOM_BOT_SPEED };
-static const unsigned char foe_amp[FOE_TYPES] = { 0, ROOM_DRONE_BOB_PX, 0, ROOM_POPUP_PX, 0, 0, 0, 0, ROOM_HOOK_PX, 0 };
+static const unsigned char foe_amp[FOE_TYPES] = { 0, ROOM_DRONE_BOB_PX, 0, ROOM_POPUP_PX, 0, 0, 0, 0, 0, 0 };
 static const unsigned char *const foe_sprite[FOE_TYPES] = { 0, SprDrone, SprBug, SprPopup, SprCeiling, 0, 0, SprPadlock,
                                                      SprHook, SprBot };
 
 // Foes: position 8.8 (only a patrol moves it), the start row in pixels, patrol limits, direction, the width of
-// a laser in pixels, where a falling ceiling tile lands (its top y) or the sparks end (the floor's y), the frame of its
-// cycle, and whether its laser or sparks are drawn on the background now.
+// a laser in pixels (a hook keeps the frames of its fall here), where a falling ceiling tile lands (its top y) or
+// the sparks end (the floor's y), the frame of its cycle, and whether its laser or sparks are drawn on the
+// background now.
 static unsigned char foe_type[MAX_FOES];
 static unsigned int foe_x[MAX_FOES];
 static unsigned char foe_y[MAX_FOES];
@@ -127,27 +129,109 @@ static unsigned char foe_w[MAX_FOES];
 static unsigned char foe_land[MAX_FOES];
 static unsigned char foe_cnt[MAX_FOES];
 static unsigned char foe_shown[MAX_FOES];
+static unsigned char foe_hop[MAX_FOES];   // a bot's jump answer (0 idle, else frames into it); a hook: 1 = hidden, no aim
 static unsigned char foe_tick;
 
+// The mimic bot: an idle bot answers a jump within ROOM_MIMIC_RANGE_PX with a hop after ROOM_MIMIC_DELAY_FRAMES,
+// then rests and ignores jumps. The hop is the bug's parabola (bug_hop, game.h) over its second half:
+// BUG_HOP_PX high over BUG_CYCLE_FRAMES / 2 frames. foe_hop: 0 idle, 1..DELAY the wait, the hop, then the
+// rest; back to 0. (A hook stores 1 here instead: its cycle has not aimed yet, see load().)
+#define MIMIC_HOP_FRAMES (BUG_CYCLE_FRAMES / 2)
+#define MIMIC_HOP_FIRST  (ROOM_MIMIC_DELAY_FRAMES + 1)
+#define MIMIC_HOP_LAST   (MIMIC_HOP_FIRST + MIMIC_HOP_FRAMES - 1)
+#define MIMIC_REST_LAST  (MIMIC_HOP_LAST + ROOM_MIMIC_REST_FRAMES)
+_Static_assert(MIMIC_REST_LAST < 256, "foe_hop is a byte");
+
+// The first solid tile above a bot's two tile columns: the bottom edge of its row (0: open sky). The bot's
+// hop is clamped to it, so a hop under a platform stops below the floor Geeko stands on.
+static unsigned char mimic_ceiling(unsigned char i) {
+    unsigned char x = foe_x[i] >> 8, c0 = x >> TILE_SHIFT, c1 = (x + SPRITE_PX - 1) >> TILE_SHIFT;
+    unsigned char r;
+
+    for (r = foe_y[i] >> TILE_SHIFT; r > 0; --r) {
+        if (room_solid(c0 << TILE_SHIFT, (r - 1) << TILE_SHIFT) ||
+            (c1 != c0 && room_solid(c1 << TILE_SHIFT, (r - 1) << TILE_SHIFT))) return r << TILE_SHIFT;
+    }
+    return 0;
+}
+
+static unsigned char mimic_lift(unsigned char i) {
+    unsigned char h = foe_hop[i], lift, ceil;
+
+    if (h < MIMIC_HOP_FIRST || h > MIMIC_HOP_LAST) return 0;
+    lift = bug_hop((unsigned char)(BUG_CYCLE_FRAMES / 2 + h - MIMIC_HOP_FIRST));
+    ceil = mimic_ceiling(i);
+    if (ceil && foe_y[i] > ceil && lift > foe_y[i] - ceil) lift = foe_y[i] - ceil;
+    return lift;
+}
+
+static void mimic_tick(unsigned char i) {
+    if (foe_hop[i] && ++foe_hop[i] > MIMIC_REST_LAST) foe_hop[i] = 0;
+}
+
+static unsigned char mimic_in_range(unsigned char i) {      // centres, px
+    unsigned char gx = room_geeko_x() + SPRITE_PX / 2;
+    unsigned char bx = (foe_x[i] >> 8) + SPRITE_PX / 2;
+
+    return (gx < bx ? bx - gx : gx - bx) < ROOM_MIMIC_RANGE_PX;
+}
+
 // Top y of a foe that patrols (a drone bobs up from its row, each one a third of a cycle after the one
-// before), hovers (consecutive hovers move in opposite phase) or hops (the bug).
+// before, a bot hops at Geeko's jump), hovers (consecutive hovers move in opposite phase) or hops (the bug).
 static unsigned char foe_top(unsigned char i) {
     unsigned char t = foe_type[i];
     unsigned char offset = (foe_move[t] == MOVE_HOVER) ? (unsigned char)(i << 7) : (unsigned char)(i * FOE_PHASE_STEP);
     unsigned char phase = (unsigned char)((foe_tick << 1) + offset);
 
     if (t == FOE_BUG) return foe_y[i] - bug_hop((unsigned char)(foe_tick + i * FOE_PHASE_STEP));
+    if (t == FOE_BOT) return foe_y[i] - mimic_lift(i);
     if (foe_move[t] == MOVE_HOVER) return foe_y[i] - foe_amp[t] + tri_wave(phase, foe_amp[t] * 2);
     return foe_y[i] - tri_wave(phase, foe_amp[t]);
 }
 
 // A falling ceiling tile: its top y in the cycle, and whether it is in the air (it lands, and is gone, at foe_land).
 static unsigned int ceiling_top(unsigned char i) {
-    return foe_y[i] + (unsigned int)(foe_cnt[i] - CEILING_SHADOW_FRAMES) * CEILING_FALL_PX;
+    unsigned int t = foe_y[i] + (unsigned int)(foe_cnt[i] - CEILING_SHADOW_FRAMES) * CEILING_FALL_PX;
+
+    return t > foe_land[i] ? foe_land[i] : t;       // the last fall frame stops on its landing, not above it
 }
 
 static unsigned char ceiling_falling(unsigned char i) {
     return foe_cnt[i] >= CEILING_SHADOW_FRAMES && ceiling_top(i) < foe_land[i];
+}
+
+// A grabbing hook, like a ceiling tile: it aims at Geeko when its cycle restarts, shows its shadow for
+// CEILING_SHADOW_FRAMES, falls at CEILING_FALL_PX to its landing, reels back up and waits hidden. It hurts
+// while it falls and while it reels; the shadow phase is harmless (the warning). foe_hop is 1 until the
+// cycle has aimed (or for a cycle that restarted while Geeko hacked, see update()); foe_w keeps the fall's
+// frames, computed once when it aims.
+static unsigned char grab_fall_frames(unsigned char i) {
+    unsigned int drop = foe_land[i] > foe_y[i] ? foe_land[i] - foe_y[i] : 0;
+
+    return (unsigned char)((drop + CEILING_FALL_PX - 1) / CEILING_FALL_PX);
+}
+
+static unsigned char grab_falling(unsigned char i) {
+    unsigned char q = foe_cnt[i];
+
+    if (foe_hop[i] || q < CEILING_SHADOW_FRAMES) return 0;
+    return (unsigned char)(q - CEILING_SHADOW_FRAMES) < foe_w[i];
+}
+
+static unsigned char grab_reeling(unsigned char i) {
+    unsigned char q = foe_cnt[i];
+
+    if (foe_hop[i] || q < CEILING_SHADOW_FRAMES + foe_w[i]) return 0;
+    return (unsigned char)(q - CEILING_SHADOW_FRAMES - foe_w[i]) < foe_w[i];
+}
+
+static unsigned char grab_in_air(unsigned char i) { return grab_falling(i) || grab_reeling(i); }
+
+static unsigned int grab_top(unsigned char i) {   // sprite top y; only meaningful while in the air
+    unsigned char q = foe_cnt[i] - CEILING_SHADOW_FRAMES;
+
+    if (q < foe_w[i]) return ceiling_top(i);     // falling
+    return foe_y[i] + (unsigned int)(2 * foe_w[i] - 1 - q) * CEILING_FALL_PX;   // reeling up
 }
 
 unsigned char room_solid(unsigned char x, unsigned char y) {
@@ -194,7 +278,7 @@ static unsigned char term_row(unsigned char i) { return room->terms[i * 2]; }   
 static unsigned char term_col(unsigned char i) { return room->terms[i * 2 + 1]; }   // its left tile column
 
 static void load(unsigned char id) {
-    unsigned char i, x, y;
+    unsigned char i, x, y, hook = 0;
 
     room = &room_defs[id];                    // era 4 is the boss
     boss = id >= BOSS_EPOCH;
@@ -248,8 +332,14 @@ static void load(unsigned char id) {
         foe_cnt[i] = (FOE_START_FRAME + i * FOE_STAGGER_FRAMES) % ROOM_FOE_CYCLE;
         if (m == MOVE_FALL && foe_cnt[i] < CEILING_SHADOW_FRAMES) foe_cnt[i] = ROOM_FOE_CYCLE - 1;  // its first shadow aims too
         foe_shown[i] = 0;
-        if (m == MOVE_FALL) {
+        foe_hop[i] = 0;
+        if (m == MOVE_FALL || m == MOVE_GRAB) {
             foe_land[i] = land_row(f->c0, f->row + 2) * TILE_PX - SPRITE_PX;
+            if (m == MOVE_GRAB) {                    // hidden until its first aim; a room's hooks aim half a cycle apart
+                foe_cnt[i] = (hook * (ROOM_FOE_CYCLE / 2)) % ROOM_FOE_CYCLE;
+                foe_hop[i] = 1;
+                ++hook;
+            }
         } else if (m == MOVE_LASER) {
             vram_adr(NTADR_A(f->c0, f->row));
             vram_put(skin[SKIN_EMITTER]);
@@ -350,6 +440,10 @@ static unsigned char foe_box(unsigned char i, struct Box *b) {
         if (!ceiling_falling(i)) return 0;
         b->y = ceiling_top(i) + FOE_BOX_Y;
         break;
+    case MOVE_GRAB:
+        if (!grab_in_air(i)) return 0;
+        b->y = grab_top(i) + FOE_BOX_Y;
+        break;
     default:
         b->y = foe_top(i) + FOE_BOX_Y;
     }
@@ -435,18 +529,32 @@ static void update(unsigned char pad, unsigned char pad_new) {
     room_geeko_get_box(&hb);
     ++foe_tick;
     for (i = 0; i < room->n_foes; ++i) {
-        unsigned char t = foe_type[i], on = (foe_mask >> i) & 1;
-        unsigned char hangs = hacking && foe_move[t] == MOVE_FALL && !ceiling_falling(i);
+        unsigned char t = foe_type[i], m = foe_move[t], on = (foe_mask >> i) & 1;
+        unsigned char hangs = hacking && m == MOVE_FALL && !ceiling_falling(i);
 
+        if (m == MOVE_PATROL && t == FOE_BOT) {          // the mimic: answer a jump nearby, then rest
+            mimic_tick(i);
+            if (!foe_hop[i] && room_geeko_jumped() && mimic_in_range(i)) foe_hop[i] = 1;
+        }
         if (!hangs && ++foe_cnt[i] >= ROOM_FOE_CYCLE) {    // hangs: in the ceiling, its cycle kept
             foe_cnt[i] = 0;
-            if (foe_move[t] == MOVE_FALL) ceiling_aim(i);    // its shadow appears now, aimed at Geeko
+            if (m == MOVE_FALL) ceiling_aim(i);              // its shadow appears now, aimed at Geeko
+            else if (m == MOVE_GRAB) {
+                if (hacking) foe_hop[i] = 1;                 // no aim this cycle: hidden, its phase kept
+                else {
+                    foe_hop[i] = 0;
+                    ceiling_aim(i);
+                    foe_w[i] = grab_fall_frames(i);          // once per aim, not every frame it is checked
+                }
+            }
         }
-        if (foe_move[t] == MOVE_PATROL) {
-            foe_x[i] += (int)foe_dir[i] * foe_speed[t];
+        if (m == MOVE_PATROL) {
+            int speed = foe_speed[t];
+            if (t == FOE_BOT && hacking) speed <<= ROOM_ALARM_SHIFT;
+            foe_x[i] += (int)foe_dir[i] * speed;
             if (foe_x[i] >= foe_max[i]) { foe_x[i] = foe_max[i]; foe_dir[i] = -1; }
             if (foe_x[i] <= foe_min[i]) { foe_x[i] = foe_min[i]; foe_dir[i] = 1; }
-        } else if (foe_move[t] == MOVE_LASER || foe_move[t] == MOVE_SPARK) {
+        } else if (m == MOVE_LASER || m == MOVE_SPARK) {
             foe_background(i, on);
         }
         if (on && invuln == 0 && foe_box(i, &fb) && check_collision(&hb, &fb)) {
@@ -480,6 +588,13 @@ static void draw_foes(void) {
                 oam_meta_spr(foe_x[i] >> 8, (unsigned char)foe_y[i], foe_sprite[t]);
             } else if (ceiling_falling(i)) oam_meta_spr(foe_x[i] >> 8, (unsigned char)ceiling_top(i), foe_sprite[t]);
             break;
+        case MOVE_GRAB:       // the hook aims with its shadow, falls, reels back up, then waits hidden
+            if (foe_hop[i]) break;                   // no aim yet, or this cycle restarted while Geeko hacked
+            if (foe_cnt[i] < CEILING_SHADOW_FRAMES) {
+                oam_meta_spr(foe_x[i] >> 8, foe_land[i] + CEILING_SHADOW_DY, SprShadow);
+                oam_meta_spr(foe_x[i] >> 8, (unsigned char)foe_y[i], foe_sprite[t]);
+            } else if (grab_in_air(i)) oam_meta_spr(foe_x[i] >> 8, (unsigned char)grab_top(i), foe_sprite[t]);
+            break;
         case MOVE_LASER:      // on the background
         case MOVE_SPARK:
             break;
@@ -512,13 +627,28 @@ BANK_FN void room_frame_b(unsigned char pad, unsigned char pad_new) {
     status_refresh();
 }
 
+static void draw_cams(void);      // defined in the fixed region, below
+
 BANK_FN void room_draw_b(unsigned char hack) {
     boss_draw(hack);          // the tongue: nothing outside the boss room
     draw_foes();
     room_geeko_draw(hack);
+    draw_cams();
 }
 
 #pragma clang section text="" rodata=""
+
+// The ceiling cameras of every room (assets/rooms.txt 'v'): decoration, no hitbox, hanging from the top of the
+// playfield. The recording light blinks every CAM_BLINK_FRAMES; drawn after everything else, so if a scanline is
+// full the foes and Geeko keep their sprites and a camera is the one that drops. In the fixed region (noinline, so
+// LTO keeps it there): it costs bank 2 nothing, and it only runs while room_draw_b (bank 2) is switched in.
+static __attribute__((noinline)) void draw_cams(void) {
+    const unsigned char *spr = ((foe_tick / CAM_BLINK_FRAMES) & 1) ? SprCamOn : SprCam;
+    unsigned char i;
+
+    for (i = 0; i < room->n_cams; ++i)
+        oam_meta_spr(room->cams[i * 2 + 1] * TILE_PX, room->cams[i * 2] * TILE_PX, spr);
+}
 
 void room_load(unsigned char id) { IN_BANK(BANK_ROOM, room_load_b(id)); }
 void room_frame(unsigned char pad, unsigned char pad_new) { IN_BANK(BANK_ROOM, room_frame_b(pad, pad_new)); }
